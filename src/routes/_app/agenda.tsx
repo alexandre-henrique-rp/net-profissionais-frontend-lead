@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { z } from "zod";
-import { PageHeader } from "#/components/layout/PageHeader";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
@@ -170,61 +169,88 @@ function AgendaPage() {
 
 	return (
 		<div className="flex min-h-full flex-col">
-			<PageHeader
-				eyebrow="📅 AGENDA DO TIME"
-				title="Agenda compartilhada"
-				actions={
-					<div className="flex flex-wrap items-center gap-3">
-						<div className="flex overflow-hidden rounded-md border border-line bg-surface p-0.5 shadow-xs">
-							{(["mes", "semana", "dia"] as const).map((opcao) => (
-								<button
-									key={opcao}
-									type="button"
-									className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
-										view === opcao
-											? "bg-brand-500 text-white shadow-xs"
-											: "text-ink hover:text-ink-strong"
-									}`}
-									onClick={() => trocarVista(opcao)}
-								>
-									{opcao === "mes"
-										? "Mês"
-										: opcao === "semana"
-											? "Semana"
-											: "Dia"}
-								</button>
-							))}
-						</div>
-						<Button
-							variant="brand"
-							size="sm"
-							className="font-bold shadow-xs"
-							onClick={() => {
-								setSelected(null);
-								setDialogOpen(true);
-							}}
-						>
-							+ Novo evento
-						</Button>
-					</div>
-				}
-			/>
-
-			<div className="mb-3 flex flex-wrap items-center gap-2">
-				<Button size="sm" variant="outline" onClick={() => mover(-1)}>
-					‹
-				</Button>
+			{/*
+			 * Faixa de abertura — o bloco do board `Tela 07-A`: emblema,
+			 * frase de apoio e a ação principal do módulo.
+			 */}
+			<div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-5 py-3">
+				<div className="min-w-0">
+					<h1 className="text-[12px] font-bold tracking-wide text-info-700">
+						📅 Agenda compartilhada do time
+					</h1>
+					<p className="mt-1 text-[11px] text-ink-muted">
+						Reuniões e compromissos de toda a equipe — a cor do evento é a cor
+						de quem é o dono.
+					</p>
+				</div>
 				<Button
+					variant="primary"
 					size="sm"
-					variant="outline"
-					onClick={() => void navigate({ search: { view, date: hoje() } })}
+					className="font-bold shadow-xs"
+					onClick={() => {
+						setSelected(null);
+						setSlotDate(undefined);
+						setDialogOpen(true);
+					}}
 				>
-					Hoje
+					+ Novo evento
 				</Button>
-				<Button size="sm" variant="outline" onClick={() => mover(1)}>
-					›
-				</Button>
-				<span className="text-[13px] font-bold text-ink-strong">{titulo}</span>
+			</div>
+
+			{/* Faixa de dica — o que o usuário pode fazer com a grade. */}
+			<div className="mb-3 flex items-center gap-2 rounded-md border border-info-200 bg-info-50 px-3 py-1.5">
+				<p className="text-[11px] font-semibold text-info-700">
+					💡 Clique em qualquer evento para abrir a ficha do lead. A grade do
+					dia e da semana trabalha em intervalos de 30 minutos.
+				</p>
+			</div>
+
+			{/*
+			 * Barra de ferramentas: navegação do período à esquerda, troca de
+			 * visão e rótulo do período à direita.
+			 */}
+			<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+				<div className="flex items-center gap-2">
+					<Button size="sm" variant="outline" onClick={() => mover(-1)}>
+						‹
+					</Button>
+					<Button
+						size="sm"
+						variant="outline"
+						onClick={() => void navigate({ search: { view, date: hoje() } })}
+					>
+						Hoje
+					</Button>
+					<Button size="sm" variant="outline" onClick={() => mover(1)}>
+						›
+					</Button>
+				</div>
+
+				<div className="flex flex-wrap items-center gap-4">
+					<div className="flex overflow-hidden rounded-md bg-ink-soft p-0.5">
+						{(["mes", "semana", "dia"] as const).map((opcao) => (
+							<button
+								key={opcao}
+								type="button"
+								className={`rounded-sm px-3 py-1.5 text-[11px] font-bold transition-colors ${
+									view === opcao
+										? "bg-surface text-ink-strong shadow-xs"
+										: "text-ink hover:text-ink-strong"
+								}`}
+								onClick={() => trocarVista(opcao)}
+							>
+								{opcao === "mes"
+									? "Mês"
+									: opcao === "semana"
+										? "Semana"
+										: "Dia"}
+							</button>
+						))}
+					</div>
+					<span className="text-[12px] font-semibold text-ink-strong">
+						{titulo}
+					</span>
+				</div>
 			</div>
 
 			{events.isPending ? (
@@ -254,28 +280,20 @@ function AgendaPage() {
 			 * substituta: um período sem reunião ainda é um calendário — o
 			 * usuário vê a linha do tempo (a coluna de horários), escolhe um
 			 * horário e marca o evento sem passar pelo botão.
+			 *
+			 * O aviso **não** repete o botão: a ação de criar já está no
+			 * cabeçalho da tela ("+ Novo evento"), e dois botões iguais na
+			 * mesma tela confundem.
 			 */}
 			{events.isSuccess && visiveis.length === 0 ? (
-				<Card className="mb-3 flex flex-wrap items-center justify-between gap-3 p-4">
-					<div>
-						<p className="text-[13px] font-bold text-ink-strong">
-							Nada agendado neste período
-						</p>
-						<p className="mt-1 text-[12px] text-ink-muted">
-							Nenhuma reunião marcada {periodoEmTexto}. Crie um evento para
-							reservar o horário.
-						</p>
-					</div>
-					<Button
-						size="sm"
-						variant="primary"
-						onClick={() => {
-							setSelected(null);
-							setDialogOpen(true);
-						}}
-					>
-						Novo evento
-					</Button>
+				<Card className="mb-3 p-4">
+					<p className="text-[13px] font-bold text-ink-strong">
+						Nada agendado neste período
+					</p>
+					<p className="mt-1 text-[12px] text-ink-muted">
+						Nenhuma reunião marcada {periodoEmTexto}. Crie um evento para
+						reservar o horário — ou clique numa faixa da grade.
+					</p>
 				</Card>
 			) : null}
 
@@ -319,6 +337,10 @@ function AgendaPage() {
 			/>
 
 			<p className="mt-3 text-[11px] text-ink-subtle">
+				Cor do evento = cor do dono · grade em intervalos de 30 minutos · hoje:{" "}
+				{rotuloDia(hoje())}
+			</p>
+			<p className="mt-1 text-[11px] text-ink-subtle">
 				Você vê a agenda de toda a equipe. Só o dono do evento (ou o
 				Administrador) pode alterá-lo.
 				{session.operationalRole === "ADMIN"

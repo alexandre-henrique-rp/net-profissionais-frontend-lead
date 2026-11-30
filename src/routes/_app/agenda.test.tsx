@@ -8,7 +8,7 @@ describe("agenda compartilhada", () => {
 		installApiMock();
 		renderRoute("/agenda");
 
-		await screen.findByText("Agenda compartilhada");
+		await screen.findByText(/Agenda compartilhada do time/);
 
 		// A visão mês mostra o cabeçalho dos dias da semana.
 		fireEvent.click(screen.getByRole("button", { name: "Mês" }));
@@ -52,14 +52,21 @@ describe("agenda compartilhada", () => {
 		expect(
 			await screen.findByText("Nada agendado neste período"),
 		).toBeInTheDocument();
+
+		// A ação de criar fica no cabeçalho — e **uma vez só**: o aviso do
+		// período vazio não repete o botão.
 		expect(
-			screen.getByRole("button", { name: "Novo evento" }),
+			screen.getByRole("button", { name: "+ Novo evento" }),
 		).toBeInTheDocument();
+		expect(screen.getAllByRole("button", { name: /Novo evento/ })).toHaveLength(
+			1,
+		);
 
 		// O período vazio continua sendo um calendário: a linha do tempo (a
-		// coluna de horários) fica na tela e cada faixa abre o modal no dia
-		// certo — sem precisar do botão.
-		expect(screen.getByText("08:00")).toBeInTheDocument();
+		// coluna de horários, das 06:00 às 22:00) fica na tela e cada faixa
+		// abre o modal no dia certo — sem precisar do botão.
+		expect(screen.getByText("06:00")).toBeInTheDocument();
+		expect(screen.getByText("22:00")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "2026-11-28 10:00" }));
 		expect(
 			await screen.findByRole("heading", { name: "Novo evento" }),
@@ -103,5 +110,116 @@ describe("agenda compartilhada", () => {
 		expect(
 			screen.getByRole("button", { name: "Tentar novamente" }),
 		).toBeInTheDocument();
+	});
+
+	it("@spec:AC-293 dois eventos no mesmo horário ficam lado a lado", async () => {
+		installApiMock({
+			"GET /agenda": () => ({
+				body: {
+					success: true,
+					data: [
+						{
+							id: "evt-1",
+							title: "Reunião com Solar Villa",
+							description: null,
+							location: null,
+							// 14:00–15:00 (fuso do produto)
+							starts_at: "2026-11-28T17:00:00.000Z",
+							ends_at: "2026-11-28T18:00:00.000Z",
+							owner: {
+								id: "user-seller",
+								name: "Ana Vendedora",
+								color_hex: "#4f46e5",
+							},
+							tenant_lead_id: null,
+						},
+						{
+							id: "evt-2",
+							title: "Align com o time",
+							description: null,
+							location: null,
+							// 14:30–15:30 — se sobrepõe ao primeiro
+							starts_at: "2026-11-28T17:30:00.000Z",
+							ends_at: "2026-11-28T18:30:00.000Z",
+							owner: {
+								id: "user-captador",
+								name: "Carlos Dias",
+								color_hex: "#059669",
+							},
+							tenant_lead_id: null,
+						},
+					],
+				},
+			}),
+		});
+		renderRoute("/agenda?view=semana&date=2026-11-28");
+
+		const primeiro = await screen.findByText("Reunião com Solar Villa");
+		const segundo = await screen.findByText("Align com o time");
+
+		// Os dois existem (nenhum tapa o outro) e dividem a coluna ao meio.
+		const blocoPrimeiro = primeiro.closest("button") as HTMLElement;
+		const blocoSegundo = segundo.closest("button") as HTMLElement;
+
+		expect(blocoPrimeiro).toBeInTheDocument();
+		expect(blocoSegundo).toBeInTheDocument();
+		expect(blocoPrimeiro.style.width).toBe(blocoSegundo.style.width);
+		expect(blocoPrimeiro.style.width).toContain("50%");
+		expect(blocoPrimeiro.style.left).not.toBe(blocoSegundo.style.left);
+	});
+
+	it("@spec:AC-294 a grade cobre das 06:00 às 22:00", async () => {
+		installApiMock();
+		renderRoute("/agenda?view=semana&date=2026-11-28");
+
+		// A primeira hora é a das 06:00 e a última é a das 22:00.
+		expect(await screen.findByText("06:00")).toBeInTheDocument();
+		expect(screen.getByText("22:00")).toBeInTheDocument();
+
+		// O formulário do evento só aceita horários dentro da janela.
+		fireEvent.click(screen.getByRole("button", { name: "+ Novo evento" }));
+		// O `Field` do design põe a dica dentro do rótulo, então o nome
+		// acessível do campo é "Início" + a dica.
+		const inicio = await screen.findByLabelText(/^Início/);
+		const termino = await screen.findByLabelText(/^Término/);
+
+		expect(inicio).toHaveAttribute("min", "06:00");
+		expect(inicio).toHaveAttribute("max", "22:00");
+		expect(termino).toHaveAttribute("min", "06:00");
+		expect(termino).toHaveAttribute("max", "22:00");
+	});
+
+	it("@spec:AC-295 a tela repete o bloco de abertura do board aprovado", async () => {
+		installApiMock();
+		renderRoute("/agenda?view=semana&date=2026-11-28");
+
+		// Faixa de abertura: emblema, frase de apoio e a ação de criar.
+		expect(
+			await screen.findByText(/AGENDA COMPARTILHADA DO TIME/i),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				/Reuniões e compromissos de toda a equipe — a cor do evento é a cor de quem é o dono\./,
+			),
+		).toBeInTheDocument();
+
+		// Faixa de dica da grade.
+		expect(
+			screen.getByText(
+				/Clique em qualquer evento para abrir a ficha do lead\. A grade do dia e da semana trabalha em intervalos de 30 minutos\./,
+			),
+		).toBeInTheDocument();
+
+		// Barra de ferramentas: navegação do período, seletor de visão e
+		// rótulo do período.
+		expect(screen.getByRole("button", { name: "Hoje" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Mês" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Semana" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Dia" })).toBeInTheDocument();
+
+		// Uma única ação de criar evento na tela.
+		expect(screen.getAllByRole("button", { name: /Novo evento/ })).toHaveLength(
+			1,
+		);
 	});
 });

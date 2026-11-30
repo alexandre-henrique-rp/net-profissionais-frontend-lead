@@ -2,6 +2,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
+import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
 	type AgendaEvent,
 	type AgendaEventInput,
@@ -170,10 +171,15 @@ export function AgendaEventDialog({
 				</Field>
 
 				<div className="grid gap-3 sm:grid-cols-2">
-					<Field label="Início">
+					<Field
+						label="Início"
+						hint={`A agenda cobre das ${HORA_MINIMA} às ${HORA_MAXIMA}.`}
+					>
 						<TextInput
 							type="time"
 							value={start}
+							min={HORA_MINIMA}
+							max={HORA_MAXIMA}
 							onChange={(event) => setStart(event.target.value)}
 						/>
 					</Field>
@@ -181,6 +187,8 @@ export function AgendaEventDialog({
 						<TextInput
 							type="time"
 							value={end}
+							min={HORA_MINIMA}
+							max={HORA_MAXIMA}
 							onChange={(event) => setEnd(event.target.value)}
 						/>
 					</Field>

@@ -11,11 +11,23 @@ export const SLOT_HEIGHT = 32;
 /** Minutos por slot. */
 const SLOT_MINUTES = 30;
 
-/** A hora da grade começa às 08:00 (o dia de 24 h não cabe na tela). */
-export const GRID_START_HOUR = 8;
+/** A hora da grade começa às 06:00 (o dia de 24 h não cabe na tela). */
+export const GRID_START_HOUR = 6;
 
-/** A grade vai até as 19:00. */
-export const GRID_END_HOUR = 19;
+/** A grade vai até as 22:00 (a última linha é a das 22:00). */
+export const GRID_END_HOUR = 22;
+
+/** Horário mais cedo que a agenda aceita, em `HH:MM`. */
+export const HORA_MINIMA = `${String(GRID_START_HOUR).padStart(2, "0")}:00`;
+
+/** Horário mais tardio que a agenda aceita, em `HH:MM`. */
+export const HORA_MAXIMA = `${String(GRID_END_HOUR).padStart(2, "0")}:00`;
+
+/** Largura da coluna de horários, em pixels (medida do board `Tela 07-A`). */
+const LARGURA_DOS_HORARIOS = 60;
+
+/** Margem lateral do bloco de evento dentro da coluna, em pixels. */
+const MARGEM_DO_EVENTO = 8;
 
 export interface AgendaGridProps {
 	/** Eventos já filtrados para os dias exibidos. */
@@ -28,6 +40,83 @@ export interface AgendaGridProps {
 	onSlotClick?: (day: string, minutes: number) => void;
 	/** Mostra a linha do "agora". */
 	showNow?: boolean;
+}
+
+/** Evento com a faixa (coluna) que ele ocupa dentro do dia. */
+interface EventoPosicionado {
+	evento: AgendaEventWithDay;
+	/** Faixa dentro do grupo de sobrepostos (0 = a primeira). */
+	faixa: number;
+	/** Quantas faixas o grupo de sobrepostos usa. */
+	faixas: number;
+}
+
+/**
+ * Distribui os eventos do dia em **faixas lado a lado**.
+ *
+ * Dois eventos no mesmo horário não podem ficar empilhados (um tapa o
+ * outro): o grupo de sobrepostos vira colunas de largura igual — com dois
+ * eventos, cada um ocupa 50% da coluna.
+ */
+function distribuirFaixas(eventos: AgendaEventWithDay[]): EventoPosicionado[] {
+	const ordenados = [...eventos].sort(
+		(a, b) =>
+			minutesInDay(a.starts_at) - minutesInDay(b.starts_at) ||
+			minutesInDay(a.ends_at) - minutesInDay(b.ends_at),
+	);
+
+	const resultado: EventoPosicionado[] = [];
+	let grupo: AgendaEventWithDay[] = [];
+	let fimDoGrupo = -1;
+
+	function fecharGrupo() {
+		if (grupo.length === 0) return;
+
+		// Cada evento ocupa a primeira faixa cuja última reunião já acabou.
+		const fimDasFaixas: number[] = [];
+		const faixaDe = new Map<string, number>();
+
+		for (const evento of grupo) {
+			const inicio = minutesInDay(evento.starts_at);
+			let faixa = fimDasFaixas.findIndex((fim) => fim <= inicio);
+
+			if (faixa < 0) {
+				faixa = fimDasFaixas.length;
+				fimDasFaixas.push(inicio);
+			}
+
+			fimDasFaixas[faixa] = minutesInDay(evento.ends_at);
+			faixaDe.set(evento.id, faixa);
+		}
+
+		for (const evento of grupo) {
+			resultado.push({
+				evento,
+				faixa: faixaDe.get(evento.id) ?? 0,
+				faixas: fimDasFaixas.length,
+			});
+		}
+
+		grupo = [];
+		fimDoGrupo = -1;
+	}
+
+	for (const evento of ordenados) {
+		const inicio = minutesInDay(evento.starts_at);
+		const fim = minutesInDay(evento.ends_at);
+
+		// Um evento que começa depois de o grupo terminar abre um grupo novo.
+		if (grupo.length > 0 && inicio >= fimDoGrupo) {
+			fecharGrupo();
+		}
+
+		grupo.push(evento);
+		fimDoGrupo = Math.max(fimDoGrupo, fim);
+	}
+
+	fecharGrupo();
+
+	return resultado;
 }
 
 /**
@@ -47,7 +136,7 @@ export function AgendaGrid({
 	const slots: number[] = [];
 	for (
 		let minuto = GRID_START_HOUR * 60;
-		minuto < GRID_END_HOUR * 60;
+		minuto <= GRID_END_HOUR * 60;
 		minuto += SLOT_MINUTES
 	) {
 		slots.push(minuto);
@@ -64,8 +153,11 @@ export function AgendaGrid({
 
 	return (
 		<div className="overflow-hidden rounded-lg border border-line-strong bg-surface">
-			<div className="flex border-b border-line bg-canvas">
-				<div className="w-14 shrink-0 border-r border-line" />
+			<div className="flex h-11 border-b border-line bg-canvas">
+				<div
+					className="shrink-0 border-r border-line"
+					style={{ width: LARGURA_DOS_HORARIOS }}
+				/>
 				{days.map((day) => (
 					<div
 						key={day}
@@ -83,7 +175,10 @@ export function AgendaGrid({
 			</div>
 
 			<div className="flex">
-				<div className="w-14 shrink-0 border-r border-line">
+				<div
+					className="shrink-0 border-r border-line"
+					style={{ width: LARGURA_DOS_HORARIOS }}
+				>
 					{slots.map((minuto) => (
 						<div
 							key={minuto}
@@ -91,7 +186,7 @@ export function AgendaGrid({
 							style={{ height: SLOT_HEIGHT }}
 						>
 							{minuto % 60 === 0 ? (
-								<span className="absolute -top-1.5 right-1.5 bg-surface px-0.5">
+								<span className="absolute -top-1.5 right-4 bg-surface px-0.5">
 									{String(Math.floor(minuto / 60)).padStart(2, "0")}:00
 								</span>
 							) : null}
@@ -101,11 +196,14 @@ export function AgendaGrid({
 
 				{days.map((day) => {
 					const doDia = events.filter((event) => event.day === day);
+					const posicionados = distribuirFaixas(doDia);
 
 					return (
 						<div
 							key={day}
-							className="relative flex-1 border-r border-line last:border-r-0"
+							className={`relative flex-1 border-r border-line last:border-r-0 ${
+								day === hoje ? "bg-accent-50" : ""
+							}`}
 						>
 							{slots.map((minuto) => (
 								<button
@@ -118,9 +216,9 @@ export function AgendaGrid({
 								/>
 							))}
 
-							{doDia.map((event) => {
-								const inicio = minutesInDay(event.starts_at);
-								const fim = minutesInDay(event.ends_at);
+							{posicionados.map(({ evento, faixa, faixas }) => {
+								const inicio = minutesInDay(evento.starts_at);
+								const fim = minutesInDay(evento.ends_at);
 								const topo =
 									((inicio - GRID_START_HOUR * 60) / SLOT_MINUTES) *
 									SLOT_HEIGHT;
@@ -128,25 +226,30 @@ export function AgendaGrid({
 									SLOT_HEIGHT,
 									((fim - inicio) / SLOT_MINUTES) * SLOT_HEIGHT,
 								);
+								const largura = 100 / faixas;
 
 								return (
 									<button
-										key={event.id}
+										key={evento.id}
 										type="button"
-										onClick={() => onEventClick?.(event)}
-										className="absolute left-0.5 right-0.5 overflow-hidden rounded-md border border-line bg-surface px-1.5 py-0.5 text-left shadow-xs hover:border-accent-500"
+										onClick={() => onEventClick?.(evento)}
+										className="absolute overflow-hidden rounded-md border border-line bg-surface px-1.5 py-0.5 text-left shadow-xs hover:border-accent-500"
 										style={{
 											top: topo,
 											height: altura,
-											borderLeft: `3px solid ${event.owner.color_hex}`,
+											// Faixas lado a lado: cada grupo de sobrepostos
+											// divide a coluna em partes iguais.
+											left: `calc(${faixa * largura}% + ${MARGEM_DO_EVENTO}px)`,
+											width: `calc(${largura}% - ${MARGEM_DO_EVENTO * 2}px)`,
+											borderLeft: `3px solid ${evento.owner.color_hex}`,
 										}}
 									>
 										<span className="block truncate text-[11px] font-bold text-ink-strong">
-											{event.title}
+											{evento.title}
 										</span>
-										{altura >= SLOT_HEIGHT * 2 ? (
+										{altura >= 44 ? (
 											<span className="block truncate text-[10px] text-ink-muted">
-												{event.owner.name}
+												{evento.owner.name}
 											</span>
 										) : null}
 									</button>
