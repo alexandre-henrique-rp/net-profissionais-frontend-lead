@@ -148,7 +148,10 @@ function CnpjSettingsPage() {
 						</p>
 					) : null}
 					{data ? (
-						<output className="mt-5 grid gap-3 rounded-md border border-info-200 bg-info-50 p-4 sm:grid-cols-2">
+						<output
+							aria-label="Resultado da consulta"
+							className="mt-5 grid gap-3 rounded-md border border-info-200 bg-info-50 p-4 sm:grid-cols-2"
+						>
 							<p className="sm:col-span-2">
 								<span className="block text-xs text-ink-muted">
 									Razão social

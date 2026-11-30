@@ -48,6 +48,7 @@ import {
 	type TermosComerciais,
 	toDateInput,
 } from "#/features/pipeline/data";
+import { StageManagerDialog } from "#/features/pipeline/StageManagerDialog";
 import { getSession, useSession } from "#/lib/session";
 
 const pipelineSearchSchema = z.object({
@@ -208,6 +209,9 @@ function PipelinePage() {
 		{},
 	);
 	const [notice, setNotice] = useState("");
+	const [stageManager, setStageManager] = useState<
+		"personal" | "pattern" | null
+	>(null);
 	const [warning, setWarning] = useState("");
 	const [termsTarget, setTermsTarget] = useState<TermosComerciais | null>(null);
 	const [ticket, setTicket] = useState("");
@@ -495,6 +499,23 @@ function PipelinePage() {
 								</button>
 							</div>
 						)}
+						{session.operationalRole === "ADMIN" ? (
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => setStageManager("pattern")}
+							>
+								⊞ Padrão de colunas
+							</Button>
+						) : (
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={() => setStageManager("personal")}
+							>
+								⊞ Minhas colunas
+							</Button>
+						)}
 						<Button
 							variant="brand"
 							size="sm"
@@ -524,7 +545,10 @@ function PipelinePage() {
 			) : null}
 
 			{notice ? (
-				<output className="mb-4 block rounded-md border border-success-500 bg-success-50 px-4 py-3 text-sm text-success-600">
+				<output
+					aria-label="Aviso"
+					className="mb-4 block rounded-md border border-success-500 bg-success-50 px-4 py-3 text-sm text-success-600"
+				>
 					{notice}
 				</output>
 			) : null}
@@ -598,6 +622,12 @@ function PipelinePage() {
 					</div>
 				</Card>
 			) : null}
+
+			<StageManagerDialog
+				open={stageManager !== null}
+				mode={stageManager ?? "personal"}
+				onClose={() => setStageManager(null)}
+			/>
 
 			{pipeline.isSuccess && visibleCardsCount > 0 && view === "kanban" ? (
 				<DndContext sensors={sensors} onDragEnd={handleDragEnd}>

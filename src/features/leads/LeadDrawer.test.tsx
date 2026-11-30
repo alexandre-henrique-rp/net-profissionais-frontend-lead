@@ -1,0 +1,148 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { queryClient } from "#/lib/query-client";
+import { installApiMock, LEAD_DETAIL } from "#/test/apiMock";
+import { LeadDrawer } from "./LeadDrawer";
+
+/**
+ * Sessão do teste.
+ *
+ * O padrão é o **Administrador** (o `mockSession` do app), que edita qualquer
+ * anotação. O teste do vendedor comum troca o papel para checar que a anotação
+ * alheia não ganha o botão "Editar".
+ */
+const testSession = vi.hoisted(() => ({
+	operationalRole: "ADMIN" as "ADMIN" | "VENDEDOR",
+	userId: "user-seller",
+}));
+
+vi.mock("#/lib/session", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("#/lib/session")>();
+
+	return {
+		...actual,
+		useSession: () => ({
+			...actual.mockSession,
+			userId: testSession.userId,
+			role: testSession.operationalRole === "ADMIN" ? "ADMIN" : "USUARIO",
+			operationalRole: testSession.operationalRole,
+		}),
+	};
+});
+
+function renderGaveta() {
+	return render(
+		<QueryClientProvider client={queryClient}>
+			<LeadDrawer
+				leadId={LEAD_DETAIL.id}
+				onClose={() => {}}
+				onEditTerms={() => {}}
+				onMarkLost={() => {}}
+				onUnlinked={() => {}}
+			/>
+		</QueryClientProvider>,
+	);
+}
+
+describe("edição de anotação na linha do tempo", () => {
+	beforeEach(() => {
+		testSession.operationalRole = "ADMIN";
+		testSession.userId = "user-seller";
+	});
+
+	it("@spec:AC-278 salva o texto novo sem recarregar a página", async () => {
+		const api = installApiMock();
+		renderGaveta();
+
+		await screen.findByText("Cliente pediu proposta revisada.");
+
+		fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+		fireEvent.change(screen.getByLabelText("Editar anotação"), {
+			target: { value: "Cliente pediu para voltar quinta." },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+		await waitFor(() => {
+			const chamada = api.calls.find(
+				(registro) =>
+					registro.method === "PATCH" &&
+					registro.path === `/leads/${LEAD_DETAIL.id}/timeline-notes/note-1`,
+			);
+			expect(chamada).toBeDefined();
+			expect(chamada?.body).toMatchObject({
+				content: "Cliente pediu para voltar quinta.",
+			});
+		});
+
+		expect(
+			await screen.findByText("Cliente pediu para voltar quinta."),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByText("Cliente pediu proposta revisada."),
+		).not.toBeInTheDocument();
+	});
+
+	it("@spec:AC-291 a anotação editada mostra quando foi editada", async () => {
+		installApiMock({
+			"GET /leads/:id": () => ({
+				body: {
+					success: true,
+					data: {
+						...LEAD_DETAIL,
+						timeline: [
+							{
+								...LEAD_DETAIL.timeline[0],
+								content: "Cliente pediu para voltar quinta.",
+								updated_at: "2026-10-28T09:00:00.000Z",
+							},
+						],
+					},
+				},
+			}),
+		});
+		renderGaveta();
+
+		expect(await screen.findByText(/editado em/)).toBeInTheDocument();
+		expect(
+			screen.queryByText("Cliente pediu proposta revisada."),
+		).not.toBeInTheDocument();
+	});
+
+	it("@spec:AC-275 anotação de outra pessoa não tem botão de editar", async () => {
+		testSession.operationalRole = "VENDEDOR";
+		testSession.userId = "outro-vendedor";
+
+		installApiMock();
+		renderGaveta();
+
+		await screen.findByText("Cliente pediu proposta revisada.");
+
+		expect(
+			screen.queryByRole("button", { name: "Editar" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("@spec:AC-278 avisa quando o salvamento falha", async () => {
+		installApiMock({
+			"PATCH /leads/:id/timeline-notes/:noteId": () => ({
+				status: 500,
+				body: {
+					success: false,
+					error: { code: "INTERNAL", message: "Falhou ao salvar" },
+				},
+			}),
+		});
+		renderGaveta();
+
+		await screen.findByText("Cliente pediu proposta revisada.");
+
+		fireEvent.click(screen.getByRole("button", { name: "Editar" }));
+		fireEvent.change(screen.getByLabelText("Editar anotação"), {
+			target: { value: "Cliente pediu para voltar quinta." },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+		expect(await screen.findByText("Falhou ao salvar")).toBeInTheDocument();
+	});
+});

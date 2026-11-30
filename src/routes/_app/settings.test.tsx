@@ -57,7 +57,9 @@ describe("configurações", () => {
 			target: { value: "not json" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Validar payload" }));
-		expect(screen.getByRole("status")).toHaveTextContent("JSON inválido");
+		expect(
+			screen.getByRole("status", { name: "Validação do payload" }),
+		).toHaveTextContent("JSON inválido");
 
 		cleanup();
 		renderRoute("/settings/cnpj");
@@ -70,9 +72,9 @@ describe("configurações", () => {
 			target: { value: "12.345.678/0001-90" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Consultar" }));
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"Empresa de demonstração",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Resultado da consulta" }),
+		).toHaveTextContent("Empresa de demonstração");
 		cleanup();
 	});
 
@@ -104,7 +106,9 @@ describe("configurações", () => {
 		expect(screen.getByLabelText("CNPJ")).toHaveValue("12.345.678/0001-90");
 		fireEvent.click(screen.getByRole("button", { name: "Consultar" }));
 
-		const resultado = await screen.findByRole("status");
+		const resultado = await screen.findByRole("status", {
+			name: "Resultado da consulta",
+		});
 		expect(resultado).toHaveTextContent("Empresa de demonstração");
 		expect(resultado).toHaveTextContent("Serviços profissionais");
 		expect(resultado).toHaveTextContent("Marcelo Dias");

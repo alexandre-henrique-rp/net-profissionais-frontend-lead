@@ -326,9 +326,9 @@ describe("pool de leads", () => {
 			company_name: "Nova Empresa Ltda",
 			contacts: [{ name: "Ana Souza", is_primary: true }],
 		});
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"incluído no Pool de Leads",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("incluído no Pool de Leads");
 
 		fireEvent.click(
 			screen.getAllByRole("button", { name: "👤 Atribuir Vendedor" })[0],
@@ -341,9 +341,9 @@ describe("pool de leads", () => {
 			target: { value: "user-seller" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Atribuir lead" }));
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"foi atribuído a Rafael Nunes",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("foi atribuído a Rafael Nunes");
 	});
 
 	it("@spec:AC-151 a tabela mostra os itens do GET /leads/pool com documento, contato, setor e ticket", async () => {

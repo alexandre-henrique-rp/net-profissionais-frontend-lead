@@ -1,0 +1,166 @@
+/**
+ * Cliente de dados das notificações (sino) e dos alertas de lead.
+ *
+ * A notificação é **pessoal**; o alerta de lead é privado de quem criou (o
+ * Administrador enxerga todos). Nada disso entra na agenda: a tarefa é uma
+ * linha da ficha do lead que vira notificação quando o prazo vence.
+ */
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { apiFetch } from "#/lib/api";
+
+// ---------------------------------------------------------------------------
+// Contrato
+// ---------------------------------------------------------------------------
+
+export interface Notification {
+	id: string;
+	type: string;
+	title: string;
+	body: string | null;
+	link: string | null;
+	read_at: string | null;
+	created_at: string;
+}
+
+/** Resposta de `GET /notifications` — a lista e o contador de não lidas. */
+export interface NotificationList {
+	items: Notification[];
+	unread_count: number;
+}
+
+export interface LeadTask {
+	id: string;
+	tenant_lead_id: string;
+	title: string;
+	due_at: string;
+	done_at: string | null;
+}
+
+export interface LeadTaskInput {
+	title: string;
+	/** ISO 8601 em UTC. */
+	due_at: string;
+}
+
+/** Chave de cache das notificações da pessoa. */
+export function notificationsQueryKey() {
+	return ["notifications"] as const;
+}
+
+/** Chave de cache dos alertas de um lead. */
+export function leadTasksQueryKey(leadId: string) {
+	return ["lead-tasks", leadId] as const;
+}
+
+/**
+ * `GET /notifications` — a central do sino.
+ *
+ * `unreadOnly` traz só as não lidas (o filtro da página "Ver todas").
+ */
+export function useNotifications(unreadOnly = false) {
+	return useQuery({
+		queryKey: [...notificationsQueryKey(), unreadOnly ? "unread" : "all"],
+		queryFn: () =>
+			apiFetch<NotificationList>("/notifications", {
+				query: unreadOnly ? { unread_only: true } : undefined,
+			}),
+	});
+}
+
+/** `GET /notifications/unread-count` — o número do badge do sino. */
+export function useUnreadCount() {
+	return useQuery({
+		queryKey: [...notificationsQueryKey(), "count"],
+		queryFn: () => apiFetch<number>("/notifications/unread-count"),
+		refetchInterval: 60_000,
+	});
+}
+
+/** `POST /notifications/:id/read` — marca uma como lida. */
+export function useMarkNotificationRead() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (id: string) =>
+			apiFetch<Notification>(`/notifications/${id}/read`, { method: "POST" }),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: notificationsQueryKey() });
+		},
+	});
+}
+
+/** `POST /notifications/read-all` — limpa o contador. */
+export function useMarkAllNotificationsRead() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: () =>
+			apiFetch<{ updated: number }>("/notifications/read-all", {
+				method: "POST",
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: notificationsQueryKey() });
+		},
+	});
+}
+
+/** `GET /leads/:id/tasks` — os alertas do lead. */
+export function useLeadTasks(leadId: string | null | undefined) {
+	return useQuery({
+		queryKey: leadTasksQueryKey(leadId ?? ""),
+		queryFn: () => apiFetch<LeadTask[]>(`/leads/${leadId}/tasks`),
+		enabled: Boolean(leadId),
+	});
+}
+
+/** `POST /leads/:id/tasks` — cria um alerta sobre o lead. */
+export function useCreateLeadTask(leadId: string | null | undefined) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: LeadTaskInput) =>
+			apiFetch<LeadTask>(`/leads/${leadId}/tasks`, {
+				method: "POST",
+				body: input,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({
+				queryKey: leadTasksQueryKey(leadId ?? ""),
+			});
+		},
+	});
+}
+
+/** `PATCH /leads/:id/tasks/:taskId` — conclui (ou reabre) o alerta. */
+export function useCompleteLeadTask(leadId: string | null | undefined) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (taskId: string) =>
+			apiFetch<LeadTask>(`/leads/${leadId}/tasks/${taskId}`, {
+				method: "PATCH",
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({
+				queryKey: leadTasksQueryKey(leadId ?? ""),
+			});
+		},
+	});
+}
+
+/** Frase do leitor de tela do badge do sino (AC-288). */
+export function unreadCountLabel(count: number): string {
+	if (count === 0) return "Nenhuma notificação não lida";
+	if (count === 1) return "1 notificação não lida";
+
+	return `${count} notificações não lidas`;
+}
+
+/** Texto do badge — o número vai no visual, a frase vai no leitor de tela. */
+export function unreadCountBadge(count: number): string {
+	if (count <= 0) return "";
+	if (count > 99) return "99+";
+
+	return String(count);
+}

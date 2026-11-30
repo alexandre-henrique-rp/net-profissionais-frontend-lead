@@ -143,6 +143,59 @@ export const CAPTADOR_USER = {
 	operationalRole: "CAPTADOR",
 };
 
+/** Eventos da agenda compartilhada (Módulo 07). */
+export const AGENDA_EVENTS = [
+	{
+		id: "evt-1",
+		title: "Reunião com Solar Villa",
+		description: "Apresentação da proposta",
+		location: "Escritório — Sala 3",
+		starts_at: "2026-11-28T17:00:00.000Z",
+		ends_at: "2026-11-28T18:00:00.000Z",
+		owner: { id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },
+		tenant_lead_id: null,
+	},
+];
+
+/** Diretório de pessoas da agenda, com a cor de cada uma. */
+export const AGENDA_PEOPLE = [
+	{ id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },
+	{ id: "user-captador", name: "Carlos Dias", color_hex: "#059669" },
+];
+
+/** Notificações do sino (Módulo 07). */
+export const NOTIFICATIONS = [
+	{
+		id: "ntf-1",
+		type: "AGENDA_REMINDER",
+		title: "Reunião em 30 minutos",
+		body: "Reunião com Solar Villa · 14:00",
+		link: "/agenda",
+		read_at: null,
+		created_at: "2026-11-28T12:00:00.000Z",
+	},
+	{
+		id: "ntf-2",
+		type: "LEAD_TASK_DUE",
+		title: "Tarefa vencida",
+		body: "Enviar proposta · Solar Villa",
+		link: "/leads/lead-1",
+		read_at: "2026-11-28T13:00:00.000Z",
+		created_at: "2026-11-27T12:00:00.000Z",
+	},
+];
+
+/** Alertas (tarefas) de um lead. */
+export const LEAD_TASKS = [
+	{
+		id: "task-1",
+		tenant_lead_id: "lead-1",
+		title: "Enviar proposta",
+		due_at: "2026-11-28T21:00:00.000Z",
+		done_at: null,
+	},
+];
+
 export function meResponse(user: typeof ADMIN_USER = ADMIN_USER): {
 	user: typeof ADMIN_USER;
 	tenant: typeof TENANT;
@@ -620,6 +673,7 @@ export const LEAD_DETAIL = {
 			title: "Ligação realizada",
 			content: "Cliente pediu proposta revisada.",
 			created_at: "2026-10-26T12:00:00.000Z",
+			updated_at: null,
 			user: { id: SELLER_USER.id, name: "Alexandre Henrique" },
 		},
 	],
@@ -735,6 +789,25 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				status: "CLAIMED",
 			}),
 
+		"GET /notifications": () =>
+			envelope({ items: NOTIFICATIONS, unread_count: 3 }),
+		"GET /notifications/unread-count": () => envelope(3),
+		"POST /notifications/:id/read": () =>
+			envelope({ ...NOTIFICATIONS[0], read_at: new Date().toISOString() }),
+		"POST /notifications/read-all": () => envelope({ updated: 3 }),
+		"GET /leads/:id/tasks": () => envelope(LEAD_TASKS),
+		"POST /leads/:id/tasks": () => ({
+			status: 201,
+			...envelope({
+				...LEAD_TASKS[0],
+				title: "Ligar para confirmar prazo",
+			}),
+		}),
+		"PATCH /leads/:id/tasks/:taskId": () =>
+			envelope({ ...LEAD_TASKS[0], done_at: new Date().toISOString() }),
+		"GET /agenda": () => envelope(AGENDA_EVENTS),
+		"GET /agenda/people": () => envelope(AGENDA_PEOPLE),
+		"POST /agenda": () => ({ status: 201, ...envelope(AGENDA_EVENTS[0]) }),
 		"GET /leads/pipeline": () => envelope(PIPELINE),
 		"PATCH /leads/:id/stage": () =>
 			envelope({ ...CARD_SOLAR, stage_id: STAGES[1].id, version: 4 }),
@@ -749,6 +822,12 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				version: 4,
 			}),
 		"GET /leads/:id": () => envelope(LEAD_DETAIL),
+		"PATCH /leads/:id/timeline-notes/:noteId": () =>
+			envelope({
+				...LEAD_DETAIL.timeline[0],
+				content: "Cliente pediu para voltar quinta.",
+				updated_at: "2026-10-28T09:00:00.000Z",
+			}),
 		"POST /leads/:id/timeline-notes": () => ({
 			status: 201,
 			...envelope(LEAD_DETAIL.timeline[0]),

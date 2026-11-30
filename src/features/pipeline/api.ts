@@ -113,6 +113,8 @@ export interface LeadTimelineEntry {
 	title: string | null;
 	content: string;
 	created_at: string;
+	/** Preenchido quando a anotação já foi editada — vira "editado em DD/MM". */
+	updated_at?: string | null;
 	user: { id: string; name: string } | null;
 }
 
@@ -229,6 +231,90 @@ export function useLeadDetail(id: string | null) {
 		...leadQueryOptions(id ?? ""),
 		enabled: Boolean(id),
 	});
+}
+
+/** Contato do lead no corpo da edição (aba "Contatos" do diálogo). */
+export interface UpdateLeadContactInput {
+	/** Ausente = contato novo; presente = contato editado. */
+	id?: string;
+	name: string;
+	role?: string;
+	phone?: string;
+	email?: string;
+	is_primary?: boolean;
+	is_decision_maker?: boolean;
+}
+
+/** Data especial do lead (aba "Datas especiais"). */
+export interface UpdateLeadSpecialDateInput {
+	id?: string;
+	date_type: "ANIVERSARIO_SOCIO" | "ANIVERSARIO_EMPRESA";
+	day_month: string;
+	description?: string;
+}
+
+/** Campos fiscais e de endereço do lead — aba "Empresa e fiscal". */
+export interface UpdateLeadCompanyInput {
+	company_name?: string;
+	trade_name?: string;
+	primary_cnae?: string;
+	postal_code?: string;
+	street?: string;
+	number?: string;
+	complement?: string;
+	neighborhood?: string;
+	city?: string;
+	state?: string;
+	company_size?: string;
+	capital_social?: number;
+	temperature?: "QUENTE" | "MORNO" | "FRIO";
+}
+
+/** Corpo do `PATCH /leads/{id}` — o diálogo "Editar dados" da gaveta. */
+export interface UpdateLeadInput {
+	lead?: UpdateLeadCompanyInput;
+	contacts?: UpdateLeadContactInput[];
+	special_dates?: UpdateLeadSpecialDateInput[];
+	/** Versão atual do card: trava otimista contra edição concorrente. */
+	version: number;
+}
+
+/** Coluna do Kanban como a tela a exibe (pessoal ou do padrão). */
+export interface PipelineStageColumn {
+	id: string;
+	name: string;
+	code: string;
+	/** Coluna do padrão à qual esta se ancora (`null` = sem âncora). */
+	canonical_code: string | null;
+	position: number;
+	color_hex: string;
+	is_lost_stage: boolean;
+	/** `true` = coluna pessoal do vendedor. */
+	is_personal: boolean;
+	owner_id: string | null;
+}
+
+/** Board pessoal do vendedor + padrão da corporação. */
+export interface StagesBoard {
+	personal: PipelineStageColumn[];
+	pattern: PipelineStageColumn[];
+}
+
+/** Corpo de criação/edição de uma coluna pessoal. */
+export interface StageInput {
+	name: string;
+	color_hex?: string;
+	position?: number;
+	canonical_code?: string;
+}
+
+/** Corpo de criação/edição de uma coluna do padrão (Administrador). */
+export interface PatternStageInput {
+	name: string;
+	code?: string;
+	color_hex?: string;
+	position?: number;
+	is_lost_stage?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -493,6 +579,176 @@ export function useAddTimelineNote() {
 
 				return { ...current, timeline };
 			});
+		},
+	});
+}
+
+/**
+ * `PATCH /leads/{id}/timeline-notes/{noteId}` — corrige o texto de uma nota.
+ *
+ * A nota editada entra no cache da ficha na hora: a linha do tempo mostra o
+ * texto novo sem recarregar a página (AC-278).
+ */
+export function useUpdateTimelineNote() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({
+			id,
+			noteId,
+			...body
+		}: {
+			id: string;
+			noteId: string;
+			content?: string;
+			title?: string;
+		}) =>
+			apiFetch<LeadTimelineEntry>(`/leads/${id}/timeline-notes/${noteId}`, {
+				method: "PATCH",
+				body,
+			}),
+		onSuccess: (note, input) => {
+			client.setQueryData<LeadDetail>(leadQueryKey(input.id), (current) => {
+				if (!current) return current;
+
+				return {
+					...current,
+					timeline: current.timeline.map((item) =>
+						item.id === note.id ? { ...item, ...note } : item,
+					),
+				};
+			});
+		},
+	});
+}
+
+/**
+ * `PATCH /leads/{id}` — o vendedor edita os dados do próprio lead.
+ *
+ * A resposta é a ficha completa (o mesmo shape de `GET /leads/{id}`), então a
+ * gaveta já reabre com o que foi salvo. O funil também é invalidado: o nome da
+ * empresa aparece no card do Kanban.
+ */
+export function useUpdateLead() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({ id, ...body }: { id: string } & UpdateLeadInput) =>
+			apiFetch<LeadDetail>(`/leads/${id}`, { method: "PATCH", body }),
+		onSuccess: (lead) => {
+			client.setQueryData(leadQueryKey(lead.id), lead);
+			void client.invalidateQueries({ queryKey: pipelineRootKey });
+		},
+	});
+}
+
+/** `GET /stages` — board pessoal do vendedor + padrão da corporação. */
+export function useStages() {
+	return useQuery({
+		queryKey: ["stages"],
+		queryFn: () => apiFetch<StagesBoard>("/stages"),
+	});
+}
+
+/** `POST /stages` — cria uma coluna pessoal no Kanban do vendedor. */
+export function useCreateStage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: StageInput) =>
+			apiFetch<PipelineStageColumn>("/stages", {
+				method: "POST",
+				body: input,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["stages"] });
+			void client.invalidateQueries({ queryKey: pipelineRootKey });
+		},
+	});
+}
+
+/** `PATCH /stages/{id}` — edita uma coluna pessoal. */
+export function useUpdateStage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({ id, ...input }: { id: string } & Partial<StageInput>) =>
+			apiFetch<PipelineStageColumn>(`/stages/${id}`, {
+				method: "PATCH",
+				body: input,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["stages"] });
+			void client.invalidateQueries({ queryKey: pipelineRootKey });
+		},
+	});
+}
+
+/** `DELETE /stages/{id}` — exclui uma coluna pessoal (recusa se tiver card). */
+export function useDeleteStage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (id: string) =>
+			apiFetch<{ deleted: true; id: string }>(`/stages/${id}`, {
+				method: "DELETE",
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["stages"] });
+			void client.invalidateQueries({ queryKey: pipelineRootKey });
+		},
+	});
+}
+
+/** `POST /stages/pattern` — o Administrador cria uma coluna do padrão. */
+export function useCreatePatternStage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: PatternStageInput) =>
+			apiFetch<PipelineStageColumn>("/stages/pattern", {
+				method: "POST",
+				body: input,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["stages"] });
+			void client.invalidateQueries({ queryKey: pipelineRootKey });
+		},
+	});
+}
+
+/** `PATCH /stages/pattern/{id}` — o Administrador edita o padrão. */
+export function useUpdatePatternStage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({
+			id,
+			...input
+		}: { id: string } & Partial<PatternStageInput>) =>
+			apiFetch<PipelineStageColumn>(`/stages/pattern/${id}`, {
+				method: "PATCH",
+				body: input,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["stages"] });
+			void client.invalidateQueries({ queryKey: pipelineRootKey });
+		},
+	});
+}
+
+/** `DELETE /stages/pattern/{id}` — o Administrador exclui uma coluna do padrão. */
+export function useDeletePatternStage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (id: string) =>
+			apiFetch<{ deleted: true; id: string }>(`/stages/pattern/${id}`, {
+				method: "DELETE",
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["stages"] });
+			void client.invalidateQueries({ queryKey: pipelineRootKey });
 		},
 	});
 }

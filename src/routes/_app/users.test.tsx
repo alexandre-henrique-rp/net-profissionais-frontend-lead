@@ -189,7 +189,7 @@ describe("gestão de usuários", () => {
 
 	it("@spec:AC-221 reenvia o convite só para quem está PENDENTE", async () => {
 		const api = installApiMock({
-			"POST /users/:id/resend-invite": ({ params }) =>
+			"POST /users/:id/resend-invite": () =>
 				envelope({
 					resent: true,
 					email: "juliana.prado@netprofissional.com.br",
@@ -261,7 +261,7 @@ describe("gestão de usuários", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
 		expect(await screen.findByText("João Vendedor")).toBeInTheDocument();
-		expect(screen.getByRole("status")).toHaveTextContent(
+		expect(screen.getByRole("status", { name: "Aviso" })).toHaveTextContent(
 			"Convite enviado para joao@netprofissional.com.br",
 		);
 
@@ -285,9 +285,9 @@ describe("gestão de usuários", () => {
 			target: { value: "user-captador" },
 		});
 		fireEvent.click(confirm);
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"leads transferidos",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("leads transferidos");
 		const rafaelRow = screen.getByText("Rafael Nunes").closest("tr");
 		expect(rafaelRow).not.toBeNull();
 		if (rafaelRow) {
@@ -341,9 +341,9 @@ describe("gestão de usuários", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Enviar convite" }));
 
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"Convite enviado para joao@netprofissional.com.br",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("Convite enviado para joao@netprofissional.com.br");
 
 		const convite = api.calls.find(
 			(call) => call.method === "POST" && call.path === "/users/invite",
@@ -479,9 +479,9 @@ describe("gestão de usuários", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Salvar alterações" }));
 
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"Dados de Rafael N. Silva atualizados",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("Dados de Rafael N. Silva atualizados");
 
 		const edicao = api.calls.find(
 			(call) => call.method === "PATCH" && call.path === "/users/user-seller",
@@ -518,9 +518,9 @@ describe("gestão de usuários", () => {
 		expect(confirmar).toBeEnabled();
 
 		fireEvent.click(confirmar);
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"Acesso de Rafael Nunes bloqueado",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("Acesso de Rafael Nunes bloqueado");
 
 		const bloqueio = api.calls.find(
 			(call) =>
@@ -532,5 +532,125 @@ describe("gestão de usuários", () => {
 			(call) => call.method === "GET" && call.path === "/users",
 		);
 		expect(listagens.length).toBeGreaterThanOrEqual(2);
+	});
+
+	it("@spec:AC-255 a exclusão definitiva pede confirmação e apaga o colaborador", async () => {
+		usarAdministrador();
+		const api = installApiMock({
+			"DELETE /users/:id": () => ({
+				body: {
+					success: true,
+					data: {
+						deleted: true,
+						user_id: "user-seller",
+						reassigned_leads: 7,
+						returned_to_pool: 2,
+						message: "Maria Souza foi excluída.",
+					},
+				},
+			}),
+		});
+		renderRoute("/users");
+		await screen.findByText("Rafael Nunes");
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Excluir Rafael Nunes" }),
+		);
+
+		const dialog = await screen.findByRole("dialog", {
+			name: "Excluir colaborador",
+		});
+		expect(
+			within(dialog).getByText(/Esta ação é definitiva/),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText(/notas que ele escreveu na linha do tempo/),
+		).toBeInTheDocument();
+
+		fireEvent.change(within(dialog).getByLabelText(/^Quem assume os leads/), {
+			target: { value: "user-captador" },
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Excluir" }));
+
+		await waitFor(() => {
+			const exclusao = api.calls.find(
+				(call) =>
+					call.method === "DELETE" && call.path === "/users/user-seller",
+			);
+			expect(exclusao).toBeDefined();
+			expect(exclusao?.body).toEqual({
+				reassign_to_user_id: "user-captador",
+			});
+		});
+	});
+
+	it("@spec:AC-281 a exclusão sem substituto é recusada pela API com o aviso do erro", async () => {
+		usarAdministrador();
+		installApiMock({
+			"DELETE /users/:id": () => ({
+				status: 422,
+				body: {
+					success: false,
+					error: {
+						code: "SUBSTITUTE_REQUIRED",
+						message:
+							"Escolha quem assume os leads do colaborador antes de excluí-lo.",
+					},
+				},
+			}),
+		});
+		renderRoute("/users");
+		await screen.findByText("Rafael Nunes");
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Excluir Rafael Nunes" }),
+		);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Excluir colaborador",
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Excluir" }));
+
+		expect(
+			await within(dialog).findByText(
+				"Escolha quem assume os leads do colaborador antes de excluí-lo.",
+			),
+		).toBeInTheDocument();
+	});
+
+	it("@spec:AC-282 o diálogo diz quantos leads mudam de mão e o que acontece com o histórico", async () => {
+		usarAdministrador();
+		installApiMock({
+			"DELETE /users/:id": () => ({
+				body: {
+					success: true,
+					data: {
+						deleted: true,
+						user_id: "user-seller",
+						reassigned_leads: 7,
+						returned_to_pool: 2,
+						message: "Maria Souza foi excluída.",
+					},
+				},
+			}),
+		});
+		renderRoute("/users");
+		await screen.findByText("Rafael Nunes");
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Excluir Rafael Nunes" }),
+		);
+		const dialog = await screen.findByRole("dialog", {
+			name: "Excluir colaborador",
+		});
+
+		expect(
+			within(dialog).getByText("Quem assume os leads atribuídos a ele"),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText(/Obrigatório quando o colaborador tem lead/),
+		).toBeInTheDocument();
+		expect(
+			within(dialog).getByText(/notas que ele escreveu na linha do tempo/),
+		).toBeInTheDocument();
 	});
 });

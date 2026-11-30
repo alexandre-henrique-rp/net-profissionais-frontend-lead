@@ -11,9 +11,9 @@ describe("recuperação de senha", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Enviar instruções" }));
 
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"Se o e-mail estiver cadastrado",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("Se o e-mail estiver cadastrado");
 		expect(
 			screen.getByRole("link", { name: "Voltar para o login" }),
 		).toHaveAttribute("href", "/login");
@@ -36,9 +36,9 @@ describe("recuperação de senha", () => {
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Enviar instruções" }));
 
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"Se o e-mail estiver cadastrado",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("Se o e-mail estiver cadastrado");
 		expect(api.calls).toContainEqual(
 			expect.objectContaining({
 				method: "POST",
@@ -81,9 +81,9 @@ describe("recuperação de senha", () => {
 
 		fireEvent.click(submitBtn);
 
-		expect(await screen.findByRole("status")).toHaveTextContent(
-			"Senha redefinida com sucesso",
-		);
+		expect(
+			await screen.findByRole("status", { name: "Aviso" }),
+		).toHaveTextContent("Senha redefinida com sucesso");
 		expect(
 			screen.getByRole("button", { name: "Entrar no Painel →" }),
 		).toBeInTheDocument();

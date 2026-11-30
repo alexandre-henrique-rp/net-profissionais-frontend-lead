@@ -2,11 +2,15 @@ import { useEffect, useState } from "react";
 import { Badge } from "#/components/ui/Badge";
 import { Button } from "#/components/ui/Button";
 import { Drawer } from "#/components/ui/Drawer";
+import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
+import { LeadEditDialog } from "#/features/leads/LeadEditDialog";
+import { LeadTaskList } from "#/features/leads/LeadTaskList";
 import {
 	errorMessage,
 	useAddTimelineNote,
 	useLeadDetail,
 	useUnlinkLead,
+	useUpdateTimelineNote,
 } from "#/features/pipeline/api";
 import {
 	alvoDaFicha,
@@ -19,6 +23,7 @@ import {
 	termosDaFicha,
 } from "#/features/pipeline/data";
 import { displayText, firstNonBlankText } from "#/lib/display";
+import { useSession } from "#/lib/session";
 
 export interface LeadDrawerProps {
 	/** Card selecionado; `null` fecha a gaveta. */
@@ -54,14 +59,23 @@ export function LeadDrawer({
 	onUnlinked,
 }: LeadDrawerProps) {
 	const [note, setNote] = useState("");
+	const [editOpen, setEditOpen] = useState(false);
+	// O evento nasce do lead: o modal abre com o `tenant_lead_id` preenchido.
+	const [eventOpen, setEventOpen] = useState(false);
 	const [actionError, setActionError] = useState("");
+	// Anotação em edição (edição inline, sem sair da lista).
+	const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
+	const [editingContent, setEditingContent] = useState("");
+	const [noteEditError, setNoteEditError] = useState("");
 	// Notas recém-criadas: aparecem na hora, antes de a ficha ser recarregada.
 	const [recentNotes, setRecentNotes] = useState<
 		{ id: string; content: string; createdAt: string }[]
 	>([]);
 	const detail = useLeadDetail(leadId);
 	const addNote = useAddTimelineNote();
+	const updateNote = useUpdateTimelineNote();
 	const unlink = useUnlinkLead();
+	const session = useSession();
 
 	// Cada lead aberto começa com o formulário limpo.
 	useEffect(() => {
@@ -69,6 +83,9 @@ export function LeadDrawer({
 		setNote("");
 		setActionError("");
 		setRecentNotes([]);
+		setEditingNoteId(null);
+		setEditingContent("");
+		setNoteEditError("");
 	}, [leadId]);
 
 	const lead = detail.data;
@@ -105,6 +122,7 @@ export function LeadDrawer({
 					title: null,
 					content: item.content,
 					created_at: item.createdAt,
+					updated_at: null,
 					user: lead.assigned_user
 						? { id: lead.assigned_user.id, name: lead.assigned_user.name }
 						: null,
@@ -130,6 +148,35 @@ export function LeadDrawer({
 					onClose();
 				},
 				onError: (error) => setActionError(errorMessage(error)),
+			},
+		);
+	}
+
+	/** Abre a edição inline de uma anotação. */
+	function startEditingNote(entryId: string, content: string) {
+		setEditingNoteId(entryId);
+		setEditingContent(content);
+		setNoteEditError("");
+		setActionError("");
+	}
+
+	/** Salva o texto corrigido da anotação. */
+	function saveNoteEdit(entryId: string) {
+		if (!lead || !editingContent.trim()) return;
+
+		updateNote.mutate(
+			{
+				id: lead.id,
+				noteId: entryId,
+				content: editingContent.trim(),
+			},
+			{
+				onSuccess: () => {
+					setEditingNoteId(null);
+					setEditingContent("");
+					setNoteEditError("");
+				},
+				onError: (error) => setNoteEditError(errorMessage(error)),
 			},
 		);
 	}
@@ -216,6 +263,20 @@ export function LeadDrawer({
 								<span>WhatsApp Web</span>
 							</a>
 						) : null}
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => setEventOpen(true)}
+						>
+							📅 Novo evento
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => setEditOpen(true)}
+						>
+							Editar dados
+						</Button>
 						<Button
 							variant="outline"
 							size="sm"
@@ -386,6 +447,8 @@ export function LeadDrawer({
 						) : null}
 					</section>
 
+					<LeadTaskList leadId={lead.id} />
+
 					<section>
 						<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
 							Linha do tempo ({timeline.length})
@@ -419,29 +482,130 @@ export function LeadDrawer({
 							</p>
 						) : (
 							<ul className="mt-4 grid gap-2.5">
-								{timeline.map((entry) => (
-									<li
-										key={entry.id}
-										className="rounded-xl border border-line bg-canvas p-3 text-xs text-ink"
-									>
-										<p className="font-semibold text-ink-strong">
-											{entry.title ??
-												TIPO_INTERACAO_LABEL[entry.type] ??
-												entry.type}
-										</p>
-										<p className="mt-0.5 whitespace-pre-line text-[11px]">
-											{entry.content}
-										</p>
-										<p className="mt-1 text-[10px] text-ink-muted">
-											{formatDateTime(entry.created_at)} •{" "}
-											{entry.user?.name ?? "Sistema"}
-										</p>
-									</li>
-								))}
+								{timeline.map((entry) => {
+									const podeEditar =
+										session.operationalRole === "ADMIN" ||
+										entry.user?.id === session.userId;
+									const emEdicao = editingNoteId === entry.id;
+
+									return (
+										<li
+											key={entry.id}
+											className="rounded-xl border border-line bg-canvas p-3 text-xs text-ink"
+										>
+											<p className="font-semibold text-ink-strong">
+												{entry.title ??
+													TIPO_INTERACAO_LABEL[entry.type] ??
+													entry.type}
+											</p>
+
+											{emEdicao ? (
+												<div className="mt-1.5 grid gap-2">
+													<label className="sr-only" htmlFor="edit-note">
+														Editar anotação
+													</label>
+													<textarea
+														id="edit-note"
+														value={editingContent}
+														onChange={(event) =>
+															setEditingContent(event.target.value)
+														}
+														className="min-h-20 rounded-xl border border-line-strong bg-surface p-3 text-xs text-ink-strong outline-none focus:border-accent-500"
+													/>
+													{noteEditError ? (
+														<p
+															role="alert"
+															className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+														>
+															{noteEditError}
+														</p>
+													) : null}
+													<div className="flex justify-end gap-2">
+														<Button
+															size="sm"
+															variant="ghost"
+															onClick={() => {
+																setEditingNoteId(null);
+																setEditingContent("");
+																setNoteEditError("");
+															}}
+														>
+															Cancelar
+														</Button>
+														<Button
+															size="sm"
+															variant="brand"
+															disabled={
+																!editingContent.trim() || updateNote.isPending
+															}
+															onClick={() => saveNoteEdit(entry.id)}
+														>
+															{updateNote.isPending ? "Salvando…" : "Salvar"}
+														</Button>
+													</div>
+												</div>
+											) : (
+												<>
+													<p className="mt-0.5 whitespace-pre-line text-[11px]">
+														{entry.content}
+													</p>
+													<p className="mt-1 text-[10px] text-ink-muted">
+														{formatDateTime(entry.created_at)} •{" "}
+														{entry.user?.name ?? "Sistema"}
+														{entry.updated_at ? (
+															<span className="ml-1 font-semibold text-ink-subtle">
+																• editado em {formatDateBR(entry.updated_at)}
+															</span>
+														) : null}
+													</p>
+													{podeEditar ? (
+														<div className="mt-2 flex justify-end">
+															<Button
+																size="sm"
+																variant="outline"
+																onClick={() =>
+																	startEditingNote(entry.id, entry.content)
+																}
+															>
+																Editar
+															</Button>
+														</div>
+													) : null}
+												</>
+											)}
+										</li>
+									);
+								})}
 							</ul>
 						)}
 					</section>
 				</div>
+			) : null}
+
+			{lead ? (
+				<LeadEditDialog
+					open={editOpen}
+					lead={detail.data ?? null}
+					onClose={() => setEditOpen(false)}
+				/>
+			) : null}
+
+			{lead ? (
+				<AgendaEventDialog
+					open={eventOpen}
+					event={null}
+					date={new Intl.DateTimeFormat("en-CA", {
+						timeZone: "America/Sao_Paulo",
+						year: "numeric",
+						month: "2-digit",
+						day: "2-digit",
+					}).format(new Date())}
+					tenantLeadId={lead.id}
+					tenantLeadLabel={
+						lead.lead.company_name ?? lead.lead.trade_name ?? "lead"
+					}
+					onClose={() => setEventOpen(false)}
+				/>
 			) : null}
 		</Drawer>
 	);

@@ -4,6 +4,7 @@ import type { PoolLeadItem } from "../../features/leads-pool/data";
 import { ROLE_LABELS, type Session } from "../../lib/session";
 import { useColorScheme } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
+import { NotificationBell } from "./NotificationBell";
 
 export interface TopbarProps {
 	session: Session;
@@ -123,6 +124,9 @@ export function Topbar({ session, onMenuToggle }: TopbarProps) {
 					<div className="hidden h-9 w-[216px] shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-xs font-semibold text-ink-strong sm:flex">
 						🏢 Corporação: NetProfissional
 					</div>
+
+					{/* Sino de alertas (`Tela 07-B` do Penpot) */}
+					<NotificationBell />
 
 					{/* Cartão de Perfil na Topbar */}
 					<div className="flex h-9 items-center gap-2.5">

@@ -14,8 +14,10 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as AtivarContaRouteImport } from './routes/ativar-conta'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecuperarSenhaRouteImport } from './routes/recuperar-senha'
+import { Route as AppAgendaRouteImport } from './routes/_app/agenda'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppLeadsPoolRouteImport } from './routes/_app/leads-pool'
+import { Route as AppNotificacoesRouteImport } from './routes/_app/notificacoes'
 import { Route as AppPipelineRouteImport } from './routes/_app/pipeline'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
@@ -47,6 +49,11 @@ const RecuperarSenhaRoute = RecuperarSenhaRouteImport.update({
   path: '/recuperar-senha',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAgendaRoute = AppAgendaRouteImport.update({
+  id: '/agenda',
+  path: '/agenda',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -55,6 +62,11 @@ const AppDashboardRoute = AppDashboardRouteImport.update({
 const AppLeadsPoolRoute = AppLeadsPoolRouteImport.update({
   id: '/leads-pool',
   path: '/leads-pool',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotificacoesRoute = AppNotificacoesRouteImport.update({
+  id: '/notificacoes',
+  path: '/notificacoes',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPipelineRoute = AppPipelineRouteImport.update({
@@ -93,8 +105,10 @@ export interface FileRoutesByFullPath {
   '/ativar-conta': typeof AtivarContaRoute
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
+  '/agenda': typeof AppAgendaRoute
   '/dashboard': typeof AppDashboardRoute
   '/leads-pool': typeof AppLeadsPoolRoute
+  '/notificacoes': typeof AppNotificacoesRoute
   '/pipeline': typeof AppPipelineRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/users': typeof AppUsersRoute
@@ -107,8 +121,10 @@ export interface FileRoutesByTo {
   '/ativar-conta': typeof AtivarContaRoute
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
+  '/agenda': typeof AppAgendaRoute
   '/dashboard': typeof AppDashboardRoute
   '/leads-pool': typeof AppLeadsPoolRoute
+  '/notificacoes': typeof AppNotificacoesRoute
   '/pipeline': typeof AppPipelineRoute
   '/users': typeof AppUsersRoute
   '/settings/cnpj': typeof AppSettingsCnpjRoute
@@ -122,8 +138,10 @@ export interface FileRoutesById {
   '/ativar-conta': typeof AtivarContaRoute
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
+  '/_app/agenda': typeof AppAgendaRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/leads-pool': typeof AppLeadsPoolRoute
+  '/_app/notificacoes': typeof AppNotificacoesRoute
   '/_app/pipeline': typeof AppPipelineRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_app/users': typeof AppUsersRoute
@@ -138,8 +156,10 @@ export interface FileRouteTypes {
     | '/ativar-conta'
     | '/login'
     | '/recuperar-senha'
+    | '/agenda'
     | '/dashboard'
     | '/leads-pool'
+    | '/notificacoes'
     | '/pipeline'
     | '/settings'
     | '/users'
@@ -152,8 +172,10 @@ export interface FileRouteTypes {
     | '/ativar-conta'
     | '/login'
     | '/recuperar-senha'
+    | '/agenda'
     | '/dashboard'
     | '/leads-pool'
+    | '/notificacoes'
     | '/pipeline'
     | '/users'
     | '/settings/cnpj'
@@ -166,8 +188,10 @@ export interface FileRouteTypes {
     | '/ativar-conta'
     | '/login'
     | '/recuperar-senha'
+    | '/_app/agenda'
     | '/_app/dashboard'
     | '/_app/leads-pool'
+    | '/_app/notificacoes'
     | '/_app/pipeline'
     | '/_app/settings'
     | '/_app/users'
@@ -221,6 +245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecuperarSenhaRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/agenda': {
+      id: '/_app/agenda'
+      path: '/agenda'
+      fullPath: '/agenda'
+      preLoaderRoute: typeof AppAgendaRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/dashboard': {
       id: '/_app/dashboard'
       path: '/dashboard'
@@ -233,6 +264,13 @@ declare module '@tanstack/react-router' {
       path: '/leads-pool'
       fullPath: '/leads-pool'
       preLoaderRoute: typeof AppLeadsPoolRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/notificacoes': {
+      id: '/_app/notificacoes'
+      path: '/notificacoes'
+      fullPath: '/notificacoes'
+      preLoaderRoute: typeof AppNotificacoesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/pipeline': {
@@ -297,16 +335,20 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 )
 
 interface AppRouteChildren {
+  AppAgendaRoute: typeof AppAgendaRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppLeadsPoolRoute: typeof AppLeadsPoolRoute
+  AppNotificacoesRoute: typeof AppNotificacoesRoute
   AppPipelineRoute: typeof AppPipelineRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppUsersRoute: typeof AppUsersRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAgendaRoute: AppAgendaRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppLeadsPoolRoute: AppLeadsPoolRoute,
+  AppNotificacoesRoute: AppNotificacoesRoute,
   AppPipelineRoute: AppPipelineRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppUsersRoute: AppUsersRoute,

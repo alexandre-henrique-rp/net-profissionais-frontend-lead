@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 import { queryClient } from "#/lib/query-client";
 import { resetColorSchemeState } from "#/lib/theme";
@@ -12,6 +12,16 @@ import { installApiMock } from "./apiMock";
 vi.mock("@tanstack/react-devtools", () => ({
 	TanStackDevtools: () => null,
 }));
+
+/**
+ * Tempo de espera das consultas assíncronas do Testing Library.
+ *
+ * O padrão (1 s) é curto demais para uma tela que renderiza a rota inteira em
+ * jsdom: em máquina carregada a busca expirava antes do paint e o teste
+ * falhava sem nenhuma asserção quebrada. 10 s dão folga para a máquina lenta
+ * sem esconder falha de verdade.
+ */
+configure({ asyncUtilTimeout: 10_000 });
 
 // jsdom não implementa scroll; o router usa para restauração de rolagem.
 Object.defineProperty(window, "scrollTo", { value: () => {}, writable: true });

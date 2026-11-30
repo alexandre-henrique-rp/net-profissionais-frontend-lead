@@ -366,7 +366,10 @@ function LeadsPoolPage() {
 			) : null}
 
 			{notice ? (
-				<output className="mb-4 block rounded-md border border-success-500 bg-success-50 px-4 py-3 text-sm text-success-600">
+				<output
+					aria-label="Aviso"
+					className="mb-4 block rounded-md border border-success-500 bg-success-50 px-4 py-3 text-sm text-success-600"
+				>
 					{notice}
 				</output>
 			) : null}
@@ -374,7 +377,10 @@ function LeadsPoolPage() {
 			<Card>
 				{isCaptor ? (
 					pipeline.isPending ? (
-						<output className="block p-6 text-sm text-ink-muted">
+						<output
+							aria-label="Lista vazia"
+							className="block p-6 text-sm text-ink-muted"
+						>
 							Carregando captações…
 						</output>
 					) : pipeline.isError ? (
@@ -477,7 +483,10 @@ function LeadsPoolPage() {
 						</div>
 
 						{pool.isPending ? (
-							<output className="block p-6 text-sm text-ink-muted">
+							<output
+								aria-label="Lista vazia"
+								className="block p-6 text-sm text-ink-muted"
+							>
 								Carregando leads…
 							</output>
 						) : pool.isError ? (

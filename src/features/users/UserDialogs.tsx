@@ -8,7 +8,8 @@ import type { OperationalRole } from "#/lib/session";
 export type UserDialogMode =
 	| { type: "invite" }
 	| { type: "edit"; user: Usuario }
-	| { type: "block"; user: Usuario };
+	| { type: "block"; user: Usuario }
+	| { type: "delete"; user: Usuario };
 
 /** Dados que o formulário de convite entrega para a página. */
 export interface InviteDraft {
@@ -29,6 +30,8 @@ export interface UserDialogsProps {
 	onInvite: (draft: InviteDraft) => void;
 	onEdit: (user: Usuario) => void;
 	onBlock: (user: Usuario, replacementId: string) => void;
+	/** Exclusão definitiva: o substituto é opcional quando não há lead a transferir. */
+	onDelete: (user: Usuario, replacementId?: string) => void;
 }
 
 const OPERATIONAL_ROLES = Object.keys(
@@ -51,6 +54,7 @@ export function UserDialogs({
 	onInvite,
 	onEdit,
 	onBlock,
+	onDelete,
 }: UserDialogsProps) {
 	const [name, setName] = useState("");
 	const [email, setEmail] = useState("");
@@ -102,6 +106,11 @@ export function UserDialogs({
 
 		if (mode.type === "block" && editingUser && replacementId) {
 			onBlock(editingUser, replacementId);
+			return;
+		}
+
+		if (mode.type === "delete" && editingUser) {
+			onDelete(editingUser, replacementId || undefined);
 		}
 	}
 
@@ -110,7 +119,9 @@ export function UserDialogs({
 			? "Convidar colaborador"
 			: mode.type === "edit"
 				? "Editar colaborador"
-				: "Bloquear colaborador";
+				: mode.type === "delete"
+					? "Excluir colaborador"
+					: "Bloquear colaborador";
 
 	const replacements = users.filter(
 		(user) => user.id !== editingUser?.id && user.status === "ATIVO",
@@ -126,6 +137,45 @@ export function UserDialogs({
 					{error}
 				</p>
 			) : null}
+			{mode.type === "delete" ? (
+				<form onSubmit={submit} className="grid gap-4">
+					<p className="text-sm text-ink">
+						Esta ação é definitiva e não pode ser desfeita: o registro do
+						colaborador sai da corporação.
+					</p>
+					<label className="grid gap-1.5 text-xs font-bold text-ink-strong">
+						Quem assume os leads atribuídos a ele
+						<select
+							value={replacementId}
+							onChange={(event) => setReplacementId(event.target.value)}
+							className="h-11 rounded-md border border-line-strong bg-canvas px-3 text-sm"
+						>
+							<option value="">Sem substituto</option>
+							{replacements.map((user) => (
+								<option key={user.id} value={user.id}>
+									{user.nome}
+								</option>
+							))}
+						</select>
+						<span className="mt-1 block text-[11px] font-normal text-ink-muted">
+							Obrigatório quando o colaborador tem lead atribuído.
+						</span>
+					</label>
+					<p className="text-xs text-ink-muted">
+						As notas que ele escreveu na linha do tempo dos leads são mantidas,
+						com o nome dele registrado.
+					</p>
+					<div className="flex justify-end gap-2">
+						<Button type="button" variant="ghost" onClick={close}>
+							Cancelar
+						</Button>
+						<Button type="submit" variant="brand">
+							Excluir
+						</Button>
+					</div>
+				</form>
+			) : null}
+
 			{mode.type === "block" ? (
 				<form onSubmit={submit} className="grid gap-4">
 					<p className="text-sm text-ink">

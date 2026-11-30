@@ -84,7 +84,12 @@ function WebhookSettingsPage() {
 					/>
 					<div className="mt-4 flex items-center justify-between gap-3">
 						{status ? (
-							<output className="text-sm text-success-600">{status}</output>
+							<output
+								aria-label="Validação do payload"
+								className="text-sm text-success-600"
+							>
+								{status}
+							</output>
 						) : (
 							<span />
 						)}

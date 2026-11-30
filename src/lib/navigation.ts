@@ -37,6 +37,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					badgeKey: "pool",
 				},
 				{ to: "/pipeline", label: "Funil de Vendas", icon: "📊" },
+				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
 			],
 		},
 		{
@@ -75,6 +76,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					icon: "📑",
 					search: { view: "lista" },
 				},
+				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
 			],
 		},
 	],
@@ -89,6 +91,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					icon: "📥",
 					badgeKey: "pool",
 				},
+				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
 				{
 					to: "/leads-pool",
 					label: "Novo Lead (Busca CNPJ)",

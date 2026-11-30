@@ -158,3 +158,37 @@ export function useBlockUser() {
 		onSuccess: () => client.invalidateQueries({ queryKey: usersQueryKey }),
 	});
 }
+
+/** Resposta de `DELETE /users/{id}`. */
+export interface DeleteUserResponse {
+	deleted: true;
+	user_id: string;
+	reassigned_leads: number;
+	returned_to_pool: number;
+	message: string;
+}
+
+/**
+ * `DELETE /users/{id}` — exclusão definitiva do colaborador.
+ *
+ * O substituto é obrigatório só quando há lead atribuído; o backend recusa com
+ * `SUBSTITUTE_REQUIRED` se ele faltar.
+ */
+export function useDeleteUser() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({
+			id,
+			reassignToUserId,
+		}: {
+			id: string;
+			reassignToUserId?: string;
+		}) =>
+			apiFetch<DeleteUserResponse>(`/users/${id}`, {
+				method: "DELETE",
+				body: reassignToUserId ? { reassign_to_user_id: reassignToUserId } : {},
+			}),
+		onSuccess: () => client.invalidateQueries({ queryKey: usersQueryKey }),
+	});
+}

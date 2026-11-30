@@ -1,4 +1,5 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
+import { startRealtime, stopRealtime } from "../../lib/realtime";
 import { useSession } from "../../lib/session";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -16,6 +17,16 @@ export interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
 	const session = useSession();
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+	// O tempo real é ligado uma vez, enquanto a casca estiver montada — é ele
+	// que traz as notificações do sino e a mudança do Kanban dos outros.
+	useEffect(() => {
+		startRealtime();
+
+		return () => {
+			stopRealtime();
+		};
+	}, []);
 
 	return (
 		<div className="h-dvh w-screen overflow-hidden bg-canvas">

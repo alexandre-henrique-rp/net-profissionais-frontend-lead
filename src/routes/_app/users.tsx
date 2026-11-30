@@ -8,6 +8,7 @@ import { Card } from "#/components/ui/Card";
 import { DataTable, type TableColumn } from "#/components/ui/DataTable";
 import {
 	useBlockUser,
+	useDeleteUser,
 	useInviteUser,
 	useResendInvite,
 	useUpdateUser,
@@ -50,6 +51,7 @@ function UsuariosPage() {
 	const resendInvite = useResendInvite();
 	const update = useUpdateUser();
 	const block = useBlockUser();
+	const deleteUser = useDeleteUser();
 
 	const [mode, setMode] = useState<UserDialogMode | null>(null);
 	const [notice, setNotice] = useState("");
@@ -69,6 +71,20 @@ function UsuariosPage() {
 	function closeDialog() {
 		setMode(null);
 		setFailure("");
+	}
+
+	function removeUser(user: Usuario, replacementId?: string) {
+		setFailure("");
+		deleteUser.mutate(
+			{ id: user.id, reassignToUserId: replacementId },
+			{
+				onSuccess: () => {
+					closeDialog();
+					setNotice(`${user.nome} foi excluído(a) da corporação.`);
+				},
+				onError: (error) => setFailure(userErrorMessage(error)),
+			},
+		);
 	}
 
 	function inviteUser(draft: InviteDraft) {
@@ -225,6 +241,16 @@ function UsuariosPage() {
 						>
 							Bloquear
 						</Button>
+						<Button
+							size="sm"
+							variant="ghost"
+							className="text-brand-600 hover:underline"
+							aria-label={`Excluir ${user.nome}`}
+							disabled={user.id === session.userId}
+							onClick={() => openDialog({ type: "delete", user })}
+						>
+							Excluir
+						</Button>
 					</div>
 				),
 			},
@@ -260,7 +286,10 @@ function UsuariosPage() {
 				</p>
 			</div>
 			{notice ? (
-				<output className="mb-4 block rounded-md border border-success-500 bg-success-50 px-4 py-3 text-sm text-success-600">
+				<output
+					aria-label="Aviso"
+					className="mb-4 block rounded-md border border-success-500 bg-success-50 px-4 py-3 text-sm text-success-600"
+				>
 					{notice}
 				</output>
 			) : null}
@@ -322,6 +351,7 @@ function UsuariosPage() {
 				onInvite={inviteUser}
 				onEdit={editUser}
 				onBlock={blockUser}
+				onDelete={removeUser}
 			/>
 		</>
 	);
