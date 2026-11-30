@@ -127,7 +127,7 @@ export function Sidebar({
 												aria-current={active ? "page" : undefined}
 												className={`flex h-9 w-[226px] mx-auto items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors ${
 													active
-														? "border-brand-500 bg-brand-50 font-bold text-brand-600 shadow-xs dark:text-rose-300"
+														? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
 														: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
 												}`}
 											>

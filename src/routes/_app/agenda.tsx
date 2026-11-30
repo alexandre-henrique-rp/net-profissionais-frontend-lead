@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
-import { AgendaGrid } from "#/features/agenda/AgendaGrid";
+import { AgendaGrid, rotuloDiaCurto } from "#/features/agenda/AgendaGrid";
 import { AgendaMonth } from "#/features/agenda/AgendaMonth";
 import {
 	type AgendaEvent,
@@ -14,7 +14,6 @@ import {
 	useAgendaEvents,
 	weekDays,
 } from "#/features/agenda/api";
-import { useSession } from "#/lib/session";
 
 /** Hoje, no fuso do produto. */
 function hoje(): string {
@@ -24,24 +23,6 @@ function hoje(): string {
 		month: "2-digit",
 		day: "2-digit",
 	}).format(new Date());
-}
-
-/** Rótulo de um dia, em pt-BR ("28 de novembro"). */
-function rotuloDia(dia: string): string {
-	return new Intl.DateTimeFormat("pt-BR", {
-		timeZone: "UTC",
-		day: "2-digit",
-		month: "long",
-	}).format(new Date(`${dia}T12:00:00Z`));
-}
-
-/** Rótulo do mês, em pt-BR ("novembro de 2026"). */
-function rotuloMes(mes: string): string {
-	return new Intl.DateTimeFormat("pt-BR", {
-		timeZone: "UTC",
-		month: "long",
-		year: "numeric",
-	}).format(new Date(`${mes}T12:00:00Z`));
 }
 
 export const Route = createFileRoute("/_app/agenda")({
@@ -62,7 +43,6 @@ export const Route = createFileRoute("/_app/agenda")({
 function AgendaPage() {
 	const { view, date } = Route.useSearch();
 	const navigate = Route.useNavigate();
-	const session = useSession();
 
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [selected, setSelected] = useState<AgendaEvent | null>(null);
@@ -154,31 +134,18 @@ function AgendaPage() {
 					}).format(new Date(`${diaAtual}T12:00:00Z`))
 				: `${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${inicioSemana}T12:00:00Z`))} – ${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${addDays(inicioSemana, 6)}T12:00:00Z`))}`;
 
-	/**
-	 * Período em texto, para o aviso de "nada agendado".
-	 *
-	 * O contrato do fallback (`AGENDA_VAZIA`) fala em "entre {de} e {até}" —
-	 * o usuário precisa saber **onde** está vazio, não só que está vazio.
-	 */
-	const periodoEmTexto = useMemo(() => {
-		if (view === "mes") return `em ${rotuloMes(periodo.monthStart)}`;
-		if (view === "dia") return `em ${rotuloDia(diaAtual)}`;
-
-		return `entre ${rotuloDia(inicioSemana)} e ${rotuloDia(addDays(inicioSemana, 6))}`;
-	}, [view, diaAtual, inicioSemana, periodo.monthStart]);
-
 	return (
 		<div className="flex min-h-full flex-col">
 			{/*
 			 * Faixa de abertura — o bloco do board `Tela 07-A`: emblema,
 			 * frase de apoio e a ação principal do módulo.
 			 */}
-			<div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-5 py-3">
+			<div className="mb-1 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-5 pt-2 pb-1.5">
 				<div className="min-w-0">
-					<h1 className="text-[12px] font-bold tracking-wide text-info-700">
-						📅 Agenda compartilhada do time
+					<h1 className="text-[12px] leading-[15px] font-bold tracking-wide text-info-700">
+						📅 AGENDA COMPARTILHADA DO TIME
 					</h1>
-					<p className="mt-1 text-[11px] text-ink-muted">
+					<p className="mt-1 text-[11px] leading-[14px] text-ink-muted">
 						Reuniões e compromissos de toda a equipe — a cor do evento é a cor
 						de quem é o dono.
 					</p>
@@ -186,7 +153,7 @@ function AgendaPage() {
 				<Button
 					variant="primary"
 					size="sm"
-					className="font-bold shadow-xs"
+					className="w-[170px] font-bold shadow-xs"
 					onClick={() => {
 						setSelected(null);
 						setSlotDate(undefined);
@@ -198,8 +165,8 @@ function AgendaPage() {
 			</div>
 
 			{/* Faixa de dica — o que o usuário pode fazer com a grade. */}
-			<div className="mb-3 flex items-center gap-2 rounded-md border border-info-200 bg-info-50 px-3 py-1.5">
-				<p className="text-[11px] font-semibold text-info-700">
+			<div className="mb-3 flex items-center gap-2 rounded-md border border-info-200 bg-info-50 px-3.5 py-1">
+				<p className="text-[11px] leading-[14px] font-semibold text-info-700">
 					💡 Clique em qualquer evento para abrir a ficha do lead. A grade do
 					dia e da semana trabalha em intervalos de 30 minutos.
 				</p>
@@ -209,30 +176,41 @@ function AgendaPage() {
 			 * Barra de ferramentas: navegação do período à esquerda, troca de
 			 * visão e rótulo do período à direita.
 			 */}
-			<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2">
+			<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface px-3 py-[7px]">
 				<div className="flex items-center gap-2">
-					<Button size="sm" variant="outline" onClick={() => mover(-1)}>
+					<Button
+						size="sm"
+						variant="outline"
+						className="h-7!"
+						onClick={() => mover(-1)}
+					>
 						‹
 					</Button>
 					<Button
 						size="sm"
 						variant="outline"
+						className="h-7!"
 						onClick={() => void navigate({ search: { view, date: hoje() } })}
 					>
 						Hoje
 					</Button>
-					<Button size="sm" variant="outline" onClick={() => mover(1)}>
+					<Button
+						size="sm"
+						variant="outline"
+						className="h-7!"
+						onClick={() => mover(1)}
+					>
 						›
 					</Button>
 				</div>
 
 				<div className="flex flex-wrap items-center gap-4">
-					<div className="flex overflow-hidden rounded-md bg-ink-soft p-0.5">
+					<div className="flex overflow-hidden rounded-md bg-ink-soft p-1">
 						{(["mes", "semana", "dia"] as const).map((opcao) => (
 							<button
 								key={opcao}
 								type="button"
-								className={`rounded-sm px-3 py-1.5 text-[11px] font-bold transition-colors ${
+								className={`flex h-5 items-center rounded-sm px-3 text-[11px] leading-[14px] font-bold transition-colors ${
 									view === opcao
 										? "bg-surface text-ink-strong shadow-xs"
 										: "text-ink hover:text-ink-strong"
@@ -272,28 +250,6 @@ function AgendaPage() {
 					>
 						Tentar novamente
 					</Button>
-				</Card>
-			) : null}
-
-			{/*
-			 * O estado vazio é um **aviso em cima** da grade, não a grade
-			 * substituta: um período sem reunião ainda é um calendário — o
-			 * usuário vê a linha do tempo (a coluna de horários), escolhe um
-			 * horário e marca o evento sem passar pelo botão.
-			 *
-			 * O aviso **não** repete o botão: a ação de criar já está no
-			 * cabeçalho da tela ("+ Novo evento"), e dois botões iguais na
-			 * mesma tela confundem.
-			 */}
-			{events.isSuccess && visiveis.length === 0 ? (
-				<Card className="mb-3 p-4">
-					<p className="text-[13px] font-bold text-ink-strong">
-						Nada agendado neste período
-					</p>
-					<p className="mt-1 text-[12px] text-ink-muted">
-						Nenhuma reunião marcada {periodoEmTexto}. Crie um evento para
-						reservar o horário — ou clique numa faixa da grade.
-					</p>
 				</Card>
 			) : null}
 
@@ -338,14 +294,7 @@ function AgendaPage() {
 
 			<p className="mt-3 text-[11px] text-ink-subtle">
 				Cor do evento = cor do dono · grade em intervalos de 30 minutos · hoje:{" "}
-				{rotuloDia(hoje())}
-			</p>
-			<p className="mt-1 text-[11px] text-ink-subtle">
-				Você vê a agenda de toda a equipe. Só o dono do evento (ou o
-				Administrador) pode alterá-lo.
-				{session.operationalRole === "ADMIN"
-					? " Você está como Administrador."
-					: ""}
+				{rotuloDiaCurto(hoje())}
 			</p>
 		</div>
 	);

@@ -51,7 +51,7 @@ describe("sidebar da aplicação", () => {
 
 		const atual = screen.getByRole("link", { name: /Pool de Leads/ });
 		expect(atual).toHaveAttribute("aria-current", "page");
-		expect(atual).toHaveClass("border-brand-500", "bg-brand-50");
+		expect(atual).toHaveClass("border-accent-200", "bg-accent-50");
 	});
 
 	it("@spec:AC-016 vendedor vê as duas visões do funil e não vê gestão de equipe", async () => {

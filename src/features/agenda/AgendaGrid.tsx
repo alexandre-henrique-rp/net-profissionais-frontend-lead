@@ -29,6 +29,23 @@ const LARGURA_DOS_HORARIOS = 60;
 /** Margem lateral do bloco de evento dentro da coluna, em pixels. */
 const MARGEM_DO_EVENTO = 8;
 
+/**
+ * Rótulo curto de um dia, em pt-BR: "seg 24".
+ *
+ * O `Intl` do pt-BR separa o dia da semana com **vírgula** ("seg, 24"); o
+ * design pede o dia grudado ("seg 24"), então a formatação é feita à mão.
+ */
+export function rotuloDiaCurto(dia: string): string {
+	const data = new Date(`${dia}T12:00:00Z`);
+	const semana = new Intl.DateTimeFormat("pt-BR", {
+		timeZone: "UTC",
+		weekday: "short",
+	}).format(data);
+	const numero = String(data.getUTCDate()).padStart(2, "0");
+
+	return `${semana} ${numero}`;
+}
+
 export interface AgendaGridProps {
 	/** Eventos já filtrados para os dias exibidos. */
 	events: AgendaEventWithDay[];
@@ -153,7 +170,7 @@ export function AgendaGrid({
 
 	return (
 		<div className="overflow-hidden rounded-lg border border-line-strong bg-surface">
-			<div className="flex h-11 border-b border-line bg-canvas">
+			<div className="flex h-11 border-b border-line bg-surface">
 				<div
 					className="shrink-0 border-r border-line"
 					style={{ width: LARGURA_DOS_HORARIOS }}
@@ -165,11 +182,7 @@ export function AgendaGrid({
 							day === hoje ? "text-accent-500" : "text-ink-strong"
 						}`}
 					>
-						{new Intl.DateTimeFormat("pt-BR", {
-							timeZone: "UTC",
-							weekday: "short",
-							day: "2-digit",
-						}).format(new Date(`${day}T12:00:00Z`))}
+						{rotuloDiaCurto(day)}
 					</div>
 				))}
 			</div>
@@ -186,7 +199,7 @@ export function AgendaGrid({
 							style={{ height: SLOT_HEIGHT }}
 						>
 							{minuto % 60 === 0 ? (
-								<span className="absolute -top-1.5 right-4 bg-surface px-0.5">
+								<span className="absolute -top-1 left-3 bg-surface px-0.5">
 									{String(Math.floor(minuto / 60)).padStart(2, "0")}:00
 								</span>
 							) : null}
@@ -202,7 +215,7 @@ export function AgendaGrid({
 						<div
 							key={day}
 							className={`relative flex-1 border-r border-line last:border-r-0 ${
-								day === hoje ? "bg-accent-50" : ""
+								day === hoje ? "bg-accent-50/50" : ""
 							}`}
 						>
 							{slots.map((minuto) => (
@@ -233,7 +246,7 @@ export function AgendaGrid({
 										key={evento.id}
 										type="button"
 										onClick={() => onEventClick?.(evento)}
-										className="absolute overflow-hidden rounded-md border border-line bg-surface px-1.5 py-0.5 text-left shadow-xs hover:border-accent-500"
+										className="absolute overflow-hidden rounded-md border border-line-strong bg-surface px-3 pt-1.5 text-left shadow-xs hover:border-accent-500"
 										style={{
 											top: topo,
 											height: altura,
@@ -248,7 +261,7 @@ export function AgendaGrid({
 											{evento.title}
 										</span>
 										{altura >= 44 ? (
-											<span className="block truncate text-[10px] text-ink-muted">
+											<span className="mt-0.5 block truncate text-[10px] text-ink-muted">
 												{evento.owner.name}
 											</span>
 										) : null}

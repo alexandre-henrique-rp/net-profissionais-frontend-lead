@@ -8,7 +8,7 @@ describe("agenda compartilhada", () => {
 		installApiMock();
 		renderRoute("/agenda");
 
-		await screen.findByText(/Agenda compartilhada do time/);
+		await screen.findByText(/AGENDA COMPARTILHADA DO TIME/i);
 
 		// A visão mês mostra o cabeçalho dos dias da semana.
 		fireEvent.click(screen.getByRole("button", { name: "Mês" }));
@@ -43,18 +43,19 @@ describe("agenda compartilhada", () => {
 		expect(screen.queryByText("dom")).not.toBeInTheDocument();
 	});
 
-	it("@spec:AC-285 mostra o estado vazio com a ação de criar", async () => {
+	it("@spec:AC-285 o período sem evento mostra a agenda vazia com a linha do tempo", async () => {
 		installApiMock({
 			"GET /agenda": () => ({ body: { success: true, data: [] } }),
 		});
 		renderRoute("/agenda?view=semana&date=2026-11-28");
 
-		expect(
-			await screen.findByText("Nada agendado neste período"),
-		).toBeInTheDocument();
+		// A agenda vazia é a **própria grade**: a linha do tempo (a coluna de
+		// horários, das 06:00 às 22:00) continua desenhada — a tela não
+		// substitui o calendário por um cartão.
+		expect(await screen.findByText("06:00")).toBeInTheDocument();
+		expect(screen.getByText("22:00")).toBeInTheDocument();
 
-		// A ação de criar fica no cabeçalho — e **uma vez só**: o aviso do
-		// período vazio não repete o botão.
+		// A ação de criar fica no cabeçalho — e **uma vez só**.
 		expect(
 			screen.getByRole("button", { name: "+ Novo evento" }),
 		).toBeInTheDocument();
@@ -62,11 +63,7 @@ describe("agenda compartilhada", () => {
 			1,
 		);
 
-		// O período vazio continua sendo um calendário: a linha do tempo (a
-		// coluna de horários, das 06:00 às 22:00) fica na tela e cada faixa
-		// abre o modal no dia certo — sem precisar do botão.
-		expect(screen.getByText("06:00")).toBeInTheDocument();
-		expect(screen.getByText("22:00")).toBeInTheDocument();
+		// E dá para marcar o evento direto numa faixa da grade.
 		fireEvent.click(screen.getByRole("button", { name: "2026-11-28 10:00" }));
 		expect(
 			await screen.findByRole("heading", { name: "Novo evento" }),
@@ -79,11 +76,8 @@ describe("agenda compartilhada", () => {
 		});
 		renderRoute("/agenda?view=mes&date=2026-11-28");
 
-		expect(
-			await screen.findByText("Nada agendado neste período"),
-		).toBeInTheDocument();
 		// O calendário do mês não some: os dias da semana continuam na tela.
-		expect(screen.getByText("dom")).toBeInTheDocument();
+		expect(await screen.findByText("dom")).toBeInTheDocument();
 	});
 
 	it("@spec:AC-286 mostra o erro com a ação de tentar novamente", async () => {
