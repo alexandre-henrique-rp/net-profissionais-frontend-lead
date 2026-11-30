@@ -55,6 +55,28 @@ describe("agenda compartilhada", () => {
 		expect(
 			screen.getByRole("button", { name: "Novo evento" }),
 		).toBeInTheDocument();
+
+		// O período vazio continua sendo um calendário: a linha do tempo (a
+		// coluna de horários) fica na tela e cada faixa abre o modal no dia
+		// certo — sem precisar do botão.
+		expect(screen.getByText("08:00")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "2026-11-28 10:00" }));
+		expect(
+			await screen.findByRole("heading", { name: "Novo evento" }),
+		).toBeInTheDocument();
+	});
+
+	it("@spec:AC-285 a visão mês continua desenhada quando o mês está vazio", async () => {
+		installApiMock({
+			"GET /agenda": () => ({ body: { success: true, data: [] } }),
+		});
+		renderRoute("/agenda?view=mes&date=2026-11-28");
+
+		expect(
+			await screen.findByText("Nada agendado neste período"),
+		).toBeInTheDocument();
+		// O calendário do mês não some: os dias da semana continuam na tela.
+		expect(screen.getByText("dom")).toBeInTheDocument();
 	});
 
 	it("@spec:AC-286 mostra o erro com a ação de tentar novamente", async () => {

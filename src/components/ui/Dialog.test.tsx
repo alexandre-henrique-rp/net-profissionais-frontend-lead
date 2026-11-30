@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "./Dialog";
+import { Field, TextInput } from "./Field";
 
 function DialogHarness() {
 	const [open, setOpen] = useState(false);
@@ -15,6 +17,38 @@ function DialogHarness() {
 				<button type="button">Cancelar</button>
 			</Dialog>
 		</>
+	);
+}
+
+/**
+ * Diálogo aninhado: a gaveta (de baixo) abre um modal (de cima).
+ *
+ * É a situação real do produto — a gaveta do lead é um `Dialog` e, dentro
+ * dela, abrem-se "Editar dados", "Novo evento" e "Nova tarefa".
+ */
+function GavetaComModal() {
+	const [modalAberto, setModalAberto] = useState(false);
+	const [texto, setTexto] = useState("");
+
+	return (
+		<Dialog open title="Gaveta do lead" onClose={() => {}}>
+			<button type="button" onClick={() => setModalAberto(true)}>
+				Abrir modal
+			</button>
+
+			<Dialog
+				open={modalAberto}
+				title="Modal de cima"
+				onClose={() => setModalAberto(false)}
+			>
+				<Field label="Título">
+					<TextInput
+						value={texto}
+						onChange={(event) => setTexto(event.target.value)}
+					/>
+				</Field>
+			</Dialog>
+		</Dialog>
 	);
 }
 
@@ -54,5 +88,42 @@ describe("Dialog", () => {
 			</Dialog>,
 		);
 		expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+	});
+});
+
+/**
+ * A pilha de diálogos: quem está **em cima** manda no foco e no `Esc`.
+ *
+ * Sem ela, o diálogo de baixo rouba o foco do de cima e o campo do modal
+ * aninhado fica bloqueado (o clique no input é desfeito na hora).
+ */
+describe("diálogo aninhado", () => {
+	it("o campo do diálogo de cima aceita digitação", async () => {
+		const usuario = userEvent.setup();
+		render(<GavetaComModal />);
+
+		await usuario.click(screen.getByRole("button", { name: "Abrir modal" }));
+
+		const campo = await screen.findByLabelText("Título");
+		await usuario.click(campo);
+		await usuario.type(campo, "Reunião");
+
+		expect(campo).toHaveValue("Reunião");
+		// O foco fica no campo: o diálogo de baixo não pode roubá-lo.
+		expect(document.activeElement).toBe(campo);
+	});
+
+	it("o Esc fecha só o diálogo de cima", async () => {
+		const usuario = userEvent.setup();
+		render(<GavetaComModal />);
+
+		await usuario.click(screen.getByRole("button", { name: "Abrir modal" }));
+		expect(await screen.findByText("Modal de cima")).toBeInTheDocument();
+
+		await usuario.keyboard("{Escape}");
+
+		expect(screen.queryByText("Modal de cima")).not.toBeInTheDocument();
+		// A gaveta continua aberta: o Esc pertence ao diálogo do topo.
+		expect(screen.getByText("Gaveta do lead")).toBeInTheDocument();
 	});
 });

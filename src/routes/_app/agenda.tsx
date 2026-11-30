@@ -27,6 +27,24 @@ function hoje(): string {
 	}).format(new Date());
 }
 
+/** Rótulo de um dia, em pt-BR ("28 de novembro"). */
+function rotuloDia(dia: string): string {
+	return new Intl.DateTimeFormat("pt-BR", {
+		timeZone: "UTC",
+		day: "2-digit",
+		month: "long",
+	}).format(new Date(`${dia}T12:00:00Z`));
+}
+
+/** Rótulo do mês, em pt-BR ("novembro de 2026"). */
+function rotuloMes(mes: string): string {
+	return new Intl.DateTimeFormat("pt-BR", {
+		timeZone: "UTC",
+		month: "long",
+		year: "numeric",
+	}).format(new Date(`${mes}T12:00:00Z`));
+}
+
 export const Route = createFileRoute("/_app/agenda")({
 	validateSearch: z.object({
 		view: z.enum(["mes", "semana", "dia"]).catch("semana"),
@@ -137,6 +155,19 @@ function AgendaPage() {
 					}).format(new Date(`${diaAtual}T12:00:00Z`))
 				: `${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${inicioSemana}T12:00:00Z`))} – ${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${addDays(inicioSemana, 6)}T12:00:00Z`))}`;
 
+	/**
+	 * Período em texto, para o aviso de "nada agendado".
+	 *
+	 * O contrato do fallback (`AGENDA_VAZIA`) fala em "entre {de} e {até}" —
+	 * o usuário precisa saber **onde** está vazio, não só que está vazio.
+	 */
+	const periodoEmTexto = useMemo(() => {
+		if (view === "mes") return `em ${rotuloMes(periodo.monthStart)}`;
+		if (view === "dia") return `em ${rotuloDia(diaAtual)}`;
+
+		return `entre ${rotuloDia(inicioSemana)} e ${rotuloDia(addDays(inicioSemana, 6))}`;
+	}, [view, diaAtual, inicioSemana, periodo.monthStart]);
+
 	return (
 		<div className="flex min-h-full flex-col">
 			<PageHeader
@@ -218,18 +249,26 @@ function AgendaPage() {
 				</Card>
 			) : null}
 
+			{/*
+			 * O estado vazio é um **aviso em cima** da grade, não a grade
+			 * substituta: um período sem reunião ainda é um calendário — o
+			 * usuário vê a linha do tempo (a coluna de horários), escolhe um
+			 * horário e marca o evento sem passar pelo botão.
+			 */}
 			{events.isSuccess && visiveis.length === 0 ? (
-				<Card className="p-6 text-center">
-					<p className="text-[13px] font-bold text-ink-strong">
-						Nada agendado neste período
-					</p>
-					<p className="mt-1 text-[12px] text-ink-muted">
-						Nenhuma reunião marcada. Crie um evento para reservar o horário.
-					</p>
+				<Card className="mb-3 flex flex-wrap items-center justify-between gap-3 p-4">
+					<div>
+						<p className="text-[13px] font-bold text-ink-strong">
+							Nada agendado neste período
+						</p>
+						<p className="mt-1 text-[12px] text-ink-muted">
+							Nenhuma reunião marcada {periodoEmTexto}. Crie um evento para
+							reservar o horário.
+						</p>
+					</div>
 					<Button
 						size="sm"
 						variant="primary"
-						className="mt-3"
 						onClick={() => {
 							setSelected(null);
 							setDialogOpen(true);
@@ -240,7 +279,7 @@ function AgendaPage() {
 				</Card>
 			) : null}
 
-			{events.isSuccess && visiveis.length > 0 ? (
+			{events.isSuccess ? (
 				view === "mes" ? (
 					<AgendaMonth
 						monthStart={periodo.monthStart}

@@ -10,6 +10,42 @@ export interface DialogProps {
 	className?: string;
 }
 
+/**
+ * Pilha dos diálogos abertos, do mais antigo ao mais recente.
+ *
+ * Ela resolve o problema do **diálogo aninhado**: a gaveta do lead é um
+ * `Dialog` e, dentro dela, abrem-se outros (`Editar dados`, `Novo evento`,
+ * `Nova tarefa`). Sem a pilha, cada diálogo achava que era o único e
+ * devolvia o foco para si mesmo — o campo do diálogo de cima ficava
+ * **bloqueado**, porque o clique no input era desfeito na hora.
+ *
+ * Com a pilha: só o diálogo do topo prende o foco e trata o `Esc`, e um
+ * diálogo de baixo **não rouba** o foco quando o foco está num diálogo que
+ * está acima dele.
+ */
+const pilhaDeDialogos: HTMLElement[] = [];
+
+/** O painel do diálogo está no topo da pilha (é o que está à frente). */
+function estaNoTopo(panel: HTMLElement): boolean {
+	return pilhaDeDialogos[pilhaDeDialogos.length - 1] === panel;
+}
+
+/**
+ * O foco foi para um diálogo que está **acima** deste na pilha.
+ *
+ * Nesse caso o diálogo de baixo não deve reagir: quem manda no foco é o
+ * de cima.
+ */
+function focoEmDialogoAcima(panel: HTMLElement, alvo: Node): boolean {
+	const indice = pilhaDeDialogos.indexOf(panel);
+
+	if (indice < 0) return false;
+
+	return pilhaDeDialogos
+		.slice(indice + 1)
+		.some((acima) => acima.contains(alvo));
+}
+
 export function Dialog({
 	open,
 	title,
@@ -27,16 +63,25 @@ export function Dialog({
 	useEffect(() => {
 		if (!open) return;
 
+		const panel = panelRef.current;
 		const previouslyFocused = document.activeElement as HTMLElement | null;
 		const previousOverflow = document.body.style.overflow;
 		document.body.style.overflow = "hidden";
 
-		const focusable = panelRef.current?.querySelector<HTMLElement>(
+		// O diálogo entra na pilha: enquanto ele estiver no topo, é quem manda
+		// no foco e no `Esc`.
+		if (panel) pilhaDeDialogos.push(panel);
+
+		const focusable = panel?.querySelector<HTMLElement>(
 			'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
 		);
-		(focusable ?? panelRef.current)?.focus();
+		(focusable ?? panel)?.focus();
 
 		function onKeyDown(event: KeyboardEvent) {
+			// Só o diálogo do topo responde: senão o `Esc` fecharia a gaveta e
+			// o modal de cima junto.
+			if (!panel || !estaNoTopo(panel)) return;
+
 			if (event.key === "Escape") {
 				event.stopPropagation();
 				onCloseRef.current();
@@ -67,16 +112,23 @@ export function Dialog({
 
 		function onFocusIn(event: FocusEvent) {
 			if (
-				panelRef.current &&
-				event.target instanceof Node &&
-				!panelRef.current.contains(event.target)
+				!panelRef.current ||
+				!(event.target instanceof Node) ||
+				panelRef.current.contains(event.target)
 			) {
-				panelRef.current
-					.querySelector<HTMLElement>(
-						'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
-					)
-					?.focus();
+				return;
 			}
+
+			// O foco está num diálogo **acima** (aninhado): quem manda nele é
+			// o de cima, não este. Sem esta guarda o input do diálogo de cima
+			// perdia o foco no clique e ficava impossível de digitar.
+			if (panel && focoEmDialogoAcima(panel, event.target)) return;
+
+			panelRef.current
+				.querySelector<HTMLElement>(
+					'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
+				)
+				?.focus();
 		}
 
 		document.addEventListener("keydown", onKeyDown);
@@ -85,6 +137,12 @@ export function Dialog({
 			document.removeEventListener("keydown", onKeyDown);
 			document.removeEventListener("focusin", onFocusIn);
 			document.body.style.overflow = previousOverflow;
+			// Sai da pilha **antes** de devolver o foco: assim o diálogo de
+			// baixo reconhece o foco como sendo dentro dele.
+			if (panel) {
+				const indice = pilhaDeDialogos.indexOf(panel);
+				if (indice >= 0) pilhaDeDialogos.splice(indice, 1);
+			}
 			previouslyFocused?.focus();
 		};
 	}, [open]);

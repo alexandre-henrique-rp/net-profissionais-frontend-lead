@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "#/lib/query-client";
 import { installApiMock, LEAD_DETAIL } from "#/test/apiMock";
@@ -144,5 +145,46 @@ describe("edição de anotação na linha do tempo", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
 
 		expect(await screen.findByText("Falhou ao salvar")).toBeInTheDocument();
+	});
+});
+
+/**
+ * A gaveta é um diálogo e, dentro dela, abrem-se outros (editar dados, novo
+ * evento). O diálogo de baixo não pode roubar o foco do de cima — senão o
+ * campo fica **bloqueado**: o clique no input é desfeito e nada é digitado.
+ */
+describe("diálogos abertos de dentro da gaveta", () => {
+	it('o campo de "Editar dados" aceita digitação', async () => {
+		const usuario = userEvent.setup();
+		installApiMock();
+		renderGaveta();
+
+		await screen.findByText("Cliente pediu proposta revisada.");
+
+		await usuario.click(screen.getByRole("button", { name: "Editar dados" }));
+
+		const campo = await screen.findByLabelText("Razão social");
+		await usuario.click(campo);
+		await usuario.type(campo, " X");
+
+		expect(campo).toHaveValue("Solar Tech Engenharia X");
+		expect(document.activeElement).toBe(campo);
+	});
+
+	it('o campo de "Novo evento" aceita digitação', async () => {
+		const usuario = userEvent.setup();
+		installApiMock();
+		renderGaveta();
+
+		await screen.findByText("Cliente pediu proposta revisada.");
+
+		await usuario.click(screen.getByRole("button", { name: /Novo evento/ }));
+
+		const campo = await screen.findByLabelText("Título");
+		await usuario.click(campo);
+		await usuario.type(campo, "Reunião de alinhamento");
+
+		expect(campo).toHaveValue("Reunião de alinhamento");
+		expect(document.activeElement).toBe(campo);
 	});
 });
