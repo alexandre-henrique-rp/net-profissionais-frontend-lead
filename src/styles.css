@@ -62,12 +62,14 @@
 	--color-warning-500: #d97706;
 
 	/* Prioridade da agenda: fundo fixo, igual no tema claro e no escuro */
-	--color-attention: #fde047;
-	--color-attention-line: #eab308;
-	--color-urgent: #fca5a5;
-	--color-urgent-line: #dc2626;
-	--color-priority-ink: #1f2937;
-	--color-priority-ink-muted: #4b5563;
+	--color-attention: #facc15;
+	--color-attention-line: #ca8a04;
+	--color-urgent: #ef4444;
+	--color-urgent-line: #b91c1c;
+	--color-priority-ink: #1c1917;
+	--color-priority-ink-muted: #422006;
+	--color-urgent-ink: #ffffff;
+	--color-urgent-ink-muted: #fee2e2;
 	--color-info-50: #eff6ff;
 	--color-info-200: #bfdbfe;
 	--color-info-500: #0284c7;
