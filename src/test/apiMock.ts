@@ -828,10 +828,22 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				content: "Cliente pediu para voltar quinta.",
 				updated_at: "2026-10-28T09:00:00.000Z",
 			}),
-		"POST /leads/:id/timeline-notes": () => ({
-			status: 201,
-			...envelope(LEAD_DETAIL.timeline[0]),
-		}),
+		// Como o servidor: devolve a nota criada, com o texto enviado e id novo.
+		"POST /leads/:id/timeline-notes": ({ body }) => {
+			const payload = (body ?? {}) as { content?: string; type?: string };
+			return {
+				status: 201,
+				...envelope({
+					...LEAD_DETAIL.timeline[0],
+					id: "note-new",
+					type: payload.type ?? "NOTE",
+					title: "Nota",
+					content: payload.content ?? null,
+					created_at: "2026-10-28T09:00:00.000Z",
+					updated_at: null,
+				}),
+			};
+		},
 		"POST /leads/:id/unlink": () =>
 			envelope({
 				...CARD_SOLAR,
