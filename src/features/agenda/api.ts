@@ -31,7 +31,7 @@ export const PRIORITY_LABELS: Record<AgendaPriority, string> = {
 /** Classes do card ativo por prioridade (fundo + borda + hover). */
 export const PRIORITY_CARD_CLASSES: Record<AgendaPriority, string> = {
 	NORMAL: "bg-surface border-grid-strong hover:border-accent-500",
-	ATENCAO: "bg-warning-50 border-warning-200 hover:border-warning-500",
+	ATENCAO: "bg-attention border-attention-line hover:border-warning-500",
 	URGENTE: "bg-brand-50 border-brand-500 hover:border-brand-600",
 };
 

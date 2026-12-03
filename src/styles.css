@@ -58,6 +58,8 @@
 	--color-success-500: #059669;
 	--color-success-600: #10b981;
 	--color-warning-50: #fef3c7;
+	--color-attention: #fde047;
+	--color-attention-line: #eab308;
 	--color-warning-200: #fde68a;
 	--color-warning-500: #d97706;
 	--color-info-50: #eff6ff;
@@ -125,6 +127,10 @@
 	--warning-50-dark: #121316;
 	--warning-200-light: #fde68a;
 	--warning-200-dark: #333338;
+	--attention-light: #fde047;
+	--attention-dark: #4d3a05;
+	--attention-line-light: #eab308;
+	--attention-line-dark: #a16207;
 	--info-50-light: #eff6ff;
 	--info-50-dark: #0a0a0c;
 	--info-200-light: #bfdbfe;
@@ -159,6 +165,8 @@
 	--color-accent-200: var(--accent-200-light);
 	--color-success-50: var(--success-50-light);
 	--color-warning-50: var(--warning-50-light);
+	--color-attention: var(--attention-light);
+	--color-attention-line: var(--attention-line-light);
 	--color-warning-200: var(--warning-200-light);
 	--color-info-50: var(--info-50-light);
 	--color-info-200: var(--info-200-light);
@@ -187,6 +195,8 @@
 		--color-accent-200: var(--accent-200-dark);
 		--color-success-50: var(--success-50-dark);
 		--color-warning-50: var(--warning-50-dark);
+		--color-attention: var(--attention-dark);
+		--color-attention-line: var(--attention-line-dark);
 		--color-warning-200: var(--warning-200-dark);
 		--color-info-50: var(--info-50-dark);
 		--color-info-200: var(--info-200-dark);
@@ -216,6 +226,8 @@
 		--color-accent-200: var(--accent-200-dark);
 		--color-success-50: var(--success-50-dark);
 		--color-warning-50: var(--warning-50-dark);
+		--color-attention: var(--attention-dark);
+		--color-attention-line: var(--attention-line-dark);
 		--color-warning-200: var(--warning-200-dark);
 		--color-info-50: var(--info-50-dark);
 		--color-info-200: var(--info-200-dark);
@@ -245,6 +257,8 @@
 		--color-accent-200: var(--accent-200-light);
 		--color-success-50: var(--success-50-light);
 		--color-warning-50: var(--warning-50-light);
+		--color-attention: var(--attention-light);
+		--color-attention-line: var(--attention-line-light);
 		--color-warning-200: var(--warning-200-light);
 		--color-info-50: var(--info-50-light);
 		--color-info-200: var(--info-200-light);
@@ -274,6 +288,8 @@
 		--color-accent-200: light-dark(var(--accent-200-light), var(--accent-200-dark));
 		--color-success-50: light-dark(var(--success-50-light), var(--success-50-dark));
 		--color-warning-50: light-dark(var(--warning-50-light), var(--warning-50-dark));
+		--color-attention: light-dark(var(--attention-light), var(--attention-dark));
+		--color-attention-line: light-dark(var(--attention-line-light), var(--attention-line-dark));
 		--color-warning-200: light-dark(var(--warning-200-light), var(--warning-200-dark));
 		--color-info-50: light-dark(var(--info-50-light), var(--info-50-dark));
 		--color-info-200: light-dark(var(--info-200-light), var(--info-200-dark));
