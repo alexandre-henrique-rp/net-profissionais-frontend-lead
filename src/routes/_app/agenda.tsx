@@ -7,6 +7,7 @@ import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import { AgendaGrid } from "#/features/agenda/AgendaGrid";
 import { AgendaMonth } from "#/features/agenda/AgendaMonth";
 import {
+	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	addDays,
 	addMonths,
@@ -16,10 +17,10 @@ import {
 	weekDays,
 } from "#/features/agenda/api";
 
-/** Hoje, no fuso do produto. */
+/** Hoje, no fuso do navegador. */
 function hoje(): string {
 	return new Intl.DateTimeFormat("en-CA", {
-		timeZone: "America/Sao_Paulo",
+		timeZone: AGENDA_TIMEZONE,
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",
@@ -70,25 +71,23 @@ function AgendaPage() {
 			const primeiro = `${diaAtual.slice(0, 8)}01`;
 
 			return {
-				from: new Date(`${primeiro}T00:00:00-03:00`).toISOString(),
-				to: new Date(
-					`${addMonths(primeiro, 1)}T00:00:00-03:00`,
-				).toISOString(),
+				from: new Date(`${primeiro}T00:00:00`).toISOString(),
+				to: new Date(`${addMonths(primeiro, 1)}T00:00:00`).toISOString(),
 				monthStart: primeiro,
 			};
 		}
 
 		if (view === "dia") {
 			return {
-				from: new Date(`${diaAtual}T00:00:00-03:00`).toISOString(),
-				to: new Date(`${addDays(diaAtual, 1)}T00:00:00-03:00`).toISOString(),
+				from: new Date(`${diaAtual}T00:00:00`).toISOString(),
+				to: new Date(`${addDays(diaAtual, 1)}T00:00:00`).toISOString(),
 				monthStart: `${diaAtual.slice(0, 8)}01`,
 			};
 		}
 
 		return {
-			from: new Date(`${inicioSemana}T00:00:00-03:00`).toISOString(),
-			to: new Date(`${addDays(inicioSemana, 7)}T00:00:00-03:00`).toISOString(),
+			from: new Date(`${inicioSemana}T00:00:00`).toISOString(),
+			to: new Date(`${addDays(inicioSemana, 7)}T00:00:00`).toISOString(),
 			monthStart: `${inicioSemana.slice(0, 8)}01`,
 		};
 	}, [view, diaAtual, inicioSemana]);
@@ -117,10 +116,7 @@ function AgendaPage() {
 		const nova =
 			view === "mes"
 				? addMonths(diaAtual, diasDelta)
-				: addDays(
-						diaAtual,
-						view === "semana" ? diasDelta * 7 : diasDelta,
-					);
+				: addDays(diaAtual, view === "semana" ? diasDelta * 7 : diasDelta);
 
 		void navigate({ search: { view, date: nova } });
 	}
@@ -174,8 +170,12 @@ function AgendaPage() {
 			<div className="mb-3 flex items-center gap-2 rounded-md border border-info-200 bg-info-50 px-3.5 py-1">
 				<p className="text-[11px] leading-[14px] font-semibold text-info-700">
 					💡 Clique no dia para selecioná-lo. As setas mudam{" "}
-					{view === "semana" ? "uma semana" : view === "mes" ? "um mês" : "um dia"};
-					eventos encerrados ficam cinzas.
+					{view === "semana"
+						? "uma semana"
+						: view === "mes"
+							? "um mês"
+							: "um dia"}
+					; eventos encerrados ficam cinzas.
 				</p>
 			</div>
 

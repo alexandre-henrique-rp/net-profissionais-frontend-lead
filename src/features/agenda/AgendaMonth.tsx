@@ -1,4 +1,4 @@
-import { type AgendaEvent, lastDayOfMonth } from "./api";
+import { AGENDA_TIMEZONE, type AgendaEvent, lastDayOfMonth } from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
 export interface AgendaMonthProps {
@@ -39,7 +39,7 @@ export function AgendaMonth({
 	const primeiroDiaSemana = (primeiro.getUTCDay() + 6) % 7;
 	const agora = useAgendaNow();
 	const hoje = new Intl.DateTimeFormat("en-CA", {
-		timeZone: "America/Sao_Paulo",
+		timeZone: AGENDA_TIMEZONE,
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",
@@ -87,9 +87,7 @@ export function AgendaMonth({
 								<>
 									<p
 										className={`text-[11px] font-bold ${
-											dia === hoje
-												? "text-accent-500"
-												: "text-ink-strong"
+											dia === hoje ? "text-accent-500" : "text-ink-strong"
 										}`}
 									>
 										{Number(dia.slice(-2))}

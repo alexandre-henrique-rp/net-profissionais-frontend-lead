@@ -2,18 +2,20 @@
  * Cliente de dados da agenda compartilhada.
  *
  * A agenda é do **time**: todos veem todos os eventos, e a cor do evento é a
- * do dono (ADR-007). O instante chega em UTC e sai em America/Sao_Paulo — o
- * fuso do produto é fixo (o Brasil não tem horário de verão desde 2019).
+ * do dono (ADR-007). O instante chega em UTC e a tela o mostra no **fuso do
+ * navegador**: a linha do "agora", a grade e os horários digitados usam o
+ * mesmo relógio que o usuário vê.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "#/lib/api";
 
-/** Fuso fixo do produto. */
-export const AGENDA_TIMEZONE = "America/Sao_Paulo";
+/** Fuso do navegador (cai em `UTC` se o ambiente não informar). */
+export const AGENDA_TIMEZONE =
+	Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
-/** Deslocamento do fuso em minutos (America/Sao_Paulo = UTC-3). */
-const TZ_OFFSET_MINUTES = -180;
+/** Duração padrão de um evento novo, em minutos. */
+export const DEFAULT_EVENT_MINUTES = 30;
 
 export type AgendaOperationalRole = "ADMIN" | "VENDEDOR" | "CAPTADOR";
 
@@ -56,7 +58,7 @@ export function agendaQueryKey(period: { from: string; to: string }) {
 	return ["agenda", period.from, period.to] as const;
 }
 
-/** `YYYY-MM-DD` do dia do instante, no fuso do produto. */
+/** `YYYY-MM-DD` do dia do instante, no fuso do navegador. */
 export function dayKey(iso: string): string {
 	return new Intl.DateTimeFormat("en-CA", {
 		timeZone: AGENDA_TIMEZONE,
@@ -66,7 +68,7 @@ export function dayKey(iso: string): string {
 	}).format(new Date(iso));
 }
 
-/** Minutos desde a meia-noite do dia, no fuso do produto. */
+/** Minutos desde a meia-noite do dia, no fuso do navegador. */
 export function minutesInDay(iso: string): number {
 	const partes = new Intl.DateTimeFormat("en-GB", {
 		timeZone: AGENDA_TIMEZONE,
@@ -81,7 +83,7 @@ export function minutesInDay(iso: string): number {
 	return hora * 60 + minuto;
 }
 
-/** Hora `HH:MM` de um instante, no fuso do produto. */
+/** Hora `HH:MM` de um instante, no fuso do navegador. */
 export function timeInDay(iso: string): string {
 	const partes = new Intl.DateTimeFormat("en-GB", {
 		timeZone: AGENDA_TIMEZONE,
@@ -95,17 +97,21 @@ export function timeInDay(iso: string): string {
 	return `${hora}:${minuto}`;
 }
 
-/** `YYYY-MM-DD` + hora do fuso → instante UTC. */
-export function isoFromLocal(date: string, minutes: number): string {
-	const hora = Math.floor(minutes / 60);
-	const minuto = minutes % 60;
+/** `YYYY-MM-DD` + `HH:MM` no relógio do navegador → instante UTC (ISO). */
+export function localToIso(date: string, time: string): string {
+	return new Date(`${date}T${time}:00`).toISOString();
+}
+
+/** Soma minutos a um `HH:MM` (limitado a 23:59). */
+export function addMinutesToTime(time: string, minutes: number): string {
+	const [hora, minuto] = time.split(":").map(Number);
+	const total = Math.min(
+		23 * 60 + 59,
+		Math.max(0, (hora || 0) * 60 + (minuto || 0) + minutes),
+	);
 	const pad = (n: number) => String(n).padStart(2, "0");
 
-	return new Date(
-		`${date}T${pad(hora)}:${pad(minuto)}:00${TZ_OFFSET_MINUTES / 60 < 0 ? "-" : "+"}${String(
-			Math.abs(TZ_OFFSET_MINUTES / 60),
-		).padStart(2, "0")}:00`,
-	).toISOString();
+	return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
 }
 
 /** Soma dias a uma data `YYYY-MM-DD`. */

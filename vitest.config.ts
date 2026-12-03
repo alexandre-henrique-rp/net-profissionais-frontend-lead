@@ -15,6 +15,8 @@ export default defineConfig({
 	},
 	test: {
 		environment: "jsdom",
+		// A agenda usa o fuso do navegador; os testes fixam um para serem estáveis.
+		env: { TZ: "America/Sao_Paulo" },
 		setupFiles: ["./src/test/setup.ts"],
 		include: ["src/**/*.test.{ts,tsx}"],
 		/**

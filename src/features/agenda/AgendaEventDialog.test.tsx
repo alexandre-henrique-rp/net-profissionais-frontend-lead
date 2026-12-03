@@ -18,8 +18,8 @@ const EVENTO: AgendaEvent = {
 	description: null,
 	location: null,
 	video_url: "https://meet.google.com/abc-defg-hij",
-	starts_at: "2026-11-28T17:00:00.000Z",
-	ends_at: "2026-11-28T18:00:00.000Z",
+	starts_at: "2099-11-28T17:00:00.000Z",
+	ends_at: "2099-11-28T18:00:00.000Z",
 	owner: { id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },
 	participants: [
 		{
@@ -214,9 +214,12 @@ describe("Modal de evento da agenda", () => {
 		fireEvent.change(within(dialog).getByLabelText("Endereço (opcional)"), {
 			target: { value: "Sala 3" },
 		});
-		fireEvent.change(within(dialog).getByLabelText("Link de vídeo (opcional)"), {
-			target: { value: EVENTO.video_url },
-		});
+		fireEvent.change(
+			within(dialog).getByLabelText("Link de vídeo (opcional)"),
+			{
+				target: { value: EVENTO.video_url },
+			},
+		);
 
 		const link = within(dialog).getByRole("link", {
 			name: /Abrir videoconferência/i,
@@ -238,5 +241,45 @@ describe("Modal de evento da agenda", () => {
 				video_url: EVENTO.video_url,
 			});
 		});
+	});
+
+	it("evento novo nasce com 30 minutos e o término acompanha o início", async () => {
+		installApiMock();
+		renderDialog();
+
+		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("09:00");
+		expect(within(dialog).getByLabelText("Término")).toHaveValue("09:30");
+
+		fireEvent.change(within(dialog).getByLabelText(/^Início/), {
+			target: { value: "14:00" },
+		});
+
+		expect(within(dialog).getByLabelText("Término")).toHaveValue("14:30");
+	});
+
+	it("reunião que já terminou abre só os dados essenciais, sem editar", async () => {
+		installApiMock();
+		renderDialog({
+			event: {
+				...EVENTO,
+				starts_at: "2020-01-10T17:00:00.000Z",
+				ends_at: "2020-01-10T18:00:00.000Z",
+			},
+		});
+
+		const dialog = await screen.findByRole("dialog", {
+			name: "Reunião com Solar Villa",
+		});
+
+		expect(within(dialog).getByText(/Evento encerrado/)).toBeInTheDocument();
+		expect(within(dialog).getByText(/14:00 às 15:00/)).toBeInTheDocument();
+		expect(within(dialog).queryByLabelText("Título")).not.toBeInTheDocument();
+		expect(
+			within(dialog).queryByRole("button", { name: "Salvar" }),
+		).not.toBeInTheDocument();
+		expect(
+			within(dialog).queryByRole("button", { name: "Excluir evento" }),
+		).not.toBeInTheDocument();
 	});
 });

@@ -4,22 +4,27 @@ import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
 import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
+	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	type AgendaEventInput,
 	type AgendaOperationalRole,
+	addMinutesToTime,
+	DEFAULT_EVENT_MINUTES,
 	dayKey,
+	localToIso,
 	timeInDay,
 	useAgendaPeople,
 	useCreateAgendaEvent,
 	useDeleteAgendaEvent,
 	useUpdateAgendaEvent,
 } from "./api";
+import { isPastAgendaEvent } from "./time";
 
 export interface AgendaEventDialogProps {
 	open: boolean;
 	/** Evento em edição; `null` cria um novo. */
 	event: AgendaEvent | null;
-	/** Dia inicial do formulário, em `YYYY-MM-DD` (fuso do produto). */
+	/** Dia inicial do formulário, em `YYYY-MM-DD` (fuso do navegador). */
 	date?: string;
 	/** Lead já vinculado — o caso do botão "Novo evento" na gaveta. */
 	tenantLeadId?: string | null;
@@ -87,7 +92,9 @@ export function AgendaEventDialog({
 	const [location, setLocation] = useState("");
 	const [videoUrl, setVideoUrl] = useState("");
 	const [start, setStart] = useState("09:00");
-	const [end, setEnd] = useState("10:00");
+	const [end, setEnd] = useState(
+		addMinutesToTime("09:00", DEFAULT_EVENT_MINUTES),
+	);
 	const [leadId, setLeadId] = useState("");
 	const [participantIds, setParticipantIds] = useState<string[]>([]);
 	const [formError, setFormError] = useState<string | null>(null);
@@ -103,14 +110,16 @@ export function AgendaEventDialog({
 			setStart(timeInDay(event.starts_at));
 			setEnd(timeInDay(event.ends_at));
 			setLeadId(event.tenant_lead_id ?? "");
-			setParticipantIds(event.participants.map((participant) => participant.id));
+			setParticipantIds(
+				event.participants.map((participant) => participant.id),
+			);
 		} else {
 			setTitle("");
 			setDescription("");
 			setLocation("");
 			setVideoUrl("");
 			setStart("09:00");
-			setEnd("10:00");
+			setEnd(addMinutesToTime("09:00", DEFAULT_EVENT_MINUTES));
 			setLeadId(tenantLeadId ?? "");
 			setParticipantIds([]);
 		}
@@ -149,7 +158,7 @@ export function AgendaEventDialog({
 	function toIso(hora: string): string {
 		const dia = event ? dayKey(event.starts_at) : (date ?? "");
 
-		return new Date(`${dia}T${hora}:00-03:00`).toISOString();
+		return localToIso(dia, hora);
 	}
 
 	function submit(formEvent: FormEvent<HTMLFormElement>) {
@@ -206,6 +215,11 @@ export function AgendaEventDialog({
 		});
 	}
 
+	// Reunião que já terminou só mostra os dados essenciais, sem edição.
+	if (event && isPastAgendaEvent(event, new Date())) {
+		return <AgendaEventDetails event={event} open={open} onClose={onClose} />;
+	}
+
 	return (
 		<Dialog
 			open={open}
@@ -246,7 +260,18 @@ export function AgendaEventDialog({
 							value={start}
 							min={HORA_MINIMA}
 							max={HORA_MAXIMA}
-							onChange={(event) => setStart(event.target.value)}
+							onChange={(change) => {
+								setStart(change.target.value);
+								// Evento novo mantém a duração padrão de 30 min.
+								if (!event && change.target.value) {
+									setEnd(
+										addMinutesToTime(
+											change.target.value,
+											DEFAULT_EVENT_MINUTES,
+										),
+									);
+								}
+							}}
 						/>
 					</Field>
 					<Field label="Término">
@@ -310,8 +335,7 @@ export function AgendaEventDialog({
 						<ul className="mt-3 max-h-48 space-y-1 overflow-y-auto rounded-md border border-line-strong bg-canvas p-2">
 							{people.data.map((person) => {
 								const automatic = automaticIds.has(person.id);
-								const checked =
-									automatic || participantIds.includes(person.id);
+								const checked = automatic || participantIds.includes(person.id);
 								const label = `${person.name} · ${ROLE_LABELS[person.operational_role]}${automatic ? " · automático" : ""}`;
 
 								return (
@@ -412,6 +436,101 @@ export function AgendaEventDialog({
 					</div>
 				</div>
 			</form>
+		</Dialog>
+	);
+}
+
+/** Visão somente leitura de um evento encerrado: dados essenciais, sem editar. */
+function AgendaEventDetails({
+	event,
+	open,
+	onClose,
+}: {
+	event: AgendaEvent;
+	open: boolean;
+	onClose: () => void;
+}) {
+	const videoLink = event.video_url ? safeHttpUrl(event.video_url) : null;
+	const dia = new Intl.DateTimeFormat("pt-BR", {
+		timeZone: AGENDA_TIMEZONE,
+		weekday: "long",
+		day: "2-digit",
+		month: "long",
+		year: "numeric",
+	}).format(new Date(event.starts_at));
+
+	return (
+		<Dialog
+			open={open}
+			title={event.title}
+			description={`Evento encerrado · criado por ${event.owner.name}`}
+			onClose={onClose}
+		>
+			<div className="grid gap-4 text-[13px] text-ink">
+				<dl className="grid gap-3">
+					<div>
+						<dt className="text-[11px] font-bold text-ink-muted uppercase">
+							Quando
+						</dt>
+						<dd className="mt-0.5 font-semibold text-ink-strong">
+							{dia}, {timeInDay(event.starts_at)} às {timeInDay(event.ends_at)}
+						</dd>
+					</div>
+
+					{event.description ? (
+						<div>
+							<dt className="text-[11px] font-bold text-ink-muted uppercase">
+								Descrição
+							</dt>
+							<dd className="mt-0.5">{event.description}</dd>
+						</div>
+					) : null}
+
+					{event.location ? (
+						<div>
+							<dt className="text-[11px] font-bold text-ink-muted uppercase">
+								Endereço
+							</dt>
+							<dd className="mt-0.5">{event.location}</dd>
+						</div>
+					) : null}
+
+					{videoLink ? (
+						<div>
+							<dt className="text-[11px] font-bold text-ink-muted uppercase">
+								Videoconferência
+							</dt>
+							<dd className="mt-0.5 break-all">
+								<a
+									href={videoLink}
+									target="_blank"
+									rel="noopener noreferrer"
+									className="text-info-700 underline"
+								>
+									{videoLink}
+								</a>
+							</dd>
+						</div>
+					) : null}
+
+					<div>
+						<dt className="text-[11px] font-bold text-ink-muted uppercase">
+							Participantes
+						</dt>
+						<dd className="mt-0.5">
+							{event.participants.length > 0
+								? event.participants.map((p) => p.name).join(", ")
+								: event.owner.name}
+						</dd>
+					</div>
+				</dl>
+
+				<div className="flex justify-end border-t border-line pt-4">
+					<Button type="button" variant="ghost" onClick={onClose}>
+						Fechar
+					</Button>
+				</div>
+			</div>
 		</Dialog>
 	);
 }

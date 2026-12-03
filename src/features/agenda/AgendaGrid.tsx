@@ -1,7 +1,7 @@
-import { type AgendaEvent, minutesInDay } from "./api";
+import { AGENDA_TIMEZONE, type AgendaEvent, minutesInDay } from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
-/** Evento com o dia (`YYYY-MM-DD`) já calculado, no fuso do produto. */
+/** Evento com o dia (`YYYY-MM-DD`) já calculado, no fuso do navegador. */
 export interface AgendaEventWithDay extends AgendaEvent {
 	day: string;
 }
@@ -145,7 +145,7 @@ function distribuirFaixas(eventos: AgendaEventWithDay[]): EventoPosicionado[] {
  * Grade de dia/semana com **intervalos de 30 minutos**.
  *
  * O evento é posicionado pela diferença entre o início e a meia-noite do dia,
- * no fuso do produto — a cor do dono entra como **borda de 3 px**, nunca como
+ * no fuso do navegador — a cor do dono entra como **borda de 3 px**, nunca como
  * fundo saturado (texto branco sobre cor quebraria o contraste).
  */
 export function AgendaGrid({
@@ -168,7 +168,7 @@ export function AgendaGrid({
 
 	const agora = useAgendaNow();
 	const hoje = new Intl.DateTimeFormat("en-CA", {
-		timeZone: "America/Sao_Paulo",
+		timeZone: AGENDA_TIMEZONE,
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",
