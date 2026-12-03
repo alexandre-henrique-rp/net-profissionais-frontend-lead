@@ -4,6 +4,7 @@ import {
 	type AgendaEvent,
 	lastDayOfMonth,
 	PRIORITY_CARD_CLASSES,
+	priorityInk,
 } from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
@@ -132,7 +133,7 @@ export function AgendaMonth({
 												className={`mt-0.5 flex w-full items-center gap-1 truncate rounded-sm border px-1 text-left text-[10px] hover:underline ${
 													encerrado
 														? "border-transparent text-ink-muted"
-														: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} text-ink`
+														: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${priorityInk(event.priority)?.title ?? "text-ink"}`
 												}`}
 											>
 												<span

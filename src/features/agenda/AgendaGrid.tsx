@@ -3,6 +3,7 @@ import {
 	type AgendaEvent,
 	minutesInDay,
 	PRIORITY_CARD_CLASSES,
+	priorityInk,
 } from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
@@ -276,6 +277,7 @@ export function AgendaGrid({
 								);
 								const largura = 100 / faixas;
 								const encerrado = isPastAgendaEvent(evento, agora);
+								const tinta = priorityInk(evento.priority);
 
 								return (
 									<button
@@ -307,7 +309,9 @@ export function AgendaGrid({
 									>
 										<span
 											className={`block truncate text-[11px] font-bold ${
-												encerrado ? "text-ink-muted" : "text-ink-strong"
+												encerrado
+													? "text-ink-muted"
+													: (tinta?.title ?? "text-ink-strong")
 											}`}
 										>
 											{evento.title}
@@ -315,7 +319,9 @@ export function AgendaGrid({
 										{altura >= 44 ? (
 											<span
 												className={`mt-0.5 block truncate text-[10px] ${
-													encerrado ? "text-ink-subtle" : "text-ink-muted"
+													encerrado
+														? "text-ink-subtle"
+														: (tinta?.muted ?? "text-ink-muted")
 												}`}
 											>
 												{evento.owner.name}

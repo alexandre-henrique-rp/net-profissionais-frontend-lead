@@ -32,8 +32,18 @@ export const PRIORITY_LABELS: Record<AgendaPriority, string> = {
 export const PRIORITY_CARD_CLASSES: Record<AgendaPriority, string> = {
 	NORMAL: "bg-surface border-grid-strong hover:border-accent-500",
 	ATENCAO: "bg-attention border-attention-line hover:border-warning-500",
-	URGENTE: "bg-brand-50 border-brand-500 hover:border-brand-600",
+	URGENTE: "bg-urgent border-urgent-line hover:border-brand-600",
 };
+
+/** Cores de texto do card: prioridade tem fundo fixo (igual nos dois temas), então o texto também. */
+export function priorityInk(priority: AgendaPriority | undefined): {
+	title: string;
+	muted: string;
+} | null {
+	return priority && priority !== "NORMAL"
+		? { title: "text-priority-ink", muted: "text-priority-ink-muted" }
+		: null;
+}
 
 export interface AgendaPerson {
 	id: string;

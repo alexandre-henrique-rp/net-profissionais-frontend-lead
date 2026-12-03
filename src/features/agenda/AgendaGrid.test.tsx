@@ -170,7 +170,7 @@ describe("AgendaGrid — prioridade", () => {
 		);
 
 		expect(screen.getByText("Urgente").closest("button")).toHaveClass(
-			"bg-brand-50",
+			"bg-urgent",
 		);
 		expect(screen.getByText("Atenção").closest("button")).toHaveClass(
 			"bg-attention",
