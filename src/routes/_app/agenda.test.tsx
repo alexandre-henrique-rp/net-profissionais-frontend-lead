@@ -208,8 +208,7 @@ describe("agenda compartilhada", () => {
 				api.calls.some(
 					(call) =>
 						call.path === "/agenda" &&
-						call.url.searchParams.get("from") ===
-							"2026-11-30T03:00:00.000Z" &&
+						call.url.searchParams.get("from") === "2026-11-30T03:00:00.000Z" &&
 						call.url.searchParams.get("to") === "2026-12-07T03:00:00.000Z",
 				),
 			).toBe(true);
@@ -234,8 +233,7 @@ describe("agenda compartilhada", () => {
 				api.calls.some(
 					(call) =>
 						call.path === "/agenda" &&
-						call.url.searchParams.get("from") ===
-							"2026-11-29T03:00:00.000Z" &&
+						call.url.searchParams.get("from") === "2026-11-29T03:00:00.000Z" &&
 						call.url.searchParams.get("to") === "2026-11-30T03:00:00.000Z",
 				),
 			).toBe(true);
@@ -251,8 +249,7 @@ describe("agenda compartilhada", () => {
 				api.calls.some(
 					(call) =>
 						call.path === "/agenda" &&
-						call.url.searchParams.get("from") ===
-							"2026-02-01T03:00:00.000Z" &&
+						call.url.searchParams.get("from") === "2026-02-01T03:00:00.000Z" &&
 						call.url.searchParams.get("to") === "2026-03-01T03:00:00.000Z",
 				),
 			).toBe(true);

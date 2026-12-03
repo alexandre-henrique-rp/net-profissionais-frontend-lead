@@ -13,8 +13,8 @@ export interface NavItem {
 	label: string;
 	icon: string;
 	badge?: number;
-	/** Chave de contador real resolvida pela sidebar (pool, usuários pendentes). */
-	badgeKey?: "pool" | "users-pending";
+	/** Chave de contador real resolvida pela sidebar (pool, leads do meu funil, usuários pendentes). */
+	badgeKey?: "pool" | "my-pipeline" | "users-pending";
 	/** Parâmetros de URL que o item exige para contar como ativo. */
 	search?: Record<string, string>;
 }
@@ -67,7 +67,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					to: "/pipeline",
 					label: "Meu Funil (Kanban)",
 					icon: "📋",
-					badge: 16,
+					badgeKey: "my-pipeline",
 					search: { view: "kanban" },
 				},
 				{

@@ -191,7 +191,7 @@ describe("Diálogo de edição dos dados do lead", () => {
 		).toBeInTheDocument();
 	});
 
-	it("CEP completo preenche o endereço pelo ViaCEP, mas segue editável, e salva só dígitos", async () => {
+	it("CEP completo preenche o endereço pelo ViaCEP, mas segue editável, e salva só dígitos @spec:AC-308", async () => {
 		const api = installApiMock({
 			"PATCH /leads/:id": () => ({
 				body: { success: true, data: { ...LEAD_DETAIL, version: 4 } },
@@ -249,7 +249,7 @@ describe("Diálogo de edição dos dados do lead", () => {
 		}
 	});
 
-	it("telefone aparece com máscara e vai para a API só com dígitos", async () => {
+	it("telefone aparece com máscara e vai para a API só com dígitos @spec:AC-307", async () => {
 		const api = installApiMock({
 			"PATCH /leads/:id": () => ({
 				body: { success: true, data: { ...LEAD_DETAIL, version: 4 } },
@@ -276,7 +276,7 @@ describe("Diálogo de edição dos dados do lead", () => {
 		});
 	});
 
-	it("Atualizar pela Receita mostra as diferenças e só preenche o formulário ao aplicar", async () => {
+	it("Atualizar pela Receita mostra as diferenças e só preenche o formulário ao aplicar @spec:AC-311", async () => {
 		const api = installApiMock({
 			"GET /integrations/cnpj/:cnpj": () => ({
 				body: {
@@ -322,7 +322,7 @@ describe("Diálogo de edição dos dados do lead", () => {
 		expect(api.calls.some((call) => call.method === "PATCH")).toBe(false);
 	});
 
-	it("Atualizar pela Receita mostra o erro da consulta e deixa o formulário como está", async () => {
+	it("Atualizar pela Receita mostra o erro da consulta e deixa o formulário como está @spec:AC-312", async () => {
 		installApiMock({
 			"GET /integrations/cnpj/:cnpj": () => ({
 				status: 502,
@@ -354,7 +354,7 @@ describe("Diálogo de edição dos dados do lead", () => {
 		);
 	});
 
-	it("lead CPF não mostra o botão da Receita", async () => {
+	it("lead CPF não mostra o botão da Receita @spec:AC-312", async () => {
 		installApiMock();
 		const pf = ficha();
 		renderDialog({

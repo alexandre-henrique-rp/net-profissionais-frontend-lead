@@ -25,7 +25,7 @@ describe("máscaras de exibição", () => {
 		expect(formatPhone("123")).toBe("123");
 	});
 
-	it("documento: CNPJ ou CPF pelo tamanho", () => {
+	it("documento: CNPJ ou CPF pelo tamanho @spec:AC-307", () => {
 		expect(formatDocument("33456789000102")).toBe("33.456.789/0001-02");
 		expect(formatDocument("12345678901")).toBe("123.456.789-01");
 		expect(formatDocument(null)).toBe("");
@@ -47,7 +47,7 @@ describe("nome de exibição do lead", () => {
 		);
 	});
 
-	it("PF (CPF) mostra o nome do contato", () => {
+	it("PF (CPF) mostra o nome do contato @spec:AC-309", () => {
 		expect(
 			leadDisplayName({
 				person_type: "PF",

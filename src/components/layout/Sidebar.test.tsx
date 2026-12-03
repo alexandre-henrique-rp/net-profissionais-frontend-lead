@@ -139,6 +139,66 @@ it("@spec:AC-222 badge do Pool some quando o total é zero", async () => {
 	expect(poolVazio.querySelector(".ml-auto")).toBeNull();
 });
 
+it("@spec:AC-304 badge do Kanban mostra a quantidade real da carteira do vendedor", async () => {
+	installApiMock({
+		"GET /leads/pipeline": () => ({
+			body: {
+				success: true,
+				data: {
+					stages: [],
+					totals: { count: 1, total_value: 0 },
+				},
+			},
+		}),
+	});
+	definirSessao({
+		name: "Rafael Nunes",
+		email: "rafael.nunes@netprofissional.com.br",
+		role: "USUARIO",
+		operationalRole: "VENDEDOR",
+	});
+
+	renderRoute("/dashboard");
+
+	const kanban = await screen.findByRole("link", {
+		name: /Meu Funil \(Kanban\)/,
+	});
+	await waitFor(() => expect(kanban.textContent).toContain("1"));
+	expect(kanban.textContent).not.toContain("16");
+});
+
+it("@spec:AC-304 badge do Kanban some quando a carteira está vazia", async () => {
+	const api = installApiMock({
+		"GET /leads/pipeline": () => ({
+			body: {
+				success: true,
+				data: {
+					stages: [],
+					totals: { count: 0, total_value: 0 },
+				},
+			},
+		}),
+	});
+	definirSessao({
+		name: "Rafael Nunes",
+		email: "rafael.nunes@netprofissional.com.br",
+		role: "USUARIO",
+		operationalRole: "VENDEDOR",
+	});
+
+	renderRoute("/dashboard");
+
+	const kanban = await screen.findByRole("link", {
+		name: /Meu Funil \(Kanban\)/,
+	});
+	await waitFor(() =>
+		expect(api.calls.some((call) => call.path === "/leads/pipeline")).toBe(
+			true,
+		),
+	);
+	expect(kanban.querySelector(".ml-auto")).toBeNull();
+});
+
 it("@spec:AC-223 badge de Usuários conta pendentes e some quando é zero", async () => {
 	definirSessao({
 		name: "Alexandre Henrique",

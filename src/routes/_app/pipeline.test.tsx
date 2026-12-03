@@ -162,6 +162,37 @@ describe("funil de vendas", () => {
 		expect(screen.getByText("Metalúrgica São Jorge")).toBeInTheDocument();
 	});
 
+	it("a Lista mostra o nome da etapa mesmo para card em coluna pessoal @spec:AC-313", async () => {
+		installApiMock({
+			"GET /leads/pipeline": () => ({
+				body: {
+					success: true,
+					data: {
+						...PIPELINE,
+						stages: PIPELINE.stages.map((group, index) =>
+							index === 0
+								? {
+										...group,
+										cards: group.cards.map((card) => ({
+											...card,
+											stage_id: "coluna-pessoal-do-vendedor",
+										})),
+									}
+								: group,
+						),
+					},
+				},
+			}),
+		});
+		renderRoute("/pipeline?view=lista");
+
+		await screen.findByText("Solar Tech Engenharia");
+		expect(screen.queryByText("coluna-pessoal-do-vendedor")).toBeNull();
+		expect(
+			screen.getAllByText(PIPELINE.stages[0].stage.name).length,
+		).toBeGreaterThan(0);
+	});
+
 	it("@spec:AC-157 o Kanban desenha as 7 colunas e os cards da API, com alerta e ticket", async () => {
 		installApiMock();
 		renderRoute("/pipeline");

@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { poolQueryOptions } from "../../features/leads-pool/api";
 import { DEFAULT_POOL_FILTERS } from "../../features/leads-pool/data";
+import { pipelineQueryOptions } from "../../features/pipeline/api";
 import { usersQueryOptions } from "../../features/users/api";
 import { NAVIGATION, type NavItem } from "../../lib/navigation";
 import { ROLE_LABELS, type Session, useLogout } from "../../lib/session";
@@ -61,6 +62,10 @@ export function Sidebar({
 		...poolQueryOptions({ ...DEFAULT_POOL_FILTERS, page: 1, limit: 1 }),
 		enabled: session.operationalRole !== undefined,
 	});
+	const myPipelineCount = useQuery({
+		...pipelineQueryOptions({ assigned_user_id: "me" }),
+		enabled: session.operationalRole === "VENDEDOR",
+	});
 	const pendingCount = useQuery({
 		...usersQueryOptions({ status: "PENDING", limit: 1 }),
 		enabled: session.operationalRole === "ADMIN",
@@ -69,6 +74,9 @@ export function Sidebar({
 	const badgeValue = (item: NavItem): number | undefined => {
 		if (item.badgeKey === "pool") {
 			return poolCount.data?.meta.total;
+		}
+		if (item.badgeKey === "my-pipeline") {
+			return myPipelineCount.data?.totals.count;
 		}
 		if (item.badgeKey === "users-pending") {
 			return pendingCount.data?.meta.total;
