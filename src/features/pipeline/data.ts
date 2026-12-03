@@ -6,7 +6,11 @@
  * devolve.
  */
 
-import { finiteNumberOrNull, firstNonBlankText } from "#/lib/display";
+import {
+	finiteNumberOrNull,
+	firstNonBlankText,
+	leadDisplayName,
+} from "#/lib/display";
 import type { LeadDetail, PipelineCard } from "./api";
 
 /** Oportunidade usada nas ações de perda e de movimentação. */
@@ -27,13 +31,24 @@ export interface TermosComerciais {
 	proposalScope: string | null;
 }
 
+/** Nome do contato principal (ou do primeiro) da ficha. */
+export function principalContactName(
+	contacts: Array<{ name: string; is_primary?: boolean }> | undefined,
+): string | null {
+	const lista = Array.isArray(contacts) ? contacts : [];
+
+	return (
+		(lista.find((contato) => contato.is_primary) ?? lista[0])?.name ?? null
+	);
+}
+
 function displayCompanyName(lead: {
+	person_type?: string | null;
 	company_name: string | null;
 	trade_name: string | null;
+	contact_name?: string | null;
 }): string {
-	return (
-		firstNonBlankText(lead.company_name, lead.trade_name) ?? "Empresa sem nome"
-	);
+	return leadDisplayName(lead);
 }
 
 /** Catálogo de motivos de perda aceito por `POST /leads/{id}/mark-as-lost`. */
@@ -123,7 +138,10 @@ export function alvoDaFicha(detail: LeadDetail): LeadTarget {
 	return {
 		id: detail.id,
 		version: detail.version,
-		companyName: displayCompanyName(detail.lead),
+		companyName: displayCompanyName({
+			...detail.lead,
+			contact_name: principalContactName(detail.contacts),
+		}),
 	};
 }
 
@@ -143,7 +161,10 @@ export function termosDaFicha(detail: LeadDetail): TermosComerciais {
 	return {
 		id: detail.id,
 		version: detail.version,
-		companyName: displayCompanyName(detail.lead),
+		companyName: displayCompanyName({
+			...detail.lead,
+			contact_name: principalContactName(detail.contacts),
+		}),
 		ticketValue: detail.ticket_value,
 		closeProbability: detail.close_probability,
 		expectedCloseDate: detail.expected_close_date,

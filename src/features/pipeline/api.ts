@@ -29,9 +29,13 @@ export interface PipelineStage {
 }
 
 export interface PipelineCardLead {
-	company_name: string;
+	person_type?: string;
+	company_name: string | null;
 	trade_name: string | null;
 	cnpj: string | null;
+	cpf?: string | null;
+	/** Contato principal: o nome de exibição do lead PF. */
+	contact_name?: string | null;
 	city: string | null;
 	state: string | null;
 }

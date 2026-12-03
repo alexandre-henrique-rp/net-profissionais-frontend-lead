@@ -25,13 +25,13 @@ import {
 	formatTicket,
 	type PoolFilters,
 	type PoolLeadItem,
+	poolLeadName,
 	SECTOR_OPTIONS,
 	sectorLabel,
 	TEMPERATURE_OPTIONS,
 	UF_OPTIONS,
 } from "#/features/leads-pool/data";
 import { ApiError } from "#/lib/api";
-import { firstNonBlankText } from "#/lib/display";
 import { type OperationalRole, useSession } from "#/lib/session";
 
 const leadsPoolSearchSchema = z.object({
@@ -49,12 +49,7 @@ const TEMPERATURE_TONE: Record<string, BadgeTone> = {
 	FRIO: "neutral",
 };
 
-function companyNameOf(lead: PoolLeadItem): string {
-	return (
-		firstNonBlankText(lead.lead.companyName, lead.lead.tradeName) ??
-		"Empresa sem nome"
-	);
-}
+const companyNameOf = poolLeadName;
 
 function poolColumns(
 	role: OperationalRole,

@@ -3,6 +3,7 @@ import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
 import { Tabs } from "#/components/ui/Tabs";
+import { useCepAutofill } from "#/features/leads/useCepAutofill";
 import {
 	type CnpjLookup,
 	type ManualLeadInput,
@@ -19,6 +20,7 @@ import {
 	sectorLabel,
 } from "#/features/leads-pool/data";
 import { ApiError } from "#/lib/api";
+import { maskCep, maskPhone } from "#/lib/masks";
 
 export interface LeadFormDialogProps {
 	open: boolean;
@@ -88,6 +90,14 @@ export function LeadFormDialog({
 	const lookup = useCnpjLookup();
 	const createLead = useCreateManualLead();
 
+	// O CEP completo sugere o endereço (ViaCEP); tudo segue editável à mão.
+	const cep = useCepAutofill((address) => {
+		if (address.street) setStreet(address.street);
+		if (address.neighborhood) setNeighborhood(address.neighborhood);
+		if (address.city) setCity(address.city);
+		if (address.state) setState(address.state);
+	});
+
 	function fillFromCnpj(data: CnpjLookup) {
 		setCompanyName(data.companyName ?? "");
 		setTradeName(data.tradeName ?? "");
@@ -96,7 +106,7 @@ export function LeadFormDialog({
 		setCapitalSocial(
 			data.capitalSocial === null ? "" : String(data.capitalSocial),
 		);
-		setPostalCode(data.postalCode ?? "");
+		setPostalCode(maskCep(data.postalCode ?? ""));
 		setStreet(data.street ?? "");
 		setNumber(data.number ?? "");
 		setComplement(data.complement ?? "");
@@ -137,6 +147,7 @@ export function LeadFormDialog({
 	}
 
 	function reset() {
+		cep.reset();
 		setTipo("PJ");
 		setDocumento("");
 		setCompanyName("");
@@ -196,7 +207,7 @@ export function LeadFormDialog({
 			primary_cnae: optional(primaryCnae),
 			cnae_description: optional(cnaeDescription),
 			capital_social: capitalSocial === "" ? undefined : Number(capitalSocial),
-			postal_code: optional(postalCode),
+			postal_code: optional(onlyDigits(postalCode)),
 			street: optional(street),
 			number: optional(number),
 			complement: optional(complement),
@@ -211,7 +222,7 @@ export function LeadFormDialog({
 						{
 							name: contactName.trim(),
 							role: optional(contactRole),
-							phone: optional(contactPhone),
+							phone: optional(onlyDigits(contactPhone)),
 							email: optional(contactEmail),
 							birthday: optional(birthday),
 							is_primary: true,
@@ -346,11 +357,26 @@ export function LeadFormDialog({
 							placeholder="MG"
 						/>
 					</Field>
-					<Field label="CEP">
+					<Field
+						label="CEP"
+						hint={
+							cep.status === "loading"
+								? "Buscando endereço…"
+								: cep.status === "found"
+									? "Endereço preenchido pelo CEP. Você pode ajustar."
+									: cep.status === "not-found"
+										? "CEP não encontrado. Preencha o endereço à mão."
+										: undefined
+						}
+					>
 						<TextInput
 							inputMode="numeric"
 							value={postalCode}
-							onChange={(event) => setPostalCode(event.target.value)}
+							onChange={(event) => {
+								const mascarado = maskCep(event.target.value);
+								setPostalCode(mascarado);
+								cep.check(mascarado);
+							}}
 							placeholder="30130-110"
 						/>
 					</Field>
@@ -376,7 +402,9 @@ export function LeadFormDialog({
 						<TextInput
 							type="tel"
 							value={contactPhone}
-							onChange={(event) => setContactPhone(event.target.value)}
+							onChange={(event) =>
+								setContactPhone(maskPhone(event.target.value))
+							}
 							placeholder="(31) 98888-7777"
 						/>
 					</Field>

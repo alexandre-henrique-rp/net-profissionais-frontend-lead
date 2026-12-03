@@ -49,6 +49,7 @@ import {
 	toDateInput,
 } from "#/features/pipeline/data";
 import { StageManagerDialog } from "#/features/pipeline/StageManagerDialog";
+import { formatDocument } from "#/lib/masks";
 import { getSession, useSession } from "#/lib/session";
 
 const pipelineSearchSchema = z.object({
@@ -402,7 +403,8 @@ function PipelinePage() {
 						{cardCompanyName(card)}
 					</p>
 					<p className="mt-0.5 text-[11px] text-ink-muted">
-						{card.lead.cnpj ?? "Sem CNPJ"}
+						{formatDocument(card.lead.cnpj ?? card.lead.cpf) ||
+							(card.lead.person_type === "PF" ? "Sem CPF" : "Sem CNPJ")}
 					</p>
 				</div>
 			),

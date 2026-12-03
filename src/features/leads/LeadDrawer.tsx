@@ -18,11 +18,13 @@ import {
 	formatDateBR,
 	formatProbability,
 	type LeadTarget,
+	principalContactName,
 	type TermosComerciais,
 	TIPO_INTERACAO_LABEL,
 	termosDaFicha,
 } from "#/features/pipeline/data";
-import { displayText, firstNonBlankText } from "#/lib/display";
+import { displayText, firstNonBlankText, leadDisplayName } from "#/lib/display";
+import { formatDocument, formatPhone } from "#/lib/masks";
 import { useSession } from "#/lib/session";
 
 export interface LeadDrawerProps {
@@ -92,8 +94,10 @@ export function LeadDrawer({
 	const primaryContact =
 		contacts.find((contact) => contact.is_primary) ?? contacts[0];
 	const title = lead
-		? (firstNonBlankText(lead.lead.company_name, lead.lead.trade_name) ??
-			"Empresa sem nome")
+		? leadDisplayName({
+				...lead.lead,
+				contact_name: principalContactName(contacts),
+			})
 		: "Ficha do lead";
 	const documentLabel = lead
 		? `${
@@ -101,7 +105,8 @@ export function LeadDrawer({
 					? `${firstNonBlankText(lead.lead.trade_name)} · `
 					: ""
 			}${lead.lead.person_type === "PF" ? "CPF" : "CNPJ"}: ${
-				firstNonBlankText(lead.lead.cnpj, lead.lead.cpf) ?? "não informado"
+				formatDocument(firstNonBlankText(lead.lead.cnpj, lead.lead.cpf)) ||
+				"não informado"
 			}`
 		: undefined;
 	const locationLabel = lead
@@ -311,7 +316,7 @@ export function LeadDrawer({
 										</div>
 										<p className="mt-1 text-xs text-ink-muted">
 											{firstNonBlankText(contact.phone)
-												? `📱 +${firstNonBlankText(contact.phone)}`
+												? `📱 ${formatPhone(firstNonBlankText(contact.phone))}`
 												: "Sem telefone"}
 											{firstNonBlankText(contact.email)
 												? ` • ✉️ ${firstNonBlankText(contact.email)}`
@@ -354,9 +359,13 @@ export function LeadDrawer({
 						</h3>
 						<dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
 							<div>
-								<dt className="text-ink-muted">CNPJ</dt>
+								<dt className="text-ink-muted">
+									{lead.lead.person_type === "PF" ? "CPF" : "CNPJ"}
+								</dt>
 								<dd className="font-semibold text-ink-strong">
-									{displayText(lead.fiscal.cnpj, "—")}
+									{formatDocument(
+										firstNonBlankText(lead.lead.cnpj, lead.lead.cpf),
+									) || "—"}
 								</dd>
 							</div>
 							<div>

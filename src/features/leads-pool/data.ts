@@ -6,7 +6,11 @@
  * exemplo: quem alimenta a tela é a API.
  */
 
-import { finiteNumberOrNull, firstNonBlankText } from "#/lib/display";
+import {
+	finiteNumberOrNull,
+	firstNonBlankText,
+	leadDisplayName,
+} from "#/lib/display";
 
 export type PersonType = "PJ" | "PF";
 
@@ -162,9 +166,12 @@ interface PipelineCard {
 	stage_id: string;
 	status: string;
 	lead: {
+		person_type?: string;
 		company_name: string | null;
 		trade_name: string | null;
 		cnpj: string | null;
+		cpf?: string | null;
+		contact_name?: string | null;
 		city: string | null;
 		state: string | null;
 	};
@@ -301,6 +308,16 @@ export function primaryContact(item: PoolLeadItem): LeadContact | null {
 	);
 }
 
+/** Nome de exibição do item do Pool: razão/fantasia ou, no CPF, o contato. */
+export function poolLeadName(item: PoolLeadItem): string {
+	return leadDisplayName({
+		person_type: item.lead.personType,
+		company_name: item.lead.companyName,
+		trade_name: item.lead.tradeName,
+		contact_name: primaryContact(item)?.name,
+	});
+}
+
 /** `Marcelo Dias (Sócio)` — cargo entre parênteses quando existe. */
 export function contactLabel(item: PoolLeadItem): string {
 	const contact = primaryContact(item);
@@ -408,12 +425,14 @@ export function flattenPipeline(pipeline: PipelineResponse): CapturedLead[] {
 	return pipeline.stages.flatMap((group) =>
 		group.cards.map((card) => ({
 			id: card.id,
-			companyName:
-				firstNonBlankText(card.lead.company_name, card.lead.trade_name) ??
-				"Empresa sem nome",
+			companyName: leadDisplayName(card.lead),
 			document: card.lead.cnpj
 				? `CNPJ: ${formatCnpj(card.lead.cnpj)}`
-				: "CNPJ não informado",
+				: card.lead.cpf
+					? `CPF: ${formatCpf(card.lead.cpf)}`
+					: card.lead.person_type === "PF"
+						? "CPF não informado"
+						: "CNPJ não informado",
 			city: card.lead.city,
 			state: card.lead.state,
 			sellerName: card.assigned_user?.name ?? null,

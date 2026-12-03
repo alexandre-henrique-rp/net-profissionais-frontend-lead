@@ -6,11 +6,11 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { LeadEditDialog } from "#/features/leads/LeadEditDialog";
 import { type LeadDetail, leadQueryKey } from "#/features/pipeline/api";
 import { queryClient } from "#/lib/query-client";
-import { installApiMock, LEAD_DETAIL } from "#/test/apiMock";
+import { CNPJ_LOOKUP, installApiMock, LEAD_DETAIL } from "#/test/apiMock";
 
 /** Ficha da gaveta com o shape que o diálogo consome. */
 function ficha(overrides: Record<string, unknown> = {}): LeadDetail {
@@ -122,7 +122,7 @@ describe("Diálogo de edição dos dados do lead", () => {
 		const documento = within(dialog).getByLabelText(/^CNPJ/);
 
 		expect(documento).toBeDisabled();
-		expect(documento).toHaveValue("33456789000102");
+		expect(documento).toHaveValue("33.456.789/0001-02");
 
 		fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
 
@@ -189,5 +189,184 @@ describe("Diálogo de edição dos dados do lead", () => {
 		expect(
 			await within(dialog).findByText("A ficha deste lead mudou em outra aba."),
 		).toBeInTheDocument();
+	});
+
+	it("CEP completo preenche o endereço pelo ViaCEP, mas segue editável, e salva só dígitos", async () => {
+		const api = installApiMock({
+			"PATCH /leads/:id": () => ({
+				body: { success: true, data: { ...LEAD_DETAIL, version: 4 } },
+			}),
+		});
+		const viacep = vi.fn(
+			async () =>
+				new Response(
+					JSON.stringify({
+						logradouro: "Avenida Paulista",
+						bairro: "Bela Vista",
+						localidade: "São Paulo",
+						uf: "SP",
+					}),
+				),
+		);
+		const fetchOriginal = globalThis.fetch;
+		globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) =>
+			String(input).includes("viacep.com.br")
+				? viacep()
+				: fetchOriginal(input, init)) as typeof fetch;
+
+		try {
+			renderDialog();
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar dados do lead",
+			});
+
+			fireEvent.change(within(dialog).getByLabelText(/^CEP/), {
+				target: { value: "01310100" },
+			});
+
+			await waitFor(() =>
+				expect(within(dialog).getByLabelText("Rua")).toHaveValue(
+					"Avenida Paulista",
+				),
+			);
+			expect(within(dialog).getByLabelText(/^CEP/)).toHaveValue("01310-100");
+			expect(within(dialog).getByLabelText("Cidade")).toHaveValue("São Paulo");
+
+			// Edição manual depois do preenchimento automático.
+			fireEvent.change(within(dialog).getByLabelText("Rua"), {
+				target: { value: "Av. Paulista, lado par" },
+			});
+			fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+			await waitFor(() => {
+				const chamada = api.calls.find((call) => call.method === "PATCH");
+				expect(chamada?.body).toMatchObject({
+					lead: { postal_code: "01310100", street: "Av. Paulista, lado par" },
+				});
+			});
+		} finally {
+			globalThis.fetch = fetchOriginal;
+		}
+	});
+
+	it("telefone aparece com máscara e vai para a API só com dígitos", async () => {
+		const api = installApiMock({
+			"PATCH /leads/:id": () => ({
+				body: { success: true, data: { ...LEAD_DETAIL, version: 4 } },
+			}),
+		});
+		renderDialog();
+		const dialog = await screen.findByRole("dialog", {
+			name: "Editar dados do lead",
+		});
+
+		fireEvent.click(within(dialog).getByRole("tab", { name: /Contatos/ }));
+		const telefone = within(dialog).getAllByLabelText("Telefone")[0];
+		fireEvent.change(telefone, { target: { value: "31999998888" } });
+		expect(telefone).toHaveValue("(31) 99999-8888");
+
+		fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+		await waitFor(() => {
+			const chamada = api.calls.find((call) => call.method === "PATCH");
+			expect(
+				(chamada?.body as { contacts: Array<{ phone: string }> }).contacts[0]
+					.phone,
+			).toBe("31999998888");
+		});
+	});
+
+	it("Atualizar pela Receita mostra as diferenças e só preenche o formulário ao aplicar", async () => {
+		const api = installApiMock({
+			"GET /integrations/cnpj/:cnpj": () => ({
+				body: {
+					success: true,
+					data: {
+						...CNPJ_LOOKUP,
+						companyName: "Solar Tech Engenharia S.A.",
+						city: "Belo Horizonte",
+					},
+				},
+			}),
+		});
+		renderDialog();
+		const dialog = await screen.findByRole("dialog", {
+			name: "Editar dados do lead",
+		});
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: /Atualizar pela Receita/ }),
+		);
+
+		expect(
+			await within(dialog).findByText(/A Receita informa/),
+		).toBeInTheDocument();
+		expect(
+			api.calls.some(
+				(call) => call.path === "/integrations/cnpj/33456789000102",
+			),
+		).toBe(true);
+		// Nada foi alterado nem gravado até aplicar.
+		expect(within(dialog).getByLabelText("Razão social")).toHaveValue(
+			"Solar Tech Engenharia",
+		);
+		expect(api.calls.some((call) => call.method === "PATCH")).toBe(false);
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Aplicar no formulário" }),
+		);
+
+		expect(within(dialog).getByLabelText("Razão social")).toHaveValue(
+			"Solar Tech Engenharia S.A.",
+		);
+		expect(api.calls.some((call) => call.method === "PATCH")).toBe(false);
+	});
+
+	it("Atualizar pela Receita mostra o erro da consulta e deixa o formulário como está", async () => {
+		installApiMock({
+			"GET /integrations/cnpj/:cnpj": () => ({
+				status: 502,
+				body: {
+					success: false,
+					error: {
+						code: "CNPJ_PROVIDER_UNAVAILABLE",
+						message: "A Receita não respondeu. Tente de novo.",
+					},
+				},
+			}),
+		});
+		renderDialog();
+		const dialog = await screen.findByRole("dialog", {
+			name: "Editar dados do lead",
+		});
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: /Atualizar pela Receita/ }),
+		);
+
+		expect(
+			await within(dialog).findByText(
+				"A Receita não respondeu. Tente de novo.",
+			),
+		).toBeInTheDocument();
+		expect(within(dialog).getByLabelText("Razão social")).toHaveValue(
+			"Solar Tech Engenharia",
+		);
+	});
+
+	it("lead CPF não mostra o botão da Receita", async () => {
+		installApiMock();
+		const pf = ficha();
+		renderDialog({
+			...pf,
+			lead: { ...pf.lead, person_type: "PF", cnpj: null, cpf: "12345678901" },
+		});
+		const dialog = await screen.findByRole("dialog", {
+			name: "Editar dados do lead",
+		});
+
+		expect(
+			within(dialog).queryByRole("button", { name: /Atualizar pela Receita/ }),
+		).not.toBeInTheDocument();
 	});
 });

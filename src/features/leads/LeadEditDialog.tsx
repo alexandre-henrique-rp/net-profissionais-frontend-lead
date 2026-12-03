@@ -3,6 +3,8 @@ import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
 import { Tabs } from "#/components/ui/Tabs";
+import { useCepAutofill } from "#/features/leads/useCepAutofill";
+import { type CnpjLookup, useCnpjLookup } from "#/features/leads-pool/api";
 import {
 	errorMessage,
 	type LeadContact,
@@ -10,6 +12,14 @@ import {
 	type UpdateLeadInput,
 	useUpdateLead,
 } from "#/features/pipeline/api";
+import {
+	formatCep,
+	formatDocument,
+	formatPhone,
+	maskCep,
+	maskPhone,
+	onlyDigits,
+} from "#/lib/masks";
 
 export interface LeadEditDialogProps {
 	open: boolean;
@@ -57,7 +67,7 @@ function paraContato(contato: LeadContact): ContatoEditavel {
 		id: contato.id,
 		name: contato.name,
 		role: contato.role ?? "",
-		phone: contato.phone ?? "",
+		phone: formatPhone(contato.phone),
 		email: contato.email ?? "",
 		is_primary: contato.is_primary,
 		is_decision_maker: contato.is_decision_maker,
@@ -115,6 +125,17 @@ export function LeadEditDialog({
 	const [formError, setFormError] = useState<string | null>(null);
 
 	const updateLead = useUpdateLead();
+	const receitaLookup = useCnpjLookup();
+	const [receita, setReceita] = useState<CnpjLookup | null>(null);
+	const [receitaError, setReceitaError] = useState<string | null>(null);
+
+	// O CEP completo sugere o endereço (ViaCEP); tudo segue editável à mão.
+	const cep = useCepAutofill((address) => {
+		if (address.street) setStreet(address.street);
+		if (address.neighborhood) setNeighborhood(address.neighborhood);
+		if (address.city) setCity(address.city);
+		if (address.state) setState(address.state);
+	});
 
 	// Cada abertura recarrega o formulário a partir da ficha atual.
 	useEffect(() => {
@@ -127,7 +148,7 @@ export function LeadEditDialog({
 		setCapitalSocial(
 			lead.lead.capital_social === null ? "" : String(lead.lead.capital_social),
 		);
-		setPostalCode(lead.lead.postal_code ?? "");
+		setPostalCode(formatCep(lead.lead.postal_code));
 		setStreet(lead.lead.street ?? "");
 		setNumber(lead.lead.number ?? "");
 		setComplement(lead.lead.complement ?? "");
@@ -139,7 +160,110 @@ export function LeadEditDialog({
 		setContatos(lead.contacts.map(paraContato));
 		setDatas(lead.special_dates.map(paraData));
 		setFormError(null);
-	}, [open, lead]);
+		cep.reset();
+		setReceita(null);
+		setReceitaError(null);
+	}, [open, lead, cep.reset]);
+
+	/** Campos da aba "Empresa" que a Receita pode atualizar. */
+	function camposDaReceita(dados: CnpjLookup) {
+		return [
+			{
+				label: "Razão social",
+				atual: companyName,
+				novo: dados.companyName ?? "",
+				aplicar: setCompanyName,
+			},
+			{
+				label: "Nome fantasia",
+				atual: tradeName,
+				novo: dados.tradeName ?? "",
+				aplicar: setTradeName,
+			},
+			{
+				label: "CNAE principal",
+				atual: primaryCnae,
+				novo: dados.primaryCnae ?? "",
+				aplicar: setPrimaryCnae,
+			},
+			{
+				label: "Capital social (R$)",
+				atual: capitalSocial,
+				novo: dados.capitalSocial === null ? "" : String(dados.capitalSocial),
+				aplicar: setCapitalSocial,
+			},
+			{
+				label: "Porte",
+				atual: companySize,
+				novo: dados.companySize ?? "",
+				aplicar: setCompanySize,
+			},
+			{
+				label: "CEP",
+				atual: postalCode,
+				novo: maskCep(dados.postalCode ?? ""),
+				aplicar: setPostalCode,
+			},
+			{
+				label: "Rua",
+				atual: street,
+				novo: dados.street ?? "",
+				aplicar: setStreet,
+			},
+			{
+				label: "Número",
+				atual: number,
+				novo: dados.number ?? "",
+				aplicar: setNumber,
+			},
+			{
+				label: "Complemento",
+				atual: complement,
+				novo: dados.complement ?? "",
+				aplicar: setComplement,
+			},
+			{
+				label: "Bairro",
+				atual: neighborhood,
+				novo: dados.neighborhood ?? "",
+				aplicar: setNeighborhood,
+			},
+			{
+				label: "Cidade",
+				atual: city,
+				novo: dados.city ?? "",
+				aplicar: setCity,
+			},
+			{ label: "UF", atual: state, novo: dados.state ?? "", aplicar: setState },
+		];
+	}
+
+	/** Só o que a Receita informa e que difere do formulário atual. */
+	const mudancasDaReceita = receita
+		? camposDaReceita(receita).filter(
+				(campo) =>
+					campo.novo.trim() !== "" &&
+					onlyDigits(campo.novo) +
+						campo.novo.toLowerCase().replace(/\d/g, "") !==
+						onlyDigits(campo.atual) +
+							campo.atual.trim().toLowerCase().replace(/\d/g, ""),
+			)
+		: [];
+
+	function buscarNaReceita() {
+		setReceita(null);
+		setReceitaError(null);
+
+		receitaLookup.mutate(lead?.lead.cnpj ?? "", {
+			onSuccess: (dados) => setReceita(dados),
+			onError: (error) => setReceitaError(errorMessage(error)),
+		});
+	}
+
+	function aplicarReceita() {
+		for (const campo of mudancasDaReceita) campo.aplicar(campo.novo);
+		setReceita(null);
+	}
 
 	function handleClose() {
 		setFormError(null);
@@ -158,7 +282,7 @@ export function LeadEditDialog({
 				company_name: opcional(companyName),
 				trade_name: opcional(tradeName),
 				primary_cnae: opcional(primaryCnae),
-				postal_code: opcional(postalCode),
+				postal_code: opcional(onlyDigits(postalCode)),
 				street: opcional(street),
 				number: opcional(number),
 				complement: opcional(complement),
@@ -175,7 +299,7 @@ export function LeadEditDialog({
 				...(contato.id ? { id: contato.id } : {}),
 				name: contato.name.trim(),
 				role: opcional(contato.role),
-				phone: opcional(contato.phone),
+				phone: opcional(onlyDigits(contato.phone)),
 				email: opcional(contato.email),
 				is_primary: contato.is_primary,
 				is_decision_maker: contato.is_decision_maker,
@@ -200,7 +324,7 @@ export function LeadEditDialog({
 		);
 	}
 
-	const documento = lead?.lead.cnpj ?? lead?.lead.cpf ?? "";
+	const documento = formatDocument(lead?.lead.cnpj ?? lead?.lead.cpf);
 
 	return (
 		<Dialog
@@ -227,6 +351,84 @@ export function LeadEditDialog({
 
 				{aba === "empresa" ? (
 					<div className="grid gap-4">
+						{lead?.lead.person_type !== "PF" && lead?.lead.cnpj ? (
+							<div className="grid gap-2 rounded-lg border border-line bg-canvas p-3">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<p className="text-[12px] text-ink-muted">
+										Atualiza os dados fiscais e o endereço a partir da Receita
+										Federal. Os contatos não são alterados.
+									</p>
+									<Button
+										type="button"
+										size="sm"
+										variant="outline"
+										disabled={receitaLookup.isPending}
+										onClick={buscarNaReceita}
+									>
+										{receitaLookup.isPending
+											? "Consultando…"
+											: "🔍 Atualizar pela Receita"}
+									</Button>
+								</div>
+
+								{receitaError ? (
+									<p
+										role="alert"
+										className="text-[12px] font-semibold text-brand-600"
+									>
+										{receitaError}
+									</p>
+								) : null}
+
+								{receita && mudancasDaReceita.length === 0 ? (
+									<output className="text-[12px] font-semibold text-ink-strong">
+										Os dados já estão iguais aos da Receita.
+									</output>
+								) : null}
+
+								{receita && mudancasDaReceita.length > 0 ? (
+									<div className="grid gap-2">
+										<p className="text-[12px] font-bold text-ink-strong">
+											A Receita informa{" "}
+											{mudancasDaReceita.length === 1
+												? "1 diferença"
+												: `${mudancasDaReceita.length} diferenças`}
+											:
+										</p>
+										<ul className="grid gap-1 text-[12px]">
+											{mudancasDaReceita.map((campo) => (
+												<li key={campo.label}>
+													<span className="font-semibold text-ink-strong">
+														{campo.label}:
+													</span>{" "}
+													<span className="text-ink-muted line-through">
+														{campo.atual.trim() || "vazio"}
+													</span>{" "}
+													→ <span className="font-semibold">{campo.novo}</span>
+												</li>
+											))}
+										</ul>
+										<p className="text-[11px] text-ink-muted">
+											Aplicar só preenche o formulário. Nada é gravado até você
+											clicar em Salvar.
+										</p>
+										<div className="flex gap-2">
+											<Button type="button" size="sm" onClick={aplicarReceita}>
+												Aplicar no formulário
+											</Button>
+											<Button
+												type="button"
+												size="sm"
+												variant="ghost"
+												onClick={() => setReceita(null)}
+											>
+												Descartar
+											</Button>
+										</div>
+									</div>
+								) : null}
+							</div>
+						) : null}
 						<div className="grid gap-3 sm:grid-cols-2">
 							<Field label="Razão social">
 								<TextInput
@@ -297,10 +499,27 @@ export function LeadEditDialog({
 						</div>
 
 						<div className="grid gap-3 sm:grid-cols-3">
-							<Field label="CEP">
+							<Field
+								label="CEP"
+								hint={
+									cep.status === "loading"
+										? "Buscando endereço…"
+										: cep.status === "found"
+											? "Endereço preenchido pelo CEP. Você pode ajustar."
+											: cep.status === "not-found"
+												? "CEP não encontrado. Preencha o endereço à mão."
+												: undefined
+								}
+							>
 								<TextInput
+									inputMode="numeric"
 									value={postalCode}
-									onChange={(event) => setPostalCode(event.target.value)}
+									placeholder="00000-000"
+									onChange={(event) => {
+										const mascarado = maskCep(event.target.value);
+										setPostalCode(mascarado);
+										cep.check(mascarado);
+									}}
 								/>
 							</Field>
 							<Field label="Rua">
@@ -394,12 +613,14 @@ export function LeadEditDialog({
 								</Field>
 								<Field label="Telefone">
 									<TextInput
+										type="tel"
+										inputMode="tel"
 										value={contato.phone}
 										onChange={(event) =>
 											setContatos((atuais) =>
 												atuais.map((item, i) =>
 													i === indice
-														? { ...item, phone: event.target.value }
+														? { ...item, phone: maskPhone(event.target.value) }
 														: item,
 												),
 											)

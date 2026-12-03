@@ -429,7 +429,9 @@ describe("funil de vendas", () => {
 		renderRoute("/pipeline");
 		await abrirSolar();
 
-		expect(await screen.findByText(/CNPJ: 33456789000102/)).toBeInTheDocument();
+		expect(
+			await screen.findByText(/CNPJ: 33\.456\.789\/0001-02/),
+		).toBeInTheDocument();
 		expect(
 			screen.getByText("Aniversário do decisor em 14/11"),
 		).toBeInTheDocument();

@@ -32,3 +32,24 @@ export function finiteNumberOrNull(
 ): number | null {
 	return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
+
+/**
+ * Nome de exibição de um lead. Pessoa jurídica: razão social, senão fantasia.
+ * Pessoa física (CPF) não tem nenhum dos dois, então mostra o nome do contato
+ * principal.
+ */
+export function leadDisplayName(input: {
+	person_type?: string | null;
+	company_name?: string | null;
+	trade_name?: string | null;
+	contact_name?: string | null;
+}): string {
+	const empresa = firstNonBlankText(input.company_name, input.trade_name);
+	const contato = firstNonBlankText(input.contact_name);
+
+	if (input.person_type === "PF") {
+		return contato ?? empresa ?? "Lead sem nome";
+	}
+
+	return empresa ?? contato ?? "Empresa sem nome";
+}
