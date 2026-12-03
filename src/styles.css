@@ -42,6 +42,7 @@
 	--color-canvas: #f8fafc;
 	--color-surface: #ffffff;
 	--color-line: #e2e8f0;
+	--color-grid: #b4c0cf;
 	--color-line-strong: #cbd5e1;
 	--color-ink-strong: #0f172a;
 	--color-ink: #475569;
@@ -90,7 +91,9 @@
 	--surface-light: #ffffff;
 	--surface-dark: #121316;
 	--line-light: #e2e8f0;
+	--grid-light: #b4c0cf;
 	--line-dark: #333338;
+	--grid-dark: #333338;
 	--line-strong-light: #cbd5e1;
 	--line-strong-dark: #2e303e;
 	--ink-strong-light: #0f172a;
@@ -138,6 +141,7 @@
 	--color-canvas: var(--canvas-light);
 	--color-surface: var(--surface-light);
 	--color-line: var(--line-light);
+	--color-grid: var(--grid-light);
 	--color-line-strong: var(--line-strong-light);
 	--color-ink-strong: var(--ink-strong-light);
 	--color-ink: var(--ink-light);
@@ -164,6 +168,7 @@
 		--color-canvas: var(--canvas-dark);
 		--color-surface: var(--surface-dark);
 		--color-line: var(--line-dark);
+		--color-grid: var(--grid-dark);
 		--color-line-strong: var(--line-strong-dark);
 		--color-ink-strong: var(--ink-strong-dark);
 		--color-ink: var(--ink-dark);
@@ -191,6 +196,7 @@
 		--color-canvas: var(--canvas-dark);
 		--color-surface: var(--surface-dark);
 		--color-line: var(--line-dark);
+		--color-grid: var(--grid-dark);
 		--color-line-strong: var(--line-strong-dark);
 		--color-ink-strong: var(--ink-strong-dark);
 		--color-ink: var(--ink-dark);
@@ -218,6 +224,7 @@
 		--color-canvas: var(--canvas-light);
 		--color-surface: var(--surface-light);
 		--color-line: var(--line-light);
+		--color-grid: var(--grid-light);
 		--color-line-strong: var(--line-strong-light);
 		--color-ink-strong: var(--ink-strong-light);
 		--color-ink: var(--ink-light);
@@ -245,6 +252,7 @@
 		--color-canvas: light-dark(var(--canvas-light), var(--canvas-dark));
 		--color-surface: light-dark(var(--surface-light), var(--surface-dark));
 		--color-line: light-dark(var(--line-light), var(--line-dark));
+		--color-grid: light-dark(var(--grid-light), var(--grid-dark));
 		--color-line-strong: light-dark(var(--line-strong-light), var(--line-strong-dark));
 		--color-ink-strong: light-dark(var(--ink-strong-light), var(--ink-strong-dark));
 		--color-ink: light-dark(var(--ink-light), var(--ink-dark));

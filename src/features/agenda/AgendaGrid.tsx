@@ -169,10 +169,10 @@ export function AgendaGrid({
 	const minutoAgora = minutesInDay(agora.toISOString());
 
 	return (
-		<div className="overflow-hidden rounded-lg border border-line-strong bg-surface">
-			<div className="flex h-11 border-b border-line bg-surface">
+		<div className="overflow-hidden rounded-lg border border-grid-strong bg-surface">
+			<div className="flex h-11 border-b border-grid bg-surface">
 				<div
-					className="shrink-0 border-r border-line"
+					className="shrink-0 border-r border-grid"
 					style={{ width: LARGURA_DOS_HORARIOS }}
 				/>
 				{days.map((day) => (
@@ -189,13 +189,13 @@ export function AgendaGrid({
 
 			<div className="flex">
 				<div
-					className="shrink-0 border-r border-line"
+					className="shrink-0 border-r border-grid"
 					style={{ width: LARGURA_DOS_HORARIOS }}
 				>
 					{slots.map((minuto) => (
 						<div
 							key={minuto}
-							className="relative border-b border-line text-right text-[10px] text-ink-muted"
+							className="relative border-b border-grid text-right text-[10px] text-ink-muted"
 							style={{ height: SLOT_HEIGHT }}
 						>
 							{minuto % 60 === 0 ? (
@@ -214,7 +214,7 @@ export function AgendaGrid({
 					return (
 						<div
 							key={day}
-							className={`relative flex-1 border-r border-line last:border-r-0 ${
+							className={`relative flex-1 border-r border-grid last:border-r-0 ${
 								day === hoje ? "bg-accent-50/50" : ""
 							}`}
 						>
@@ -223,7 +223,7 @@ export function AgendaGrid({
 									key={minuto}
 									type="button"
 									aria-label={`${day} ${String(Math.floor(minuto / 60)).padStart(2, "0")}:${String(minuto % 60).padStart(2, "0")}`}
-									className="block w-full border-b border-line hover:bg-canvas"
+									className="block w-full border-b border-grid hover:bg-canvas"
 									style={{ height: SLOT_HEIGHT }}
 									onClick={() => onSlotClick?.(day, minuto)}
 								/>
@@ -246,7 +246,7 @@ export function AgendaGrid({
 										key={evento.id}
 										type="button"
 										onClick={() => onEventClick?.(evento)}
-										className="absolute overflow-hidden rounded-md border border-line-strong bg-surface px-3 pt-1.5 text-left shadow-xs hover:border-accent-500"
+										className="absolute overflow-hidden rounded-md border border-grid-strong bg-surface px-3 pt-1.5 text-left shadow-xs hover:border-accent-500"
 										style={{
 											top: topo,
 											height: altura,

@@ -58,8 +58,8 @@ export function AgendaMonth({
 	];
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line-strong bg-surface">
-			<div className="flex h-11 shrink-0 border-b border-line bg-surface">
+		<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-grid-strong bg-surface">
+			<div className="flex h-11 shrink-0 border-b border-grid bg-surface">
 				{DIAS_DA_SEMANA.map((dia) => (
 					<div
 						key={dia}
@@ -77,7 +77,7 @@ export function AgendaMonth({
 					return (
 						<div
 							key={chave}
-							className={`min-h-0 border-r border-b border-line p-1.5 last:border-r-0 ${
+							className={`min-h-0 border-r border-b border-grid p-1.5 last:border-r-0 ${
 								dia === hoje ? "bg-accent-50/50" : ""
 							}`}
 						>
