@@ -15,7 +15,7 @@ import {
 	useNavigate,
 } from "@tanstack/react-router";
 import type { CSSProperties, ReactNode } from "react";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { PageHeader } from "#/components/layout/PageHeader";
 import { Badge } from "#/components/ui/Badge";
@@ -54,6 +54,8 @@ import { getSession, useSession } from "#/lib/session";
 
 const pipelineSearchSchema = z.object({
 	view: z.enum(["kanban", "lista"]).catch("kanban"),
+	/** Lead a abrir na gaveta (link das notificações). */
+	lead: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_app/pipeline")({
@@ -64,7 +66,10 @@ export const Route = createFileRoute("/_app/pipeline")({
 			throw redirect({ to: "/dashboard" });
 		}
 		if (role === "ADMIN" && search.view !== "lista") {
-			throw redirect({ to: "/pipeline", search: { view: "lista" } });
+			throw redirect({
+				to: "/pipeline",
+				search: { view: "lista", lead: search.lead },
+			});
 		}
 	},
 	component: PipelinePage,
@@ -200,9 +205,24 @@ function KanbanCard({
 
 function PipelinePage() {
 	const session = useSession();
-	const { view } = Route.useSearch();
+	const { view, lead: leadFromLink } = Route.useSearch();
 	const navigate = useNavigate();
-	const [selectedLeadId, setSelectedLeadId] = useState<string | null>(null);
+	const [selectedLeadId, setSelectedLeadId] = useState<string | null>(
+		leadFromLink ?? null,
+	);
+
+	// Link de notificação (`/pipeline?lead=<id>`): abre a gaveta do lead e
+	// limpa o parâmetro, para o F5 e o "voltar" não reabrirem a gaveta.
+	useEffect(() => {
+		if (!leadFromLink) return;
+
+		setSelectedLeadId(leadFromLink);
+		void navigate({
+			to: "/pipeline",
+			search: { view, lead: undefined },
+			replace: true,
+		});
+	}, [leadFromLink, navigate, view]);
 	const [sellerFilter, setSellerFilter] = useState("all");
 	const [cityFilter, setCityFilter] = useState("todas");
 	const [minimumTicket, setMinimumTicket] = useState("");
@@ -242,6 +262,13 @@ function PipelinePage() {
 	const groups = pipeline.data?.stages ?? [];
 	const stages = groups.map((group) => group.stage);
 	const stageById = new Map(stages.map((stage) => [stage.id, stage]));
+	// Card em coluna pessoal guarda o id da coluna pessoal (fora de `stages`):
+	// o nome da etapa vem do grupo em que o funil o colocou.
+	const stageNameByCardId = new Map(
+		groups.flatMap((group) =>
+			group.cards.map((card) => [card.id, group.stage.name] as const),
+		),
+	);
 	const allCards = groups.flatMap((group) => group.cards);
 	const sellers = Array.from(
 		new Map(
@@ -430,7 +457,9 @@ function PipelinePage() {
 			header: "Etapa",
 			render: (card) => (
 				<Badge tone="accent">
-					{stageById.get(card.stage_id)?.name ?? card.stage_id}
+					{stageNameByCardId.get(card.id) ??
+						stageById.get(card.stage_id)?.name ??
+						"—"}
 				</Badge>
 			),
 		},

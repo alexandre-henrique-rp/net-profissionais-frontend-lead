@@ -8,17 +8,25 @@ import {
 	type AgendaEvent,
 	type AgendaEventInput,
 	type AgendaOperationalRole,
+	type AgendaPriority,
 	addMinutesToTime,
 	DEFAULT_EVENT_MINUTES,
 	dayKey,
 	localToIso,
+	PRIORITY_CARD_CLASSES,
+	PRIORITY_LABELS,
 	timeInDay,
 	useAgendaPeople,
 	useCreateAgendaEvent,
 	useDeleteAgendaEvent,
 	useUpdateAgendaEvent,
 } from "./api";
-import { isPastAgendaEvent } from "./time";
+import {
+	earliestStartFor,
+	isPastAgendaEvent,
+	nextEventSlot,
+	rescheduleError,
+} from "./time";
 
 export interface AgendaEventDialogProps {
 	open: boolean;
@@ -91,10 +99,12 @@ export function AgendaEventDialog({
 	const [description, setDescription] = useState("");
 	const [location, setLocation] = useState("");
 	const [videoUrl, setVideoUrl] = useState("");
+	const [day, setDay] = useState("");
 	const [start, setStart] = useState("09:00");
 	const [end, setEnd] = useState(
 		addMinutesToTime("09:00", DEFAULT_EVENT_MINUTES),
 	);
+	const [priority, setPriority] = useState<AgendaPriority>("NORMAL");
 	const [leadId, setLeadId] = useState("");
 	const [participantIds, setParticipantIds] = useState<string[]>([]);
 	const [formError, setFormError] = useState<string | null>(null);
@@ -107,8 +117,10 @@ export function AgendaEventDialog({
 			setDescription(event.description ?? "");
 			setLocation(event.location ?? "");
 			setVideoUrl(event.video_url ?? "");
+			setDay(dayKey(event.starts_at));
 			setStart(timeInDay(event.starts_at));
 			setEnd(timeInDay(event.ends_at));
+			setPriority(event.priority ?? "NORMAL");
 			setLeadId(event.tenant_lead_id ?? "");
 			setParticipantIds(
 				event.participants.map((participant) => participant.id),
@@ -118,14 +130,18 @@ export function AgendaEventDialog({
 			setDescription("");
 			setLocation("");
 			setVideoUrl("");
-			setStart("09:00");
-			setEnd(addMinutesToTime("09:00", DEFAULT_EVENT_MINUTES));
+			// Hoje: sempre 30 min à frente de agora, para a equipe se organizar.
+			const slot = nextEventSlot(new Date(), date);
+			setDay(slot.date);
+			setStart(slot.start);
+			setEnd(addMinutesToTime(slot.start, DEFAULT_EVENT_MINUTES));
+			setPriority("NORMAL");
 			setLeadId(tenantLeadId ?? "");
 			setParticipantIds([]);
 		}
 
 		setFormError(null);
-	}, [open, event, tenantLeadId]);
+	}, [open, event, tenantLeadId, date]);
 
 	useEffect(() => {
 		if (!open || !people.data) return;
@@ -156,9 +172,7 @@ export function AgendaEventDialog({
 	const videoLink = safeHttpUrl(videoUrl);
 
 	function toIso(hora: string): string {
-		const dia = event ? dayKey(event.starts_at) : (date ?? "");
-
-		return localToIso(dia, hora);
+		return localToIso(day, hora);
 	}
 
 	function submit(formEvent: FormEvent<HTMLFormElement>) {
@@ -168,6 +182,22 @@ export function AgendaEventDialog({
 		if (!title.trim()) {
 			setFormError("Dê um título para o evento.");
 			return;
+		}
+
+		if (!day) {
+			setFormError("Escolha a data do evento.");
+			return;
+		}
+
+		if (!event) {
+			const minimo = earliestStartFor(new Date(), day);
+			const hoje = dayKey(new Date().toISOString());
+			if (day < hoje || (minimo && start < minimo)) {
+				setFormError(
+					"Um evento novo precisa começar pelo menos 30 minutos depois de agora.",
+				);
+				return;
+			}
 		}
 
 		if (videoUrl.trim() && !videoLink) {
@@ -182,6 +212,7 @@ export function AgendaEventDialog({
 			...(description.trim() ? { description: description.trim() } : {}),
 			location: location.trim() || null,
 			video_url: videoLink,
+			priority,
 			starts_at: toIso(start),
 			ends_at: toIso(end),
 			...(leadId ? { tenant_lead_id: leadId } : {}),
@@ -247,6 +278,55 @@ export function AgendaEventDialog({
 						value={description}
 						onChange={(event) => setDescription(event.target.value)}
 						placeholder="Apresentação da proposta comercial"
+					/>
+				</Field>
+
+				<fieldset className="min-w-0">
+					<legend className="text-[12px] font-bold text-ink-strong">
+						Prioridade
+					</legend>
+					<div className="mt-2 flex gap-2">
+						{(Object.keys(PRIORITY_LABELS) as AgendaPriority[]).map((valor) => (
+							<label
+								key={valor}
+								className={`flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-[12px] font-semibold text-ink-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500 ${
+									priority === valor
+										? PRIORITY_CARD_CLASSES[valor]
+										: "border-line bg-surface"
+								}`}
+							>
+								<input
+									type="radio"
+									name="agenda-priority"
+									className="sr-only"
+									checked={priority === valor}
+									onChange={() => setPriority(valor)}
+								/>
+								{PRIORITY_LABELS[valor]}
+							</label>
+						))}
+					</div>
+				</fieldset>
+
+				<Field label="Data">
+					<TextInput
+						type="date"
+						value={day}
+						min={event ? undefined : dayKey(new Date().toISOString())}
+						onChange={(change) => {
+							const novoDia = change.target.value;
+							setDay(novoDia);
+							// Ao trocar para hoje, respeita os 30 min de antecedência.
+							if (!event && novoDia) {
+								const minimo = earliestStartFor(new Date(), novoDia);
+								if (minimo && start < minimo) {
+									const slot = nextEventSlot(new Date(), novoDia);
+									setDay(slot.date);
+									setStart(slot.start);
+									setEnd(addMinutesToTime(slot.start, DEFAULT_EVENT_MINUTES));
+								}
+							}
+						}}
 					/>
 				</Field>
 
@@ -450,7 +530,55 @@ function AgendaEventDetails({
 	open: boolean;
 	onClose: () => void;
 }) {
+	const updateEvent = useUpdateAgendaEvent();
+	const [reagendando, setReagendando] = useState(false);
+	const [novoDia, setNovoDia] = useState("");
+	const [novoInicio, setNovoInicio] = useState("09:00");
+	const [erro, setErro] = useState<string | null>(null);
 	const videoLink = event.video_url ? safeHttpUrl(event.video_url) : null;
+
+	useEffect(() => {
+		if (!open) return;
+
+		const slot = nextEventSlot(new Date());
+		setReagendando(false);
+		setNovoDia(slot.date);
+		setNovoInicio(slot.start);
+		setErro(null);
+	}, [open]);
+
+	function reagendar(formEvent: FormEvent<HTMLFormElement>) {
+		formEvent.preventDefault();
+
+		if (!novoDia || !novoInicio) {
+			setErro("Informe a nova data e o novo horário.");
+			return;
+		}
+
+		const duracao =
+			new Date(event.ends_at).getTime() - new Date(event.starts_at).getTime();
+		const inicio = localToIso(novoDia, novoInicio);
+		const problema = rescheduleError(inicio, new Date());
+
+		if (problema) {
+			setErro(problema);
+			return;
+		}
+
+		updateEvent.mutate(
+			{
+				id: event.id,
+				title: event.title,
+				starts_at: inicio,
+				ends_at: new Date(new Date(inicio).getTime() + duracao).toISOString(),
+			},
+			{
+				onSuccess: () => onClose(),
+				onError: (error) => setErro(errorMessage(error)),
+			},
+		);
+	}
+
 	const dia = new Intl.DateTimeFormat("pt-BR", {
 		timeZone: AGENDA_TIMEZONE,
 		weekday: "long",
@@ -525,7 +653,68 @@ function AgendaEventDetails({
 					</div>
 				</dl>
 
-				<div className="flex justify-end border-t border-line pt-4">
+				{reagendando ? (
+					<form
+						noValidate
+						className="grid gap-3 rounded-md border border-line bg-canvas p-3"
+						onSubmit={reagendar}
+					>
+						<div className="grid gap-3 sm:grid-cols-2">
+							<Field label="Nova data">
+								<TextInput
+									type="date"
+									value={novoDia}
+									min={dayKey(new Date().toISOString())}
+									onChange={(change) => setNovoDia(change.target.value)}
+								/>
+							</Field>
+							<Field label="Novo horário de início">
+								<TextInput
+									type="time"
+									value={novoInicio}
+									min={HORA_MINIMA}
+									max={HORA_MAXIMA}
+									onChange={(change) => setNovoInicio(change.target.value)}
+								/>
+							</Field>
+						</div>
+						<p className="text-[11px] text-ink-muted">
+							A duração original é mantida e o evento volta a ficar ativo.
+						</p>
+						{erro ? (
+							<p
+								role="alert"
+								className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+							>
+								{erro}
+							</p>
+						) : null}
+						<div className="flex justify-end gap-2">
+							<Button
+								type="button"
+								variant="ghost"
+								onClick={() => setReagendando(false)}
+							>
+								Cancelar
+							</Button>
+							<Button type="submit" disabled={updateEvent.isPending}>
+								{updateEvent.isPending
+									? "Salvando…"
+									: "Confirmar reagendamento"}
+							</Button>
+						</div>
+					</form>
+				) : null}
+
+				<div className="flex justify-between border-t border-line pt-4">
+					<Button
+						type="button"
+						variant="primary"
+						disabled={reagendando}
+						onClick={() => setReagendando(true)}
+					>
+						Reagendar
+					</Button>
 					<Button type="button" variant="ghost" onClick={onClose}>
 						Fechar
 					</Button>

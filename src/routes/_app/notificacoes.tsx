@@ -1,9 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { PageHeader } from "#/components/layout/PageHeader";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import {
+	resolveNotificationLink,
 	useMarkAllNotificationsRead,
 	useMarkNotificationRead,
 	useNotifications,
@@ -36,6 +37,7 @@ function tempoRelativo(iso: string): string {
  * A mesma lista do popover do sino, com o filtro "Não lidas / Todas".
  */
 function NotificationsPage() {
+	const navigate = useNavigate();
 	const [somenteNaoLidas, setSomenteNaoLidas] = useState(false);
 	const notificacoes = useNotifications(somenteNaoLidas);
 	const marcarLida = useMarkNotificationRead();
@@ -150,6 +152,19 @@ function NotificationsPage() {
 									{tempoRelativo(notificacao.created_at)}
 								</p>
 							</div>
+							{notificacao.link ? (
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => {
+										if (!notificacao.read_at) marcarLida.mutate(notificacao.id);
+										// biome-ignore lint/style/noNonNullAssertion: link já checado acima
+										void navigate(resolveNotificationLink(notificacao.link!));
+									}}
+								>
+									Abrir
+								</Button>
+							) : null}
 							{notificacao.read_at ? null : (
 								<Button
 									size="sm"

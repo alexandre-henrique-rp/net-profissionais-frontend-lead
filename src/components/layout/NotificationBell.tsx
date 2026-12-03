@@ -2,6 +2,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
 	type Notification,
+	resolveNotificationLink,
 	unreadCountBadge,
 	unreadCountLabel,
 	useMarkAllNotificationsRead,
@@ -106,7 +107,7 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
 
 		if (notificacao.link) {
 			setAberto(false);
-			void navigate({ to: notificacao.link });
+			void navigate(resolveNotificationLink(notificacao.link));
 		}
 	}
 

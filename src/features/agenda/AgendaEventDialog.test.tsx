@@ -6,7 +6,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import type { AgendaEvent } from "#/features/agenda/api";
 import { queryClient } from "#/lib/query-client";
@@ -18,6 +18,7 @@ const EVENTO: AgendaEvent = {
 	description: null,
 	location: null,
 	video_url: "https://meet.google.com/abc-defg-hij",
+	priority: "NORMAL",
 	starts_at: "2099-11-28T17:00:00.000Z",
 	ends_at: "2099-11-28T18:00:00.000Z",
 	owner: { id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },
@@ -243,11 +244,12 @@ describe("Modal de evento da agenda", () => {
 		});
 	});
 
-	it("evento novo nasce com 30 minutos e o término acompanha o início", async () => {
+	it("evento novo em dia futuro nasce às 09:00 com 30 minutos @spec:AC-314", async () => {
 		installApiMock();
-		renderDialog();
+		renderDialog({ date: "2099-11-28" });
 
 		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		expect(within(dialog).getByLabelText("Data")).toHaveValue("2099-11-28");
 		expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("09:00");
 		expect(within(dialog).getByLabelText("Término")).toHaveValue("09:30");
 
@@ -258,7 +260,61 @@ describe("Modal de evento da agenda", () => {
 		expect(within(dialog).getByLabelText("Término")).toHaveValue("14:30");
 	});
 
-	it("reunião que já terminou abre só os dados essenciais, sem editar", async () => {
+	it("evento novo hoje começa 30 minutos depois de agora @spec:AC-315", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 10:12 em São Paulo (fuso fixado no vitest.config).
+		vi.setSystemTime(new Date("2026-12-03T13:12:00.000Z"));
+
+		try {
+			installApiMock();
+			renderDialog({ date: "2026-12-03" });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Novo evento",
+			});
+			expect(within(dialog).getByLabelText("Data")).toHaveValue("2026-12-03");
+			expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("10:42");
+			expect(within(dialog).getByLabelText("Término")).toHaveValue("11:12");
+
+			fireEvent.change(within(dialog).getByLabelText(/^Início/), {
+				target: { value: "10:20" },
+			});
+			fireEvent.change(within(dialog).getByLabelText("Título"), {
+				target: { value: "Reunião em cima da hora" },
+			});
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Criar evento" }),
+			);
+
+			expect(
+				await within(dialog).findByText(
+					"Um evento novo precisa começar pelo menos 30 minutos depois de agora.",
+				),
+			).toBeInTheDocument();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("depois das 21:30, o evento novo vai para o dia seguinte @spec:AC-315", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date("2026-12-04T00:50:00.000Z")); // 21:50 em SP
+
+		try {
+			installApiMock();
+			renderDialog({ date: "2026-12-03" });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Novo evento",
+			});
+			expect(within(dialog).getByLabelText("Data")).toHaveValue("2026-12-04");
+			expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("09:00");
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("reunião que já terminou abre só os dados essenciais, sem editar @spec:AC-316", async () => {
 		installApiMock();
 		renderDialog({
 			event: {
@@ -281,5 +337,37 @@ describe("Modal de evento da agenda", () => {
 		expect(
 			within(dialog).queryByRole("button", { name: "Excluir evento" }),
 		).not.toBeInTheDocument();
+	});
+
+	it("evento encerrado tem o botão Reagendar com data e hora novas", async () => {
+		installApiMock();
+		renderDialog({
+			event: {
+				...EVENTO,
+				starts_at: "2020-01-10T17:00:00.000Z",
+				ends_at: "2020-01-10T18:00:00.000Z",
+			},
+		});
+
+		const dialog = await screen.findByRole("dialog", {
+			name: "Reunião com Solar Villa",
+		});
+
+		fireEvent.click(within(dialog).getByRole("button", { name: "Reagendar" }));
+
+		expect(within(dialog).getByLabelText("Nova data")).toBeInTheDocument();
+		expect(
+			within(dialog).getByLabelText("Novo horário de início"),
+		).toBeInTheDocument();
+		fireEvent.change(within(dialog).getByLabelText("Nova data"), {
+			target: { value: "2020-02-01" },
+		});
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Confirmar reagendamento" }),
+		);
+
+		expect(
+			await within(dialog).findByText(/data e hora futuras/),
+		).toBeInTheDocument();
 	});
 });

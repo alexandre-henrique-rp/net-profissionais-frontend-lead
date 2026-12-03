@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { AgendaGrid, type AgendaEventWithDay } from "./AgendaGrid";
+import { type AgendaEventWithDay, AgendaGrid } from "./AgendaGrid";
 import { AgendaMonth } from "./AgendaMonth";
 import type { AgendaEvent } from "./api";
 
@@ -17,6 +17,7 @@ function evento(
 		description: null,
 		location: null,
 		video_url: null,
+		priority: "NORMAL",
 		starts_at,
 		ends_at,
 		day: "2026-11-28",
@@ -109,11 +110,7 @@ describe("AgendaGrid — seleção e relógio", () => {
 	it("@spec:AC-303 fica cinza ao passar do término sem remontar a grade", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(AGORA));
-		const terminando = evento(
-			"terminando",
-			"2026-11-28T13:00:00.000Z",
-			AGORA,
-		);
+		const terminando = evento("terminando", "2026-11-28T13:00:00.000Z", AGORA);
 		grade([terminando]);
 
 		const bloco = screen.getByText("Evento terminando").closest("button");
@@ -141,10 +138,7 @@ describe("AgendaGrid — seleção e relógio", () => {
 		);
 
 		render(
-			<AgendaMonth
-				monthStart="2026-11-01"
-				events={[encerrado, futuro]}
-			/>,
+			<AgendaMonth monthStart="2026-11-01" events={[encerrado, futuro]} />,
 		);
 
 		expect(
@@ -153,6 +147,36 @@ describe("AgendaGrid — seleção e relógio", () => {
 		expect(screen.getByText("Evento futuro").closest("button")).toHaveAttribute(
 			"data-past",
 			"false",
+		);
+	});
+});
+
+describe("AgendaGrid — prioridade", () => {
+	it("urgente fica vermelho, atenção amarelo e normal sem cor", () => {
+		const base = evento(
+			"n",
+			"2099-11-28T12:00:00.000Z",
+			"2099-11-28T12:30:00.000Z",
+		);
+		render(
+			<AgendaGrid
+				days={["2026-11-28"]}
+				events={[
+					{ ...base, id: "u", title: "Urgente", priority: "URGENTE" },
+					{ ...base, id: "a", title: "Atenção", priority: "ATENCAO" },
+					{ ...base, id: "n", title: "Normal", priority: "NORMAL" },
+				]}
+			/>,
+		);
+
+		expect(screen.getByText("Urgente").closest("button")).toHaveClass(
+			"bg-brand-50",
+		);
+		expect(screen.getByText("Atenção").closest("button")).toHaveClass(
+			"bg-warning-50",
+		);
+		expect(screen.getByText("Normal").closest("button")).toHaveClass(
+			"bg-surface",
 		);
 	});
 });

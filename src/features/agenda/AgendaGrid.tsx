@@ -1,10 +1,18 @@
-import { AGENDA_TIMEZONE, type AgendaEvent, minutesInDay } from "./api";
+import {
+	AGENDA_TIMEZONE,
+	type AgendaEvent,
+	minutesInDay,
+	PRIORITY_CARD_CLASSES,
+} from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
 /** Evento com o dia (`YYYY-MM-DD`) já calculado, no fuso do navegador. */
 export interface AgendaEventWithDay extends AgendaEvent {
 	day: string;
 }
+
+/** Tipo do dado carregado pelo arrastar-e-soltar de um evento. */
+export const DRAG_MIME = "application/x-agenda-event";
 
 /** Altura de um slot de 30 minutos, em pixels. */
 export const SLOT_HEIGHT = 32;
@@ -56,6 +64,8 @@ export interface AgendaGridProps {
 	onEventClick?: (event: AgendaEvent) => void;
 	/** Chamado ao clicar em uma faixa vazia da grade. */
 	onSlotClick?: (day: string, minutes: number) => void;
+	/** Evento arrastado e solto numa faixa de `day` às `minutes`. */
+	onEventDrop?: (event: AgendaEvent, day: string, minutes: number) => void;
 	/** Mostra a linha do "agora" somente no dia real. */
 	showNow?: boolean;
 	/** Data da URL que recebe o destaque de seleção. */
@@ -153,6 +163,7 @@ export function AgendaGrid({
 	days,
 	onEventClick,
 	onSlotClick,
+	onEventDrop,
 	showNow = false,
 	selectedDate,
 	onDayClick,
@@ -238,6 +249,18 @@ export function AgendaGrid({
 									className="block w-full border-b border-grid hover:bg-canvas"
 									style={{ height: SLOT_HEIGHT }}
 									onClick={() => onSlotClick?.(day, minuto)}
+									onDragOver={(drag) => {
+										if (onEventDrop) drag.preventDefault();
+									}}
+									onDrop={(drag) => {
+										const id = drag.dataTransfer.getData(DRAG_MIME);
+										const arrastado = events.find((item) => item.id === id);
+
+										if (!arrastado) return;
+
+										drag.preventDefault();
+										onEventDrop?.(arrastado, day, minuto);
+									}}
 								/>
 							))}
 
@@ -259,11 +282,18 @@ export function AgendaGrid({
 										key={evento.id}
 										type="button"
 										data-past={encerrado}
+										draggable={Boolean(onEventDrop)}
+										title={onEventDrop ? "Arraste para reagendar" : undefined}
+										onDragStart={(drag) => {
+											drag.dataTransfer.setData(DRAG_MIME, evento.id);
+											drag.dataTransfer.effectAllowed = "move";
+										}}
 										onClick={() => onEventClick?.(evento)}
-										className={`absolute overflow-hidden rounded-md border border-grid-strong px-3 pt-1.5 text-left shadow-xs ${
+										data-priority={evento.priority}
+										className={`absolute overflow-hidden rounded-md border px-3 pt-1.5 text-left shadow-xs ${
 											encerrado
-												? "bg-ink-soft hover:border-ink-muted"
-												: "bg-surface hover:border-accent-500"
+												? "border-grid-strong bg-ink-soft hover:border-ink-muted"
+												: PRIORITY_CARD_CLASSES[evento.priority ?? "NORMAL"]
 										}`}
 										style={{
 											top: topo,

@@ -14,8 +14,10 @@ import {
 	dayKey,
 	startOfWeek,
 	useAgendaEvents,
+	useUpdateAgendaEvent,
 	weekDays,
 } from "#/features/agenda/api";
+import { rescheduleError, rescheduleRange } from "#/features/agenda/time";
 
 /** Hoje, no fuso do navegador. */
 function hoje(): string {
@@ -50,6 +52,40 @@ function AgendaPage() {
 	const [selected, setSelected] = useState<AgendaEvent | null>(null);
 	/** Dia escolhido numa faixa vazia da grade (o modal abre nele). */
 	const [slotDate, setSlotDate] = useState<string | undefined>(undefined);
+
+	const updateEvent = useUpdateAgendaEvent();
+	const [aviso, setAviso] = useState<{
+		tipo: "ok" | "erro";
+		texto: string;
+	} | null>(null);
+
+	/** Arrastar um evento (inclusive encerrado) reagenda e o reativa. */
+	function reagendar(event: AgendaEvent, day: string, startMinutes?: number) {
+		const faixa = rescheduleRange(event, day, startMinutes);
+		const erro = rescheduleError(faixa.starts_at, new Date());
+
+		if (erro) {
+			setAviso({ tipo: "erro", texto: erro });
+			return;
+		}
+
+		setAviso(null);
+		updateEvent.mutate(
+			{ id: event.id, title: event.title, ...faixa },
+			{
+				onSuccess: () =>
+					setAviso({ tipo: "ok", texto: `“${event.title}” foi reagendado.` }),
+				onError: (error) =>
+					setAviso({
+						tipo: "erro",
+						texto:
+							error instanceof Error && error.message
+								? error.message
+								: "Não foi possível reagendar o evento.",
+					}),
+			},
+		);
+	}
 
 	const diaAtual = date ?? hoje();
 	const inicioSemana = startOfWeek(diaAtual);
@@ -238,6 +274,19 @@ function AgendaPage() {
 				</div>
 			</div>
 
+			{aviso ? (
+				<p
+					role={aviso.tipo === "erro" ? "alert" : "status"}
+					className={`mb-3 rounded-md border px-3 py-2 text-xs font-semibold ${
+						aviso.tipo === "erro"
+							? "border-brand-500 bg-brand-50 text-brand-600"
+							: "border-info-200 bg-info-50 text-info-700"
+					}`}
+				>
+					{aviso.texto}
+				</p>
+			) : null}
+
 			{events.isPending ? (
 				<p className="py-10 text-center text-sm text-ink-muted">
 					Carregando a agenda…
@@ -265,6 +314,7 @@ function AgendaPage() {
 					<AgendaMonth
 						monthStart={periodo.monthStart}
 						events={eventsComDia}
+						onEventDrop={(event, day) => reagendar(event, day)}
 						onEventClick={(event) => {
 							setSelected(event);
 							setDialogOpen(true);
@@ -275,6 +325,9 @@ function AgendaPage() {
 						events={visiveis}
 						days={dias}
 						showNow
+						onEventDrop={(event, day, minutes) =>
+							reagendar(event, day, minutes)
+						}
 						selectedDate={diaAtual}
 						onDayClick={(day) => {
 							void navigate({ search: { view, date: day } });

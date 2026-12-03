@@ -1,4 +1,10 @@
-import { AGENDA_TIMEZONE, type AgendaEvent, lastDayOfMonth } from "./api";
+import { DRAG_MIME } from "./AgendaGrid";
+import {
+	AGENDA_TIMEZONE,
+	type AgendaEvent,
+	lastDayOfMonth,
+	PRIORITY_CARD_CLASSES,
+} from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
 export interface AgendaMonthProps {
@@ -7,6 +13,8 @@ export interface AgendaMonthProps {
 	/** Eventos do mês, com o dia já calculado. */
 	events: (AgendaEvent & { day: string })[];
 	onEventClick?: (event: AgendaEvent) => void;
+	/** Evento arrastado e solto em outro dia (o horário é mantido). */
+	onEventDrop?: (event: AgendaEvent, day: string) => void;
 }
 
 /** Os dias da semana começam na **segunda** — como a semana da visão semanal. */
@@ -29,6 +37,7 @@ export function AgendaMonth({
 	monthStart,
 	events,
 	onEventClick,
+	onEventDrop,
 }: AgendaMonthProps) {
 	const primeiro = new Date(`${monthStart}T12:00:00Z`);
 	const diasNoMes = new Date(
@@ -77,11 +86,24 @@ export function AgendaMonth({
 					const doDia = dia ? events.filter((event) => event.day === dia) : [];
 
 					return (
+						// biome-ignore lint/a11y/noStaticElementInteractions: alvo de soltar do arrastar-e-soltar; o reagendamento por teclado é o botão "Reagendar" do evento
 						<div
 							key={chave}
 							className={`min-h-0 border-r border-b border-grid p-1.5 last:border-r-0 ${
 								dia === hoje ? "bg-today" : ""
 							}`}
+							onDragOver={(drag) => {
+								if (dia && onEventDrop) drag.preventDefault();
+							}}
+							onDrop={(drag) => {
+								const id = drag.dataTransfer.getData(DRAG_MIME);
+								const arrastado = events.find((item) => item.id === id);
+
+								if (!dia || !arrastado) return;
+
+								drag.preventDefault();
+								onEventDrop?.(arrastado, dia);
+							}}
 						>
 							{dia ? (
 								<>
@@ -100,9 +122,17 @@ export function AgendaMonth({
 												key={event.id}
 												type="button"
 												data-past={encerrado}
+												draggable={Boolean(onEventDrop)}
+												onDragStart={(drag) => {
+													drag.dataTransfer.setData(DRAG_MIME, event.id);
+													drag.dataTransfer.effectAllowed = "move";
+												}}
 												onClick={() => onEventClick?.(event)}
-												className={`mt-0.5 flex w-full items-center gap-1 truncate text-left text-[10px] hover:underline ${
-													encerrado ? "text-ink-muted" : "text-ink"
+												data-priority={event.priority}
+												className={`mt-0.5 flex w-full items-center gap-1 truncate rounded-sm border px-1 text-left text-[10px] hover:underline ${
+													encerrado
+														? "border-transparent text-ink-muted"
+														: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} text-ink`
 												}`}
 											>
 												<span

@@ -19,6 +19,22 @@ export const DEFAULT_EVENT_MINUTES = 30;
 
 export type AgendaOperationalRole = "ADMIN" | "VENDEDOR" | "CAPTADOR";
 
+/** Prioridade do evento: define a cor de fundo do card. */
+export type AgendaPriority = "NORMAL" | "ATENCAO" | "URGENTE";
+
+export const PRIORITY_LABELS: Record<AgendaPriority, string> = {
+	NORMAL: "Normal",
+	ATENCAO: "Atenção",
+	URGENTE: "Urgente",
+};
+
+/** Classes do card ativo por prioridade (fundo + borda + hover). */
+export const PRIORITY_CARD_CLASSES: Record<AgendaPriority, string> = {
+	NORMAL: "bg-surface border-grid-strong hover:border-accent-500",
+	ATENCAO: "bg-warning-50 border-warning-200 hover:border-warning-500",
+	URGENTE: "bg-brand-50 border-brand-500 hover:border-brand-600",
+};
+
 export interface AgendaPerson {
 	id: string;
 	name: string;
@@ -32,6 +48,8 @@ export interface AgendaEvent {
 	description: string | null;
 	location: string | null;
 	video_url: string | null;
+	/** Padrão `NORMAL`. */
+	priority: AgendaPriority;
 	/** ISO 8601 em UTC. */
 	starts_at: string;
 	ends_at: string;
@@ -46,6 +64,7 @@ export interface AgendaEventInput {
 	description?: string;
 	location?: string | null;
 	video_url?: string | null;
+	priority?: AgendaPriority;
 	/** ISO 8601 em UTC. */
 	starts_at: string;
 	ends_at: string;

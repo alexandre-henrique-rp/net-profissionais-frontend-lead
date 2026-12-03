@@ -164,3 +164,30 @@ export function unreadCountBadge(count: number): string {
 
 	return String(count);
 }
+
+/** Destino de navegação de uma notificação. */
+export interface NotificationTarget {
+	to: string;
+	search?: Record<string, string>;
+}
+
+/**
+ * Converte o `link` da notificação num destino do roteador.
+ *
+ * Alerta de lead abre o funil com a gaveta do lead (`/pipeline?lead=<id>`).
+ * O formato antigo `/leads/<id>` (notificações já gravadas) cai no mesmo lugar.
+ */
+export function resolveNotificationLink(link: string): NotificationTarget {
+	const antigo = /^\/leads\/([^/?#]+)/.exec(link);
+	const leadId =
+		antigo?.[1] ??
+		(link.startsWith("/pipeline?")
+			? new URLSearchParams(link.split("?")[1]).get("lead")
+			: null);
+
+	if (leadId) {
+		return { to: "/pipeline", search: { view: "kanban", lead: leadId } };
+	}
+
+	return { to: link };
+}
