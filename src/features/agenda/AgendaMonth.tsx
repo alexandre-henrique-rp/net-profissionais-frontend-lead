@@ -1,4 +1,4 @@
-import type { AgendaEvent } from "./api";
+import { type AgendaEvent, lastDayOfMonth } from "./api";
 
 export interface AgendaMonthProps {
 	/** Primeiro dia do mês exibido, em `YYYY-MM-DD`. */
@@ -8,11 +8,21 @@ export interface AgendaMonthProps {
 	onEventClick?: (event: AgendaEvent) => void;
 }
 
+/** Os dias da semana começam na **segunda** — como a semana da visão semanal. */
+const DIAS_DA_SEMANA = ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"];
+
+/** Quantos eventos cabem numa célula antes de virar "+N". */
+const EVENTOS_POR_CELULA = 4;
+
 /**
  * Visão **mês** da agenda.
  *
- * Cada dia mostra até 3 eventos (com a cor do dono como ponto) e o resto
+ * Cada dia mostra até 4 eventos (com a cor do dono como ponto) e o resto
  * vira "+N" — a visão mês é de relance, o detalhe fica nas outras duas.
+ *
+ * A grade ocupa **toda a altura** disponível: as linhas dividem o espaço
+ * igualmente (`grid-auto-rows-fr`), e o dia de hoje recebe o mesmo destaque
+ * da visão semanal.
  */
 export function AgendaMonth({
 	monthStart,
@@ -23,7 +33,16 @@ export function AgendaMonth({
 	const diasNoMes = new Date(
 		Date.UTC(primeiro.getUTCFullYear(), primeiro.getUTCMonth() + 1, 0),
 	).getUTCDate();
-	const primeiroDiaSemana = primeiro.getUTCDay();
+	// A semana começa na segunda: a distância do dia 1 até a segunda da
+	// mesma semana é `(getUTCDay() + 6) % 7`.
+	const primeiroDiaSemana = (primeiro.getUTCDay() + 6) % 7;
+	const hoje = new Intl.DateTimeFormat("en-CA", {
+		timeZone: "America/Sao_Paulo",
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+	}).format(new Date());
+
 	// As células carregam a própria chave: a grade do mês é posicional, e a
 	// chave estável evita reordenar a lista a cada render.
 	const celulas = [
@@ -39,33 +58,41 @@ export function AgendaMonth({
 	];
 
 	return (
-		<div className="overflow-hidden rounded-lg border border-line-strong bg-surface">
-			<div className="grid grid-cols-7 border-b border-line bg-canvas">
-				{["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map((dia) => (
+		<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-line-strong bg-surface">
+			<div className="flex h-11 shrink-0 border-b border-line bg-surface">
+				{DIAS_DA_SEMANA.map((dia) => (
 					<div
 						key={dia}
-						className="px-2 py-2 text-center text-[11px] font-bold text-ink-muted"
+						className="px-2 py-3 text-center text-[11px] font-bold text-ink-muted"
 					>
 						{dia}
 					</div>
 				))}
 			</div>
 
-			<div className="grid grid-cols-7">
+			<div className="grid min-h-0 flex-1 grid-cols-7 grid-auto-rows-fr">
 				{celulas.map(({ chave, dia }) => {
 					const doDia = dia ? events.filter((event) => event.day === dia) : [];
 
 					return (
 						<div
 							key={chave}
-							className="min-h-[92px] border-b border-r border-line p-1.5 last:border-r-0"
+							className={`min-h-0 border-r border-b border-line p-1.5 last:border-r-0 ${
+								dia === hoje ? "bg-accent-50/50" : ""
+							}`}
 						>
 							{dia ? (
 								<>
-									<p className="text-[11px] font-bold text-ink-strong">
+									<p
+										className={`text-[11px] font-bold ${
+											dia === hoje
+												? "text-accent-500"
+												: "text-ink-strong"
+										}`}
+									>
 										{Number(dia.slice(-2))}
 									</p>
-									{doDia.slice(0, 3).map((event) => (
+									{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => (
 										<button
 											key={event.id}
 											type="button"
@@ -80,9 +107,9 @@ export function AgendaMonth({
 											<span className="truncate">{event.title}</span>
 										</button>
 									))}
-									{doDia.length > 3 ? (
+									{doDia.length > EVENTOS_POR_CELULA ? (
 										<p className="mt-0.5 text-[10px] text-ink-muted">
-											+{doDia.length - 3}
+											+{doDia.length - EVENTOS_POR_CELULA}
 										</p>
 									) : null}
 								</>
@@ -94,3 +121,6 @@ export function AgendaMonth({
 		</div>
 	);
 }
+
+/** Reexporta para os testes da agenda (o fim do mês em `YYYY-MM-DD`). */
+export { lastDayOfMonth };

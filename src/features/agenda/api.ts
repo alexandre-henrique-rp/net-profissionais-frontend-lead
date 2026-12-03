@@ -109,6 +109,36 @@ export function weekDays(start: string): string[] {
 	return Array.from({ length: 7 }, (_, indice) => addDays(start, indice));
 }
 
+/**
+ * Soma meses a uma data `YYYY-MM-DD`, mantendo o dia do mês quando possível.
+ *
+ * `31 de janeiro + 1 mês` vira `28 de fevereiro` (o último dia do mês), não
+ * uma data inválida.
+ */
+export function addMonths(date: string, months: number): string {
+	const base = new Date(`${date}T12:00:00Z`);
+	const alvo = new Date(
+		Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + months, 1),
+	);
+	const ultimoDia = new Date(
+		Date.UTC(alvo.getUTCFullYear(), alvo.getUTCMonth() + 1, 0),
+	).getUTCDate();
+
+	alvo.setUTCDate(Math.min(base.getUTCDate(), ultimoDia));
+
+	return alvo.toISOString().slice(0, 10);
+}
+
+/** Último dia do mês de `YYYY-MM-DD`, em `YYYY-MM-DD`. */
+export function lastDayOfMonth(date: string): string {
+	const base = new Date(`${date}T12:00:00Z`);
+	const ultimo = new Date(
+		Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + 1, 0),
+	);
+
+	return ultimo.toISOString().slice(0, 10);
+}
+
 /** `GET /agenda` — eventos do período. */
 export function useAgendaEvents(period: { from: string; to: string }) {
 	return useQuery({
