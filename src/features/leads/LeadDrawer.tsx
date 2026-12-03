@@ -67,10 +67,6 @@ export function LeadDrawer({
 	const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
 	const [editingContent, setEditingContent] = useState("");
 	const [noteEditError, setNoteEditError] = useState("");
-	// Notas recém-criadas: aparecem na hora, antes de a ficha ser recarregada.
-	const [recentNotes, setRecentNotes] = useState<
-		{ id: string; content: string; createdAt: string }[]
-	>([]);
 	const detail = useLeadDetail(leadId);
 	const addNote = useAddTimelineNote();
 	const updateNote = useUpdateTimelineNote();
@@ -82,7 +78,6 @@ export function LeadDrawer({
 		if (!leadId) return;
 		setNote("");
 		setActionError("");
-		setRecentNotes([]);
 		setEditingNoteId(null);
 		setEditingContent("");
 		setNoteEditError("");
@@ -114,25 +109,9 @@ export function LeadDrawer({
 				.filter(Boolean)
 				.join("/")
 		: "";
-	const timeline = lead
-		? [
-				...recentNotes.map((item) => ({
-					id: item.id,
-					type: "NOTE",
-					title: null,
-					content: item.content,
-					created_at: item.createdAt,
-					updated_at: null,
-					user: lead.assigned_user
-						? { id: lead.assigned_user.id, name: lead.assigned_user.name }
-						: null,
-				})),
-				...leadTimeline,
-			].filter(
-				(entry, index, all) =>
-					all.findIndex((item) => item.content === entry.content) === index,
-			)
-		: [];
+	// A nota recém-criada já entra no cache da ficha com o ID real do servidor
+	// (useAddTimelineNote), então não há cópia local com ID provisório.
+	const timeline = lead ? leadTimeline : [];
 
 	function handleUnlink() {
 		if (!lead) return;
@@ -188,16 +167,8 @@ export function LeadDrawer({
 		addNote.mutate(
 			{ id: lead.id, content: note.trim(), type: "NOTE" },
 			{
-				onSuccess: (_entry, input) => {
+				onSuccess: () => {
 					setNote("");
-					setRecentNotes((current) => [
-						{
-							id: `recent-${Date.now()}`,
-							content: input.content,
-							createdAt: new Date().toISOString(),
-						},
-						...current,
-					]);
 				},
 				onError: (error) => setActionError(errorMessage(error)),
 			},
