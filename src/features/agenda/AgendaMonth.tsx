@@ -78,7 +78,7 @@ export function AgendaMonth({
 						<div
 							key={chave}
 							className={`min-h-0 border-r border-b border-grid p-1.5 last:border-r-0 ${
-								dia === hoje ? "bg-accent-50/50" : ""
+								dia === hoje ? "bg-today" : ""
 							}`}
 						>
 							{dia ? (

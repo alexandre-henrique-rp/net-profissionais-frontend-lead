@@ -215,7 +215,7 @@ export function AgendaGrid({
 						<div
 							key={day}
 							className={`relative flex-1 border-r border-grid last:border-r-0 ${
-								day === hoje ? "bg-accent-50/50" : ""
+								day === hoje ? "bg-today" : ""
 							}`}
 						>
 							{slots.map((minuto) => (
