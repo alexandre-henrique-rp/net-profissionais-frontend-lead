@@ -1,4 +1,5 @@
 import { type AgendaEvent, lastDayOfMonth } from "./api";
+import { isPastAgendaEvent, useAgendaNow } from "./time";
 
 export interface AgendaMonthProps {
 	/** Primeiro dia do mês exibido, em `YYYY-MM-DD`. */
@@ -36,12 +37,13 @@ export function AgendaMonth({
 	// A semana começa na segunda: a distância do dia 1 até a segunda da
 	// mesma semana é `(getUTCDay() + 6) % 7`.
 	const primeiroDiaSemana = (primeiro.getUTCDay() + 6) % 7;
+	const agora = useAgendaNow();
 	const hoje = new Intl.DateTimeFormat("en-CA", {
 		timeZone: "America/Sao_Paulo",
 		year: "numeric",
 		month: "2-digit",
 		day: "2-digit",
-	}).format(new Date());
+	}).format(agora);
 
 	// As células carregam a própria chave: a grade do mês é posicional, e a
 	// chave estável evita reordenar a lista a cada render.
@@ -92,21 +94,32 @@ export function AgendaMonth({
 									>
 										{Number(dia.slice(-2))}
 									</p>
-									{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => (
-										<button
-											key={event.id}
-											type="button"
-											onClick={() => onEventClick?.(event)}
-											className="mt-0.5 flex w-full items-center gap-1 truncate text-left text-[10px] text-ink hover:underline"
-										>
-											<span
-												aria-hidden="true"
-												className="size-1.5 shrink-0 rounded-full"
-												style={{ backgroundColor: event.owner.color_hex }}
-											/>
-											<span className="truncate">{event.title}</span>
-										</button>
-									))}
+									{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
+										const encerrado = isPastAgendaEvent(event, agora);
+
+										return (
+											<button
+												key={event.id}
+												type="button"
+												data-past={encerrado}
+												onClick={() => onEventClick?.(event)}
+												className={`mt-0.5 flex w-full items-center gap-1 truncate text-left text-[10px] hover:underline ${
+													encerrado ? "text-ink-muted" : "text-ink"
+												}`}
+											>
+												<span
+													aria-hidden="true"
+													className="size-1.5 shrink-0 rounded-full"
+													style={{
+														backgroundColor: encerrado
+															? "var(--color-ink-subtle)"
+															: event.owner.color_hex,
+													}}
+												/>
+												<span className="truncate">{event.title}</span>
+											</button>
+										);
+									})}
 									{doDia.length > EVENTOS_POR_CELULA ? (
 										<p className="mt-0.5 text-[10px] text-ink-muted">
 											+{doDia.length - EVENTOS_POR_CELULA}

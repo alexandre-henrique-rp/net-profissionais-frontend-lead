@@ -1,4 +1,5 @@
 import { type AgendaEvent, minutesInDay } from "./api";
+import { isPastAgendaEvent, useAgendaNow } from "./time";
 
 /** Evento com o dia (`YYYY-MM-DD`) já calculado, no fuso do produto. */
 export interface AgendaEventWithDay extends AgendaEvent {
@@ -55,8 +56,12 @@ export interface AgendaGridProps {
 	onEventClick?: (event: AgendaEvent) => void;
 	/** Chamado ao clicar em uma faixa vazia da grade. */
 	onSlotClick?: (day: string, minutes: number) => void;
-	/** Mostra a linha do "agora". */
+	/** Mostra a linha do "agora" somente no dia real. */
 	showNow?: boolean;
+	/** Data da URL que recebe o destaque de seleção. */
+	selectedDate?: string;
+	/** Seleciona outro dia sem trocar a semana exibida. */
+	onDayClick?: (day: string) => void;
 }
 
 /** Evento com a faixa (coluna) que ele ocupa dentro do dia. */
@@ -149,6 +154,8 @@ export function AgendaGrid({
 	onEventClick,
 	onSlotClick,
 	showNow = false,
+	selectedDate,
+	onDayClick,
 }: AgendaGridProps) {
 	const slots: number[] = [];
 	for (
@@ -159,7 +166,7 @@ export function AgendaGrid({
 		slots.push(minuto);
 	}
 
-	const agora = new Date();
+	const agora = useAgendaNow();
 	const hoje = new Intl.DateTimeFormat("en-CA", {
 		timeZone: "America/Sao_Paulo",
 		year: "numeric",
@@ -176,14 +183,18 @@ export function AgendaGrid({
 					style={{ width: LARGURA_DOS_HORARIOS }}
 				/>
 				{days.map((day) => (
-					<div
+					<button
 						key={day}
-						className={`flex-1 px-2 py-2 text-center text-[12px] font-bold ${
-							day === hoje ? "text-accent-500" : "text-ink-strong"
+						type="button"
+						aria-label={`Selecionar ${rotuloDiaCurto(day)}`}
+						aria-pressed={day === selectedDate}
+						onClick={() => onDayClick?.(day)}
+						className={`flex-1 px-2 py-2 text-center text-[12px] font-bold outline-none hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-500 ${
+							day === selectedDate ? "text-accent-500" : "text-ink-strong"
 						}`}
 					>
 						{rotuloDiaCurto(day)}
-					</div>
+					</button>
 				))}
 			</div>
 
@@ -214,8 +225,9 @@ export function AgendaGrid({
 					return (
 						<div
 							key={day}
+							data-day={day}
 							className={`relative flex-1 border-r border-grid last:border-r-0 ${
-								day === hoje ? "bg-today" : ""
+								day === selectedDate ? "bg-today" : ""
 							}`}
 						>
 							{slots.map((minuto) => (
@@ -240,13 +252,19 @@ export function AgendaGrid({
 									((fim - inicio) / SLOT_MINUTES) * SLOT_HEIGHT,
 								);
 								const largura = 100 / faixas;
+								const encerrado = isPastAgendaEvent(evento, agora);
 
 								return (
 									<button
 										key={evento.id}
 										type="button"
+										data-past={encerrado}
 										onClick={() => onEventClick?.(evento)}
-										className="absolute overflow-hidden rounded-md border border-grid-strong bg-surface px-3 pt-1.5 text-left shadow-xs hover:border-accent-500"
+										className={`absolute overflow-hidden rounded-md border border-grid-strong px-3 pt-1.5 text-left shadow-xs ${
+											encerrado
+												? "bg-ink-soft hover:border-ink-muted"
+												: "bg-surface hover:border-accent-500"
+										}`}
 										style={{
 											top: topo,
 											height: altura,
@@ -254,14 +272,22 @@ export function AgendaGrid({
 											// divide a coluna em partes iguais.
 											left: `calc(${faixa * largura}% + ${MARGEM_DO_EVENTO}px)`,
 											width: `calc(${largura}% - ${MARGEM_DO_EVENTO * 2}px)`,
-											borderLeft: `3px solid ${evento.owner.color_hex}`,
+											borderLeft: `3px solid ${encerrado ? "var(--color-ink-subtle)" : evento.owner.color_hex}`,
 										}}
 									>
-										<span className="block truncate text-[11px] font-bold text-ink-strong">
+										<span
+											className={`block truncate text-[11px] font-bold ${
+												encerrado ? "text-ink-muted" : "text-ink-strong"
+											}`}
+										>
 											{evento.title}
 										</span>
 										{altura >= 44 ? (
-											<span className="mt-0.5 block truncate text-[10px] text-ink-muted">
+											<span
+												className={`mt-0.5 block truncate text-[10px] ${
+													encerrado ? "text-ink-subtle" : "text-ink-muted"
+												}`}
+											>
 												{evento.owner.name}
 											</span>
 										) : null}
@@ -273,6 +299,7 @@ export function AgendaGrid({
 							hoje === day &&
 							minutoAgora >= GRID_START_HOUR * 60 ? (
 								<div
+									data-testid="agenda-now"
 									className="pointer-events-none absolute left-0 right-0 border-t-2 border-brand-500"
 									style={{
 										top:

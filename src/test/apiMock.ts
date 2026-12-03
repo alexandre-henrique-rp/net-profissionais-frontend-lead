@@ -150,17 +150,48 @@ export const AGENDA_EVENTS = [
 		title: "Reunião com Solar Villa",
 		description: "Apresentação da proposta",
 		location: "Escritório — Sala 3",
+		video_url: "https://meet.google.com/abc-defg-hij",
 		starts_at: "2026-11-28T17:00:00.000Z",
 		ends_at: "2026-11-28T18:00:00.000Z",
 		owner: { id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },
+		participants: [
+			{
+				id: "user-admin",
+				name: "Alexandre Henrique",
+				color_hex: "#2563eb",
+				operational_role: "ADMIN",
+			},
+			{
+				id: "user-seller",
+				name: "Ana Vendedora",
+				color_hex: "#4f46e5",
+				operational_role: "VENDEDOR",
+			},
+		],
 		tenant_lead_id: null,
 	},
 ];
 
 /** Diretório de pessoas da agenda, com a cor de cada uma. */
 export const AGENDA_PEOPLE = [
-	{ id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },
-	{ id: "user-captador", name: "Carlos Dias", color_hex: "#059669" },
+	{
+		id: "user-admin",
+		name: "Alexandre Henrique",
+		color_hex: "#2563eb",
+		operational_role: "ADMIN",
+	},
+	{
+		id: "user-seller",
+		name: "Ana Vendedora",
+		color_hex: "#4f46e5",
+		operational_role: "VENDEDOR",
+	},
+	{
+		id: "user-captador",
+		name: "Carlos Dias",
+		color_hex: "#059669",
+		operational_role: "CAPTADOR",
+	},
 ];
 
 /** Notificações do sino (Módulo 07). */

@@ -6,6 +6,10 @@ import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
 	type AgendaEvent,
 	type AgendaEventInput,
+	type AgendaOperationalRole,
+	dayKey,
+	timeInDay,
+	useAgendaPeople,
 	useCreateAgendaEvent,
 	useDeleteAgendaEvent,
 	useUpdateAgendaEvent,
@@ -24,6 +28,12 @@ export interface AgendaEventDialogProps {
 	onClose: () => void;
 }
 
+const ROLE_LABELS: Record<AgendaOperationalRole, string> = {
+	ADMIN: "Administrador",
+	VENDEDOR: "Vendedor",
+	CAPTADOR: "Captador",
+};
+
 /** Erro de negócio da API (mensagem pronta para a tela). */
 function errorMessage(error: unknown): string {
 	if (error && typeof error === "object" && "message" in error) {
@@ -35,6 +45,21 @@ function errorMessage(error: unknown): string {
 	}
 
 	return "Não foi possível salvar o evento. Tente de novo.";
+}
+
+/** Só HTTP/HTTPS vira link clicável; qualquer outro esquema fica de fora. */
+function safeHttpUrl(value: string): string | null {
+	const trimmed = value.trim();
+	if (!trimmed) return null;
+
+	try {
+		const url = new URL(trimmed);
+		return url.protocol === "http:" || url.protocol === "https:"
+			? url.href
+			: null;
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -55,13 +80,16 @@ export function AgendaEventDialog({
 	const createEvent = useCreateAgendaEvent();
 	const updateEvent = useUpdateAgendaEvent();
 	const deleteEvent = useDeleteAgendaEvent();
+	const people = useAgendaPeople();
 
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
 	const [location, setLocation] = useState("");
+	const [videoUrl, setVideoUrl] = useState("");
 	const [start, setStart] = useState("09:00");
 	const [end, setEnd] = useState("10:00");
 	const [leadId, setLeadId] = useState("");
+	const [participantIds, setParticipantIds] = useState<string[]>([]);
 	const [formError, setFormError] = useState<string | null>(null);
 
 	useEffect(() => {
@@ -71,26 +99,55 @@ export function AgendaEventDialog({
 			setTitle(event.title);
 			setDescription(event.description ?? "");
 			setLocation(event.location ?? "");
-			setStart(event.starts_at.slice(11, 16));
-			setEnd(event.ends_at.slice(11, 16));
+			setVideoUrl(event.video_url ?? "");
+			setStart(timeInDay(event.starts_at));
+			setEnd(timeInDay(event.ends_at));
 			setLeadId(event.tenant_lead_id ?? "");
+			setParticipantIds(event.participants.map((participant) => participant.id));
 		} else {
 			setTitle("");
 			setDescription("");
 			setLocation("");
+			setVideoUrl("");
 			setStart("09:00");
 			setEnd("10:00");
 			setLeadId(tenantLeadId ?? "");
+			setParticipantIds([]);
 		}
 
 		setFormError(null);
 	}, [open, event, tenantLeadId]);
 
+	useEffect(() => {
+		if (!open || !people.data) return;
+
+		const activeIds = new Set(people.data.map((person) => person.id));
+		const automaticIds = people.data
+			.filter((person) => person.operational_role === "ADMIN")
+			.map((person) => person.id);
+		if (event) automaticIds.push(event.owner.id);
+
+		const selectedIds = event
+			? event.participants
+					.map((participant) => participant.id)
+					.filter((id) => activeIds.has(id))
+			: [];
+
+		setParticipantIds([...new Set([...automaticIds, ...selectedIds])]);
+	}, [open, event, people.data]);
+
 	const pending =
 		createEvent.isPending || updateEvent.isPending || deleteEvent.isPending;
+	const automaticIds = new Set([
+		...(people.data ?? [])
+			.filter((person) => person.operational_role === "ADMIN")
+			.map((person) => person.id),
+		...(event ? [event.owner.id] : []),
+	]);
+	const videoLink = safeHttpUrl(videoUrl);
 
 	function toIso(hora: string): string {
-		const dia = event ? event.starts_at.slice(0, 10) : (date ?? "");
+		const dia = event ? dayKey(event.starts_at) : (date ?? "");
 
 		return new Date(`${dia}T${hora}:00-03:00`).toISOString();
 	}
@@ -104,13 +161,22 @@ export function AgendaEventDialog({
 			return;
 		}
 
+		if (videoUrl.trim() && !videoLink) {
+			setFormError(
+				"Informe um link de vídeo completo, começando com http:// ou https://.",
+			);
+			return;
+		}
+
 		const payload: AgendaEventInput = {
 			title: title.trim(),
 			...(description.trim() ? { description: description.trim() } : {}),
-			...(location.trim() ? { location: location.trim() } : {}),
+			location: location.trim() || null,
+			video_url: videoLink,
 			starts_at: toIso(start),
 			ends_at: toIso(end),
 			...(leadId ? { tenant_lead_id: leadId } : {}),
+			participant_ids: participantIds,
 		};
 
 		if (event) {
@@ -194,13 +260,117 @@ export function AgendaEventDialog({
 					</Field>
 				</div>
 
-				<Field label="Local">
+				<fieldset className="min-w-0">
+					<legend className="text-[12px] font-bold text-ink-strong">
+						Participantes
+					</legend>
+					<p className="mt-1 text-[11px] text-ink-muted">
+						Dono e administradores ativos entram automaticamente e recebem os
+						avisos de 30 e 5 minutos.
+					</p>
+					{!event ? (
+						<p className="mt-1 text-[11px] text-ink-muted">
+							Você entra automaticamente como dono.
+						</p>
+					) : null}
+
+					{people.isPending ? (
+						<p role="status" className="mt-3 text-[12px] text-ink-muted">
+							Carregando participantes…
+						</p>
+					) : null}
+
+					{people.isError ? (
+						<div
+							role="alert"
+							className="mt-3 rounded-md border border-brand-500 bg-brand-50 p-3"
+						>
+							<p className="text-[12px] font-semibold text-brand-600">
+								Não foi possível carregar a lista de participantes.
+							</p>
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								className="mt-2"
+								onClick={() => void people.refetch()}
+							>
+								Tentar novamente
+							</Button>
+						</div>
+					) : null}
+
+					{people.isSuccess && people.data.length === 0 ? (
+						<p className="mt-3 text-[12px] text-ink-muted">
+							Nenhum outro usuário ativo para convidar.
+						</p>
+					) : null}
+
+					{people.isSuccess && people.data.length > 0 ? (
+						<ul className="mt-3 max-h-48 space-y-1 overflow-y-auto rounded-md border border-line-strong bg-canvas p-2">
+							{people.data.map((person) => {
+								const automatic = automaticIds.has(person.id);
+								const checked =
+									automatic || participantIds.includes(person.id);
+								const label = `${person.name} · ${ROLE_LABELS[person.operational_role]}${automatic ? " · automático" : ""}`;
+
+								return (
+									<li key={person.id}>
+										<label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-[12px] font-semibold text-ink-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500">
+											<input
+												type="checkbox"
+												className="size-4 shrink-0 accent-accent-500"
+												checked={checked}
+												disabled={automatic || pending}
+												onChange={(change) => {
+													setParticipantIds((current) =>
+														change.target.checked
+															? [...new Set([...current, person.id])]
+															: current.filter((id) => id !== person.id),
+													);
+												}}
+											/>
+											<span className="min-w-0 flex-1">{label}</span>
+										</label>
+									</li>
+								);
+							})}
+						</ul>
+					) : null}
+				</fieldset>
+
+				<Field label="Endereço (opcional)">
 					<TextInput
 						value={location}
 						onChange={(event) => setLocation(event.target.value)}
 						placeholder="Escritório — Sala 3"
 					/>
 				</Field>
+
+				<Field label="Link de vídeo (opcional)">
+					<TextInput
+						type="url"
+						inputMode="url"
+						spellCheck={false}
+						value={videoUrl}
+						onChange={(event) => setVideoUrl(event.target.value)}
+						placeholder="https://meet.google.com/abc-defg-hij"
+					/>
+				</Field>
+
+				{videoLink ? (
+					<a
+						href={videoLink}
+						target="_blank"
+						rel="noopener noreferrer"
+						className="block rounded-md border border-info-200 bg-info-50 px-3 py-2 text-[12px] text-info-700 outline-none hover:border-info-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
+					>
+						<span className="block font-bold">Abrir videoconferência ↗</span>
+						<span className="mt-0.5 block break-all text-ink-muted">
+							{videoLink}
+						</span>
+					</a>
+				) : null}
 
 				{tenantLeadLabel ? (
 					<p className="rounded-md border border-line bg-canvas px-3 py-2 text-[12px] text-ink-muted">

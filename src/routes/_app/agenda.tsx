@@ -4,11 +4,12 @@ import { z } from "zod";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
-import { AgendaGrid, rotuloDiaCurto } from "#/features/agenda/AgendaGrid";
+import { AgendaGrid } from "#/features/agenda/AgendaGrid";
 import { AgendaMonth } from "#/features/agenda/AgendaMonth";
 import {
 	type AgendaEvent,
 	addDays,
+	addMonths,
 	dayKey,
 	startOfWeek,
 	useAgendaEvents,
@@ -70,7 +71,9 @@ function AgendaPage() {
 
 			return {
 				from: new Date(`${primeiro}T00:00:00-03:00`).toISOString(),
-				to: new Date(`${primeiro}T00:00:00-03:00`).toISOString(),
+				to: new Date(
+					`${addMonths(primeiro, 1)}T00:00:00-03:00`,
+				).toISOString(),
 				monthStart: primeiro,
 			};
 		}
@@ -113,8 +116,11 @@ function AgendaPage() {
 	function mover(diasDelta: number) {
 		const nova =
 			view === "mes"
-				? addDays(diaAtual, diasDelta * 30)
-				: addDays(diaAtual, diasDelta);
+				? addMonths(diaAtual, diasDelta)
+				: addDays(
+						diaAtual,
+						view === "semana" ? diasDelta * 7 : diasDelta,
+					);
 
 		void navigate({ search: { view, date: nova } });
 	}
@@ -146,8 +152,8 @@ function AgendaPage() {
 						📅 AGENDA COMPARTILHADA DO TIME
 					</h1>
 					<p className="mt-1 text-[11px] leading-[14px] text-ink-muted">
-						Reuniões e compromissos de toda a equipe — a cor do evento é a cor
-						de quem é o dono.
+						Reuniões e compromissos de toda a equipe — participantes veem o
+						evento e recebem os avisos.
 					</p>
 				</div>
 				<Button
@@ -167,8 +173,9 @@ function AgendaPage() {
 			{/* Faixa de dica — o que o usuário pode fazer com a grade. */}
 			<div className="mb-3 flex items-center gap-2 rounded-md border border-info-200 bg-info-50 px-3.5 py-1">
 				<p className="text-[11px] leading-[14px] font-semibold text-info-700">
-					💡 Clique em qualquer evento para abrir a ficha do lead. A grade do
-					dia e da semana trabalha em intervalos de 30 minutos.
+					💡 Clique no dia para selecioná-lo. As setas mudam{" "}
+					{view === "semana" ? "uma semana" : view === "mes" ? "um mês" : "um dia"};
+					eventos encerrados ficam cinzas.
 				</p>
 			</div>
 
@@ -268,6 +275,10 @@ function AgendaPage() {
 						events={visiveis}
 						days={dias}
 						showNow
+						selectedDate={diaAtual}
+						onDayClick={(day) => {
+							void navigate({ search: { view, date: day } });
+						}}
 						onEventClick={(event) => {
 							setSelected(event);
 							setDialogOpen(true);
@@ -293,8 +304,8 @@ function AgendaPage() {
 			/>
 
 			<p className="mt-3 text-[11px] text-ink-subtle">
-				Cor do evento = cor do dono · grade em intervalos de 30 minutos · hoje:{" "}
-				{rotuloDiaCurto(hoje())}
+				Destaque = dia selecionado · linha do agora só no dia de hoje · cinza =
+				evento encerrado
 			</p>
 		</div>
 	);

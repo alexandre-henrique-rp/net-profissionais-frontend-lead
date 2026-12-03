@@ -183,6 +183,82 @@ describe("agenda compartilhada", () => {
 		expect(termino).toHaveAttribute("max", "22:00");
 	});
 
+	it("@spec:AC-301 seleciona o dia e navega uma semana inteira", async () => {
+		const api = installApiMock();
+		renderRoute("/agenda?view=semana&date=2026-11-28");
+
+		expect(
+			await screen.findByText("Reunião com Solar Villa"),
+		).toBeInTheDocument();
+
+		const diaSelecionado = screen.getByRole("button", {
+			name: "Selecionar sex. 27",
+		});
+		fireEvent.click(diaSelecionado);
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Selecionar sex. 27" }),
+			).toHaveAttribute("aria-pressed", "true");
+		});
+
+		fireEvent.click(screen.getByRole("button", { name: "›" }));
+
+		await waitFor(() => {
+			expect(
+				api.calls.some(
+					(call) =>
+						call.path === "/agenda" &&
+						call.url.searchParams.get("from") ===
+							"2026-11-30T03:00:00.000Z" &&
+						call.url.searchParams.get("to") === "2026-12-07T03:00:00.000Z",
+				),
+			).toBe(true);
+		});
+		await waitFor(() => {
+			expect(
+				screen.getByRole("button", { name: "Selecionar sex. 04" }),
+			).toHaveAttribute("aria-pressed", "true");
+		});
+	});
+
+	it("@spec:AC-302 navega um dia e um mês corrido com o período completo", async () => {
+		const api = installApiMock();
+		const dia = renderRoute("/agenda?view=dia&date=2026-11-28");
+		expect(
+			await screen.findByText("Reunião com Solar Villa"),
+		).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "›" }));
+		await waitFor(() => {
+			expect(
+				api.calls.some(
+					(call) =>
+						call.path === "/agenda" &&
+						call.url.searchParams.get("from") ===
+							"2026-11-29T03:00:00.000Z" &&
+						call.url.searchParams.get("to") === "2026-11-30T03:00:00.000Z",
+				),
+			).toBe(true);
+		});
+		dia.unmount();
+
+		renderRoute("/agenda?view=mes&date=2026-01-31");
+		await screen.findByText(/AGENDA COMPARTILHADA DO TIME/i);
+		fireEvent.click(screen.getByRole("button", { name: "›" }));
+
+		await waitFor(() => {
+			expect(
+				api.calls.some(
+					(call) =>
+						call.path === "/agenda" &&
+						call.url.searchParams.get("from") ===
+							"2026-02-01T03:00:00.000Z" &&
+						call.url.searchParams.get("to") === "2026-03-01T03:00:00.000Z",
+				),
+			).toBe(true);
+		});
+	});
+
 	it("@spec:AC-295 a tela repete o bloco de abertura do board aprovado", async () => {
 		installApiMock();
 		renderRoute("/agenda?view=semana&date=2026-11-28");
@@ -193,14 +269,14 @@ describe("agenda compartilhada", () => {
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				/Reuniões e compromissos de toda a equipe — a cor do evento é a cor de quem é o dono\./,
+				/Reuniões e compromissos de toda a equipe — participantes veem o evento e recebem os avisos\./,
 			),
 		).toBeInTheDocument();
 
 		// Faixa de dica da grade.
 		expect(
 			screen.getByText(
-				/Clique em qualquer evento para abrir a ficha do lead\. A grade do dia e da semana trabalha em intervalos de 30 minutos\./,
+				/Clique no dia para selecioná-lo\. As setas mudam uma semana; eventos encerrados ficam cinzas\./,
 			),
 		).toBeInTheDocument();
 

@@ -17,9 +17,24 @@ const EVENTO: AgendaEvent = {
 	title: "Reunião com Solar Villa",
 	description: null,
 	location: null,
+	video_url: "https://meet.google.com/abc-defg-hij",
 	starts_at: "2026-11-28T17:00:00.000Z",
 	ends_at: "2026-11-28T18:00:00.000Z",
 	owner: { id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },
+	participants: [
+		{
+			id: "user-admin",
+			name: "Alexandre Henrique",
+			color_hex: "#2563eb",
+			operational_role: "ADMIN",
+		},
+		{
+			id: "user-seller",
+			name: "Ana Vendedora",
+			color_hex: "#4f46e5",
+			operational_role: "VENDEDOR",
+		},
+	],
 	tenant_lead_id: "tenant-lead-1",
 };
 
@@ -116,5 +131,112 @@ describe("Modal de evento da agenda", () => {
 		expect(
 			within(dialog).getByRole("button", { name: "Excluir evento" }),
 		).toBeInTheDocument();
+	});
+
+	it("@spec:AC-296 mantém o horário de São Paulo ao editar", async () => {
+		const api = installApiMock({
+			"PATCH /agenda/:id": () => ({
+				body: { success: true, data: EVENTO },
+			}),
+		});
+		renderDialog({ event: EVENTO });
+
+		const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+		expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("14:00");
+		expect(within(dialog).getByLabelText(/^Término/)).toHaveValue("15:00");
+
+		fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+		await waitFor(() => {
+			const edicao = api.calls.find(
+				(call) => call.method === "PATCH" && call.path === "/agenda/evt-1",
+			);
+			expect(edicao?.body).toMatchObject({
+				starts_at: EVENTO.starts_at,
+				ends_at: EVENTO.ends_at,
+			});
+		});
+	});
+
+	it("@spec:AC-297 envia admins fixos e os participantes escolhidos", async () => {
+		const api = installApiMock({
+			"POST /agenda": () => ({
+				status: 201,
+				body: { success: true, data: EVENTO },
+			}),
+		});
+		renderDialog();
+
+		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		const admin = await within(dialog).findByRole("checkbox", {
+			name: /Alexandre Henrique · Administrador · automático/i,
+		});
+		expect(admin).toBeChecked();
+		expect(admin).toBeDisabled();
+
+		const vendedor = within(dialog).getByRole("checkbox", {
+			name: /Ana Vendedora · Vendedor/i,
+		});
+		fireEvent.click(vendedor);
+		fireEvent.change(within(dialog).getByLabelText("Título"), {
+			target: { value: "Reunião com o time" },
+		});
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Criar evento" }),
+		);
+
+		await waitFor(() => {
+			const criacao = api.calls.find(
+				(call) => call.method === "POST" && call.path === "/agenda",
+			);
+			expect(criacao?.body).toMatchObject({
+				participant_ids: ["user-admin", "user-seller"],
+			});
+		});
+	});
+
+	it("@spec:AC-300 salva endereço/vídeo e abre o cartão em outra aba", async () => {
+		const api = installApiMock({
+			"POST /agenda": () => ({
+				status: 201,
+				body: { success: true, data: EVENTO },
+			}),
+		});
+		renderDialog();
+
+		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		await within(dialog).findByRole("checkbox", {
+			name: /Alexandre Henrique · Administrador · automático/i,
+		});
+		fireEvent.change(within(dialog).getByLabelText("Título"), {
+			target: { value: "Reunião por vídeo" },
+		});
+		fireEvent.change(within(dialog).getByLabelText("Endereço (opcional)"), {
+			target: { value: "Sala 3" },
+		});
+		fireEvent.change(within(dialog).getByLabelText("Link de vídeo (opcional)"), {
+			target: { value: EVENTO.video_url },
+		});
+
+		const link = within(dialog).getByRole("link", {
+			name: /Abrir videoconferência/i,
+		});
+		expect(link).toHaveAttribute("href", EVENTO.video_url);
+		expect(link).toHaveAttribute("target", "_blank");
+		expect(link).toHaveAttribute("rel", "noopener noreferrer");
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Criar evento" }),
+		);
+
+		await waitFor(() => {
+			const criacao = api.calls.find(
+				(call) => call.method === "POST" && call.path === "/agenda",
+			);
+			expect(criacao?.body).toMatchObject({
+				location: "Sala 3",
+				video_url: EVENTO.video_url,
+			});
+		});
 	});
 });

@@ -15,33 +15,40 @@ export const AGENDA_TIMEZONE = "America/Sao_Paulo";
 /** Deslocamento do fuso em minutos (America/Sao_Paulo = UTC-3). */
 const TZ_OFFSET_MINUTES = -180;
 
-export interface AgendaEvent {
-	id: string;
-	title: string;
-	description: string | null;
-	location: string | null;
-	/** ISO 8601 em UTC. */
-	starts_at: string;
-	ends_at: string;
-	owner: { id: string; name: string; color_hex: string };
-	/** Lead vinculado (opcional) — o clique abre a ficha do lead. */
-	tenant_lead_id: string | null;
-}
+export type AgendaOperationalRole = "ADMIN" | "VENDEDOR" | "CAPTADOR";
 
 export interface AgendaPerson {
 	id: string;
 	name: string;
 	color_hex: string;
+	operational_role: AgendaOperationalRole;
+}
+
+export interface AgendaEvent {
+	id: string;
+	title: string;
+	description: string | null;
+	location: string | null;
+	video_url: string | null;
+	/** ISO 8601 em UTC. */
+	starts_at: string;
+	ends_at: string;
+	owner: { id: string; name: string; color_hex: string };
+	participants: AgendaPerson[];
+	/** Lead vinculado (opcional) — o clique abre a ficha do lead. */
+	tenant_lead_id: string | null;
 }
 
 export interface AgendaEventInput {
 	title: string;
 	description?: string;
-	location?: string;
+	location?: string | null;
+	video_url?: string | null;
 	/** ISO 8601 em UTC. */
 	starts_at: string;
 	ends_at: string;
 	tenant_lead_id?: string;
+	participant_ids?: string[];
 }
 
 /** Chave de cache da agenda — o período entra na chave. */
@@ -72,6 +79,20 @@ export function minutesInDay(iso: string): number {
 	const minuto = Number(partes.find((p) => p.type === "minute")?.value ?? 0);
 
 	return hora * 60 + minuto;
+}
+
+/** Hora `HH:MM` de um instante, no fuso do produto. */
+export function timeInDay(iso: string): string {
+	const partes = new Intl.DateTimeFormat("en-GB", {
+		timeZone: AGENDA_TIMEZONE,
+		hour: "2-digit",
+		minute: "2-digit",
+		hourCycle: "h23",
+	}).formatToParts(new Date(iso));
+	const hora = partes.find((parte) => parte.type === "hour")?.value ?? "00";
+	const minuto = partes.find((parte) => parte.type === "minute")?.value ?? "00";
+
+	return `${hora}:${minuto}`;
 }
 
 /** `YYYY-MM-DD` + hora do fuso → instante UTC. */
