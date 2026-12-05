@@ -51,6 +51,17 @@ export function priorityInk(priority: AgendaPriority | undefined): {
 	return null;
 }
 
+/** Card de evento concluído: verde, acima da cor de prioridade. */
+export const COMPLETED_CARD_CLASSES =
+	"bg-success-50 border-success-500 hover:border-success-600";
+
+/** O evento foi marcado como concluído. */
+export function isCompletedAgendaEvent(
+	event: Pick<AgendaEvent, "completed_at">,
+): boolean {
+	return Boolean(event.completed_at);
+}
+
 export interface AgendaPerson {
 	id: string;
 	name: string;
@@ -69,6 +80,8 @@ export interface AgendaEvent {
 	/** ISO 8601 em UTC. */
 	starts_at: string;
 	ends_at: string;
+	/** Quando foi concluído (ISO); `null` ou ausente = não concluído. */
+	completed_at?: string | null;
 	owner: { id: string; name: string; color_hex: string };
 	participants: AgendaPerson[];
 	/** Lead vinculado (opcional) — o clique abre a ficha do lead. */
@@ -255,6 +268,24 @@ export function useDeleteAgendaEvent() {
 			apiFetch<{ deleted: true; id: string }>(`/agenda/${id}`, {
 				method: "DELETE",
 			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** `POST /agenda/{id}/complete` ou `/reopen` — conclui ou desfaz a conclusão. */
+export function useSetAgendaEventCompleted() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({ id, completed }: { id: string; completed: boolean }) =>
+			apiFetch<AgendaEvent>(
+				`/agenda/${id}/${completed ? "complete" : "reopen"}`,
+				{
+					method: "POST",
+				},
+			),
 		onSuccess: () => {
 			void client.invalidateQueries({ queryKey: ["agenda"] });
 		},

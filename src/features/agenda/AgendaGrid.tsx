@@ -1,6 +1,8 @@
 import {
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
+	COMPLETED_CARD_CLASSES,
+	isCompletedAgendaEvent,
 	minutesInDay,
 	PRIORITY_CARD_CLASSES,
 	priorityInk,
@@ -257,7 +259,7 @@ export function AgendaGrid({
 										const id = drag.dataTransfer.getData(DRAG_MIME);
 										const arrastado = events.find((item) => item.id === id);
 
-										if (!arrastado) return;
+										if (!arrastado || isCompletedAgendaEvent(arrastado)) return;
 
 										drag.preventDefault();
 										onEventDrop?.(arrastado, day, minuto);
@@ -277,15 +279,21 @@ export function AgendaGrid({
 								);
 								const largura = 100 / faixas;
 								const encerrado = isPastAgendaEvent(evento, agora);
-								const tinta = priorityInk(evento.priority);
+								const concluido = isCompletedAgendaEvent(evento);
+								const tinta = concluido ? null : priorityInk(evento.priority);
 
 								return (
 									<button
 										key={evento.id}
 										type="button"
 										data-past={encerrado}
-										draggable={Boolean(onEventDrop)}
-										title={onEventDrop ? "Arraste para reagendar" : undefined}
+										data-completed={concluido}
+										draggable={Boolean(onEventDrop) && !concluido}
+										title={
+											onEventDrop && !concluido
+												? "Arraste para reagendar"
+												: undefined
+										}
 										onDragStart={(drag) => {
 											drag.dataTransfer.setData(DRAG_MIME, evento.id);
 											drag.dataTransfer.effectAllowed = "move";
@@ -293,9 +301,11 @@ export function AgendaGrid({
 										onClick={() => onEventClick?.(evento)}
 										data-priority={evento.priority}
 										className={`absolute overflow-hidden rounded-md border px-3 pt-1.5 text-left shadow-xs ${
-											encerrado
-												? "border-grid-strong bg-ink-soft hover:border-ink-muted"
-												: PRIORITY_CARD_CLASSES[evento.priority ?? "NORMAL"]
+											concluido
+												? `${COMPLETED_CARD_CLASSES} ${encerrado ? "opacity-60" : ""}`
+												: encerrado
+													? "border-grid-strong bg-ink-soft hover:border-ink-muted"
+													: PRIORITY_CARD_CLASSES[evento.priority ?? "NORMAL"]
 										}`}
 										style={{
 											top: topo,
@@ -304,12 +314,12 @@ export function AgendaGrid({
 											// divide a coluna em partes iguais.
 											left: `calc(${faixa * largura}% + ${MARGEM_DO_EVENTO}px)`,
 											width: `calc(${largura}% - ${MARGEM_DO_EVENTO * 2}px)`,
-											borderLeft: `3px solid ${encerrado ? "var(--color-ink-subtle)" : evento.owner.color_hex}`,
+											borderLeft: `3px solid ${encerrado && !concluido ? "var(--color-ink-subtle)" : evento.owner.color_hex}`,
 										}}
 									>
 										<span
 											className={`block truncate text-[11px] font-bold ${
-												encerrado
+												encerrado && !concluido
 													? "text-ink-muted"
 													: (tinta?.title ?? "text-ink-strong")
 											}`}
@@ -319,7 +329,7 @@ export function AgendaGrid({
 										{altura >= 44 ? (
 											<span
 												className={`mt-0.5 block truncate text-[10px] ${
-													encerrado
+													encerrado && !concluido
 														? "text-ink-subtle"
 														: (tinta?.muted ?? "text-ink-muted")
 												}`}

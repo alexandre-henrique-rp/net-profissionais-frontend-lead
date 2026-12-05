@@ -1,7 +1,9 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
+import { sessionQueryOptions } from "#/lib/session";
 import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
 	AGENDA_TIMEZONE,
@@ -12,6 +14,7 @@ import {
 	addMinutesToTime,
 	DEFAULT_EVENT_MINUTES,
 	dayKey,
+	isCompletedAgendaEvent,
 	localToIso,
 	PRIORITY_CARD_CLASSES,
 	PRIORITY_LABELS,
@@ -19,6 +22,7 @@ import {
 	useAgendaPeople,
 	useCreateAgendaEvent,
 	useDeleteAgendaEvent,
+	useSetAgendaEventCompleted,
 	useUpdateAgendaEvent,
 } from "./api";
 import {
@@ -60,6 +64,73 @@ function errorMessage(error: unknown): string {
 	return "Não foi possível salvar o evento. Tente de novo.";
 }
 
+/**
+ * Botão "Marcar como concluída" / "Desfazer conclusão" do cabeçalho do modal.
+ *
+ * Só o dono do evento e o Administrador o veem. O estado fica local para o
+ * botão alternar na hora; a agenda é recarregada em segundo plano.
+ */
+function useCompletionAction(
+	event: AgendaEvent | null,
+	open: boolean,
+): {
+	headerAction: ReactNode;
+	completionError: string | null;
+	completed: boolean;
+} {
+	const { data: session } = useQuery(sessionQueryOptions());
+	const setCompleted = useSetAgendaEventCompleted();
+	const [completed, setCompletedState] = useState(false);
+	const [completionError, setCompletionError] = useState<string | null>(null);
+
+	useEffect(() => {
+		if (!open) return;
+
+		setCompletedState(event ? isCompletedAgendaEvent(event) : false);
+		setCompletionError(null);
+	}, [open, event]);
+
+	const canManage =
+		Boolean(event && session) &&
+		(session?.operationalRole === "ADMIN" ||
+			session?.userId === event?.owner.id);
+
+	if (!event || !canManage) {
+		return { headerAction: undefined, completionError, completed };
+	}
+
+	function toggle() {
+		if (!event) return;
+
+		setCompleted.mutate(
+			{ id: event.id, completed: !completed },
+			{
+				onSuccess: (updated) => {
+					setCompletedState(isCompletedAgendaEvent(updated));
+					setCompletionError(null);
+				},
+				onError: (error) => setCompletionError(errorMessage(error)),
+			},
+		);
+	}
+
+	return {
+		completionError,
+		completed,
+		headerAction: (
+			<Button
+				type="button"
+				size="sm"
+				variant={completed ? "ghost" : "success"}
+				disabled={setCompleted.isPending}
+				onClick={toggle}
+			>
+				{completed ? "Desfazer conclusão" : "Marcar como concluída"}
+			</Button>
+		),
+	};
+}
+
 /** Só HTTP/HTTPS vira link clicável; qualquer outro esquema fica de fora. */
 function safeHttpUrl(value: string): string | null {
 	const trimmed = value.trim();
@@ -94,6 +165,10 @@ export function AgendaEventDialog({
 	const updateEvent = useUpdateAgendaEvent();
 	const deleteEvent = useDeleteAgendaEvent();
 	const people = useAgendaPeople();
+	const { headerAction, completionError, completed } = useCompletionAction(
+		event,
+		open,
+	);
 
 	const [title, setTitle] = useState("");
 	const [description, setDescription] = useState("");
@@ -263,8 +338,18 @@ export function AgendaEventDialog({
 						: undefined
 			}
 			onClose={onClose}
+			headerAction={headerAction}
 		>
 			<form className="grid gap-4" onSubmit={submit}>
+				{completionError ? (
+					<p
+						role="alert"
+						className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+					>
+						{completionError}
+					</p>
+				) : null}
+
 				<Field label="Título">
 					<TextInput
 						value={title}
@@ -311,6 +396,7 @@ export function AgendaEventDialog({
 				<Field label="Data">
 					<TextInput
 						type="date"
+						disabled={completed}
 						value={day}
 						min={event ? undefined : dayKey(new Date().toISOString())}
 						onChange={(change) => {
@@ -337,6 +423,7 @@ export function AgendaEventDialog({
 					>
 						<TextInput
 							type="time"
+							disabled={completed}
 							value={start}
 							min={HORA_MINIMA}
 							max={HORA_MAXIMA}
@@ -357,6 +444,7 @@ export function AgendaEventDialog({
 					<Field label="Término">
 						<TextInput
 							type="time"
+							disabled={completed}
 							value={end}
 							min={HORA_MINIMA}
 							max={HORA_MAXIMA}
@@ -531,6 +619,10 @@ function AgendaEventDetails({
 	onClose: () => void;
 }) {
 	const updateEvent = useUpdateAgendaEvent();
+	const { headerAction, completionError, completed } = useCompletionAction(
+		event,
+		open,
+	);
 	const [reagendando, setReagendando] = useState(false);
 	const [novoDia, setNovoDia] = useState("");
 	const [novoInicio, setNovoInicio] = useState("09:00");
@@ -593,8 +685,18 @@ function AgendaEventDetails({
 			title={event.title}
 			description={`Evento encerrado · criado por ${event.owner.name}`}
 			onClose={onClose}
+			headerAction={headerAction}
 		>
 			<div className="grid gap-4 text-[13px] text-ink">
+				{completionError ? (
+					<p
+						role="alert"
+						className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+					>
+						{completionError}
+					</p>
+				) : null}
+
 				<dl className="grid gap-3">
 					<div>
 						<dt className="text-[11px] font-bold text-ink-muted uppercase">
@@ -707,14 +809,20 @@ function AgendaEventDetails({
 				) : null}
 
 				<div className="flex justify-between border-t border-line pt-4">
-					<Button
-						type="button"
-						variant="primary"
-						disabled={reagendando}
-						onClick={() => setReagendando(true)}
-					>
-						Reagendar
-					</Button>
+					{completed ? (
+						<p className="text-[12px] text-ink-muted">
+							Evento concluído não pode ser reagendado.
+						</p>
+					) : (
+						<Button
+							type="button"
+							variant="primary"
+							disabled={reagendando}
+							onClick={() => setReagendando(true)}
+						>
+							Reagendar
+						</Button>
+					)}
 					<Button type="button" variant="ghost" onClick={onClose}>
 						Fechar
 					</Button>

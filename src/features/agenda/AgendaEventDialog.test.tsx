@@ -10,7 +10,13 @@ import { describe, expect, it, vi } from "vitest";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import type { AgendaEvent } from "#/features/agenda/api";
 import { queryClient } from "#/lib/query-client";
-import { installApiMock } from "#/test/apiMock";
+import {
+	CAPTADOR_USER,
+	envelope,
+	installApiMock,
+	meResponse,
+	SELLER_USER,
+} from "#/test/apiMock";
 
 const EVENTO: AgendaEvent = {
 	id: "evt-1",
@@ -369,5 +375,160 @@ describe("Modal de evento da agenda", () => {
 		expect(
 			await within(dialog).findByText(/data e hora futuras/),
 		).toBeInTheDocument();
+	});
+	describe("Concluir evento", () => {
+		const ENCERRADO: AgendaEvent = {
+			...EVENTO,
+			starts_at: "2020-01-10T17:00:00.000Z",
+			ends_at: "2020-01-10T18:00:00.000Z",
+		};
+
+		it("@spec:AC-320 o dono conclui pelo cabeçalho do modal de edição e desfaz depois", async () => {
+			const api = installApiMock({
+				"GET /auth/me": () => envelope(meResponse(SELLER_USER)),
+			});
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			const botao = await within(dialog).findByRole("button", {
+				name: "Marcar como concluída",
+			});
+
+			expect(botao.closest("header")).not.toBeNull();
+
+			fireEvent.click(botao);
+
+			expect(
+				await within(dialog).findByRole("button", {
+					name: "Desfazer conclusão",
+				}),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).queryByRole("button", {
+					name: "Marcar como concluída",
+				}),
+			).not.toBeInTheDocument();
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "POST" && call.path === "/agenda/evt-1/complete",
+				),
+			).toBe(true);
+
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Desfazer conclusão" }),
+			);
+
+			expect(
+				await within(dialog).findByRole("button", {
+					name: "Marcar como concluída",
+				}),
+			).toBeInTheDocument();
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "POST" && call.path === "/agenda/evt-1/reopen",
+				),
+			).toBe(true);
+		});
+
+		it("@spec:AC-320 quem não é dono nem Administrador não vê o botão", async () => {
+			installApiMock({
+				"GET /auth/me": () => envelope(meResponse(CAPTADOR_USER)),
+			});
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+
+			await waitFor(() => {
+				expect(queryClient.getQueryData(["auth", "me"])).toBeDefined();
+			});
+
+			expect(
+				within(dialog).queryByRole("button", {
+					name: /Marcar como concluída|Desfazer conclusão/,
+				}),
+			).not.toBeInTheDocument();
+		});
+
+		it("@spec:AC-321 o Administrador conclui pelo cabeçalho da visão de leitura", async () => {
+			const api = installApiMock();
+			renderDialog({ event: ENCERRADO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Reunião com Solar Villa",
+			});
+			const botao = await within(dialog).findByRole("button", {
+				name: "Marcar como concluída",
+			});
+
+			expect(botao.closest("header")).not.toBeNull();
+			expect(within(dialog).getByText(/Evento encerrado/)).toBeInTheDocument();
+
+			fireEvent.click(botao);
+
+			expect(
+				await within(dialog).findByRole("button", {
+					name: "Desfazer conclusão",
+				}),
+			).toBeInTheDocument();
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "POST" && call.path === "/agenda/evt-1/complete",
+				),
+			).toBe(true);
+		});
+
+		it("@spec:AC-321 evento já concluído abre com Desfazer conclusão", async () => {
+			installApiMock();
+			renderDialog({
+				event: { ...ENCERRADO, completed_at: "2020-01-10T19:00:00.000Z" },
+			});
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Reunião com Solar Villa",
+			});
+
+			expect(
+				await within(dialog).findByRole("button", {
+					name: "Desfazer conclusão",
+				}),
+			).toBeInTheDocument();
+		});
+		it("@spec:AC-326 evento concluído não tem Reagendar e trava data e horários", async () => {
+			installApiMock();
+			const { unmount } = renderDialog({
+				event: { ...ENCERRADO, completed_at: "2020-01-10T19:00:00.000Z" },
+			});
+
+			const leitura = await screen.findByRole("dialog", {
+				name: "Reunião com Solar Villa",
+			});
+
+			expect(
+				within(leitura).queryByRole("button", { name: "Reagendar" }),
+			).not.toBeInTheDocument();
+			expect(
+				within(leitura).getByText(/não pode ser reagendado/),
+			).toBeInTheDocument();
+			unmount();
+
+			renderDialog({
+				event: { ...EVENTO, completed_at: "2099-11-28T10:00:00.000Z" },
+			});
+
+			const edicao = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+
+			expect(within(edicao).getByLabelText("Data")).toBeDisabled();
+			expect(within(edicao).getByLabelText(/^Início/)).toBeDisabled();
+			expect(within(edicao).getByLabelText("Término")).toBeDisabled();
+		});
 	});
 });

@@ -8,6 +8,8 @@ export interface DialogProps {
 	onClose: () => void;
 	children: ReactNode;
 	className?: string;
+	/** Ação opcional no cabeçalho, ao lado do botão de fechar. */
+	headerAction?: ReactNode;
 }
 
 /**
@@ -53,6 +55,7 @@ export function Dialog({
 	onClose,
 	children,
 	className = "",
+	headerAction,
 }: DialogProps) {
 	const titleId = useId();
 	const descriptionId = useId();
@@ -171,14 +174,17 @@ export function Dialog({
 							</p>
 						) : null}
 					</div>
-					<button
-						type="button"
-						aria-label="Fechar"
-						onClick={onClose}
-						className="rounded-sm px-2 py-1 text-lg leading-none text-ink-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent-500"
-					>
-						×
-					</button>
+					<div className="flex shrink-0 items-center gap-2">
+						{headerAction}
+						<button
+							type="button"
+							aria-label="Fechar"
+							onClick={onClose}
+							className="rounded-sm px-2 py-1 text-lg leading-none text-ink-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent-500"
+						>
+							×
+						</button>
+					</div>
 				</header>
 				<div className="p-5">{children}</div>
 			</div>

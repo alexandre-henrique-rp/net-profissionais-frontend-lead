@@ -180,3 +180,152 @@ describe("AgendaGrid — prioridade", () => {
 		);
 	});
 });
+
+describe("AgendaGrid — evento concluído", () => {
+	it("@spec:AC-322 fica verde nas visões Dia/Semana e Mês, acima da prioridade", () => {
+		const base = evento(
+			"c",
+			"2099-11-28T12:00:00.000Z",
+			"2099-11-28T12:30:00.000Z",
+		);
+		const concluido: AgendaEventWithDay = {
+			...base,
+			day: "2099-11-28",
+			title: "Feito",
+			priority: "URGENTE",
+			completed_at: "2099-11-28T12:40:00.000Z",
+		};
+		const pendente: AgendaEventWithDay = {
+			...base,
+			day: "2099-11-28",
+			id: "p",
+			title: "Pendente",
+		};
+
+		const { unmount } = render(
+			<AgendaGrid days={["2099-11-28"]} events={[concluido, pendente]} />,
+		);
+
+		const cartao = screen.getByText("Feito").closest("button");
+		expect(cartao).toHaveAttribute("data-completed", "true");
+		expect(cartao).toHaveClass("bg-success-50");
+		expect(cartao).not.toHaveClass("bg-urgent");
+		expect(screen.getByText("Pendente").closest("button")).toHaveAttribute(
+			"data-completed",
+			"false",
+		);
+		unmount();
+
+		render(
+			<AgendaMonth monthStart="2099-11-01" events={[concluido, pendente]} />,
+		);
+
+		const mes = screen.getByText("Feito").closest("button");
+		expect(mes).toHaveAttribute("data-completed", "true");
+		expect(mes).toHaveClass("bg-success-50");
+		expect(screen.getByText("Pendente").closest("button")).toHaveAttribute(
+			"data-completed",
+			"false",
+		);
+	});
+
+	it("@spec:AC-323 concluído e encerrado fica verde atenuado; não concluído encerrado segue cinza", () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date(AGORA));
+		const passado = evento(
+			"x",
+			"2026-11-28T12:00:00.000Z",
+			"2026-11-28T13:00:00.000Z",
+		);
+		const concluido: AgendaEventWithDay = {
+			...passado,
+			title: "Feito",
+			completed_at: "2026-11-28T13:10:00.000Z",
+		};
+		const cinza: AgendaEventWithDay = { ...passado, id: "g", title: "Cinza" };
+
+		const { unmount } = render(
+			<AgendaGrid days={["2026-11-28"]} events={[concluido, cinza]} />,
+		);
+
+		const cartao = screen.getByText("Feito").closest("button");
+		expect(cartao).toHaveAttribute("data-past", "true");
+		expect(cartao).toHaveAttribute("data-completed", "true");
+		expect(cartao).toHaveClass("bg-success-50", "opacity-60");
+		expect(screen.getByText("Cinza").closest("button")).toHaveClass(
+			"bg-ink-soft",
+		);
+		unmount();
+
+		render(<AgendaMonth monthStart="2026-11-01" events={[concluido, cinza]} />);
+
+		expect(screen.getByText("Feito").closest("button")).toHaveClass(
+			"bg-success-50",
+			"opacity-60",
+		);
+	});
+});
+
+describe("AgendaGrid — concluído não arrasta", () => {
+	it("@spec:AC-325 card concluído não é arrastável nas três visões e o drop é ignorado", () => {
+		const base = evento(
+			"c",
+			"2099-11-28T12:00:00.000Z",
+			"2099-11-28T12:30:00.000Z",
+		);
+		const concluido: AgendaEventWithDay = {
+			...base,
+			day: "2099-11-28",
+			title: "Feito",
+			completed_at: "2099-11-28T12:40:00.000Z",
+		};
+		const livre: AgendaEventWithDay = {
+			...base,
+			day: "2099-11-28",
+			id: "l",
+			title: "Livre",
+		};
+		const onEventDrop = vi.fn();
+
+		const { unmount } = render(
+			<AgendaGrid
+				days={["2099-11-28"]}
+				events={[concluido, livre]}
+				onEventDrop={onEventDrop}
+			/>,
+		);
+
+		expect(screen.getByText("Feito").closest("button")).toHaveAttribute(
+			"draggable",
+			"false",
+		);
+		expect(screen.getByText("Livre").closest("button")).toHaveAttribute(
+			"draggable",
+			"true",
+		);
+
+		const celula = screen.getByLabelText("2099-11-28 09:00");
+		fireEvent.drop(celula, {
+			dataTransfer: { getData: () => "c" },
+		});
+		expect(onEventDrop).not.toHaveBeenCalled();
+		unmount();
+
+		render(
+			<AgendaMonth
+				monthStart="2099-11-01"
+				events={[concluido, livre]}
+				onEventDrop={onEventDrop}
+			/>,
+		);
+
+		expect(screen.getByText("Feito").closest("button")).toHaveAttribute(
+			"draggable",
+			"false",
+		);
+		expect(screen.getByText("Livre").closest("button")).toHaveAttribute(
+			"draggable",
+			"true",
+		);
+	});
+});

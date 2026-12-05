@@ -79,7 +79,7 @@ function matchPath(
 	return params;
 }
 
-function envelope(data: unknown): MockResponse {
+export function envelope(data: unknown): MockResponse {
 	return {
 		body: {
 			success: true,
@@ -838,6 +838,13 @@ export function defaultHandlers(): Record<string, MockHandler> {
 			envelope({ ...LEAD_TASKS[0], done_at: new Date().toISOString() }),
 		"GET /agenda": () => envelope(AGENDA_EVENTS),
 		"GET /agenda/people": () => envelope(AGENDA_PEOPLE),
+		"POST /agenda/:id/complete": () =>
+			envelope({
+				...AGENDA_EVENTS[0],
+				completed_at: "2026-12-05T13:00:00.000Z",
+			}),
+		"POST /agenda/:id/reopen": () =>
+			envelope({ ...AGENDA_EVENTS[0], completed_at: null }),
 		"POST /agenda": () => ({ status: 201, ...envelope(AGENDA_EVENTS[0]) }),
 		"GET /leads/pipeline": () => envelope(PIPELINE),
 		"PATCH /leads/:id/stage": () =>

@@ -2,6 +2,8 @@ import { DRAG_MIME } from "./AgendaGrid";
 import {
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
+	COMPLETED_CARD_CLASSES,
+	isCompletedAgendaEvent,
 	lastDayOfMonth,
 	PRIORITY_CARD_CLASSES,
 	priorityInk,
@@ -100,7 +102,8 @@ export function AgendaMonth({
 								const id = drag.dataTransfer.getData(DRAG_MIME);
 								const arrastado = events.find((item) => item.id === id);
 
-								if (!dia || !arrastado) return;
+								if (!dia || !arrastado || isCompletedAgendaEvent(arrastado))
+									return;
 
 								drag.preventDefault();
 								onEventDrop?.(arrastado, dia);
@@ -117,13 +120,15 @@ export function AgendaMonth({
 									</p>
 									{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
 										const encerrado = isPastAgendaEvent(event, agora);
+										const concluido = isCompletedAgendaEvent(event);
 
 										return (
 											<button
 												key={event.id}
 												type="button"
 												data-past={encerrado}
-												draggable={Boolean(onEventDrop)}
+												data-completed={concluido}
+												draggable={Boolean(onEventDrop) && !concluido}
 												onDragStart={(drag) => {
 													drag.dataTransfer.setData(DRAG_MIME, event.id);
 													drag.dataTransfer.effectAllowed = "move";
@@ -131,18 +136,21 @@ export function AgendaMonth({
 												onClick={() => onEventClick?.(event)}
 												data-priority={event.priority}
 												className={`mt-0.5 flex w-full items-center gap-1 truncate rounded-sm border px-1 text-left text-[10px] hover:underline ${
-													encerrado
-														? "border-transparent text-ink-muted"
-														: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${priorityInk(event.priority)?.title ?? "text-ink"}`
+													concluido
+														? `${COMPLETED_CARD_CLASSES} text-ink-strong ${encerrado ? "opacity-60" : ""}`
+														: encerrado
+															? "border-transparent text-ink-muted"
+															: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${priorityInk(event.priority)?.title ?? "text-ink"}`
 												}`}
 											>
 												<span
 													aria-hidden="true"
 													className="size-1.5 shrink-0 rounded-full"
 													style={{
-														backgroundColor: encerrado
-															? "var(--color-ink-subtle)"
-															: event.owner.color_hex,
+														backgroundColor:
+															encerrado && !concluido
+																? "var(--color-ink-subtle)"
+																: event.owner.color_hex,
 													}}
 												/>
 												<span className="truncate">{event.title}</span>
