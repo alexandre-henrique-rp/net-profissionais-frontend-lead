@@ -68,6 +68,23 @@ function isActive(
 	);
 }
 
+function sameSearch(
+	a?: Record<string, string>,
+	b?: Record<string, string>,
+): boolean {
+	const entriesA = Object.entries(a ?? {});
+	const entriesB = Object.entries(b ?? {});
+	if (entriesA.length !== entriesB.length) return false;
+
+	return entriesA.every(([key, value]) => b?.[key] === value);
+}
+
+function isInMobileQuickNav(item: NavItem, quickItems: NavItem[]): boolean {
+	return quickItems.some(
+		(quick) => quick.to === item.to && sameSearch(quick.search, item.search),
+	);
+}
+
 /**
  * Sidebar por papel.
  *
@@ -96,6 +113,9 @@ export function Sidebar({
 	});
 	const groups = NAVIGATION[session.operationalRole];
 	const quickItems = MOBILE_QUICK_NAV[session.operationalRole];
+	const hasMobileExclusiveItems = groups.some((group) =>
+		group.items.some((item) => !isInMobileQuickNav(item, quickItems)),
+	);
 	const logout = useLogout();
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -186,51 +206,69 @@ export function Sidebar({
 
 				{/* Lista de Grupos de Navegação */}
 				<nav className="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-3 py-4">
-					{groups.map((group) => (
-						<div key={group.title}>
-							<p className="px-3 pb-2 text-[11px] font-bold tracking-wider text-ink-subtle uppercase">
-								{group.title}
-							</p>
-							<ul className="flex flex-col gap-1">
-								{group.items.map((item) => {
-									const active = isActive(item, pathname, search);
-									const badge = badgeValue(item);
+					{groups.map((group) => {
+						const groupOnlyInDesktop = group.items.every((item) =>
+							isInMobileQuickNav(item, quickItems),
+						);
 
-									return (
-										<li key={`${item.to}-${item.label}`}>
-											<Link
-												to={item.to}
-												search={item.search}
-												onClick={onMobileClose}
-												aria-current={active ? "page" : undefined}
-												className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors lg:min-h-9 ${
-													active
-														? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
-														: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
-												}`}
+						return (
+							<div
+								key={group.title}
+								className={groupOnlyInDesktop ? "hidden lg:block" : undefined}
+							>
+								<p className="px-3 pb-2 text-[11px] font-bold tracking-wider text-ink-subtle uppercase">
+									{group.title}
+								</p>
+								<ul className="flex flex-col gap-1">
+									{group.items.map((item) => {
+										const active = isActive(item, pathname, search);
+										const badge = badgeValue(item);
+										const inQuickNav = isInMobileQuickNav(item, quickItems);
+
+										return (
+											<li
+												key={`${item.to}-${item.label}`}
+												className={inQuickNav ? "hidden lg:block" : undefined}
 											>
-												<span aria-hidden className="text-sm leading-none">
-													{item.icon}
-												</span>
-												<span className="truncate">{item.label}</span>
-												{badge ? (
-													<span
-														className={`ml-auto rounded-md px-2 py-0.5 text-[11px] font-bold ${
-															active
-																? "bg-brand-500 text-white"
-																: "bg-line text-ink"
-														}`}
-													>
-														{badge}
+												<Link
+													to={item.to}
+													search={item.search}
+													onClick={onMobileClose}
+													aria-current={active ? "page" : undefined}
+													className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors lg:min-h-9 ${
+														active
+															? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
+															: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
+													}`}
+												>
+													<span aria-hidden className="text-sm leading-none">
+														{item.icon}
 													</span>
-												) : null}
-											</Link>
-										</li>
-									);
-								})}
-							</ul>
-						</div>
-					))}
+													<span className="truncate">{item.label}</span>
+													{badge ? (
+														<span
+															className={`ml-auto rounded-md px-2 py-0.5 text-[11px] font-bold ${
+																active
+																	? "bg-brand-500 text-white"
+																	: "bg-line text-ink"
+															}`}
+														>
+															{badge}
+														</span>
+													) : null}
+												</Link>
+											</li>
+										);
+									})}
+								</ul>
+							</div>
+						);
+					})}
+					{!hasMobileExclusiveItems ? (
+						<p className="rounded-lg border border-line bg-canvas px-3 py-2.5 text-xs text-ink-muted lg:hidden">
+							Todos os seus atalhos já estão disponíveis na barra inferior.
+						</p>
+					) : null}
 				</nav>
 
 				{/* Cartão de Perfil no Rodapé da Sidebar */}
@@ -312,9 +350,9 @@ export function Sidebar({
 							}`}
 						>
 							<span aria-hidden="true" className="text-base leading-none">
-								☰
+								⋯
 							</span>
-							<span>Menu</span>
+							<span>Mais</span>
 						</button>
 					</li>
 				</ul>

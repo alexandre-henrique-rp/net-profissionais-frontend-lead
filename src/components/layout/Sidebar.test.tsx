@@ -246,10 +246,23 @@ describe("navegação mobile (bottom nav + gaveta)", () => {
 		const menuBtn = within(adminMobileNav).getByRole("button", {
 			name: "Mais opções",
 		});
+		expect(menuBtn).toHaveTextContent("Mais");
 		fireEvent.click(menuBtn);
 		expect(
 			await screen.findByRole("button", { name: "✕ Fechar" }),
 		).toBeInTheDocument();
+
+		const sidebar = screen.getByRole("complementary");
+		expect(
+			within(sidebar)
+				.getByRole("link", { name: /Pool de Leads/ })
+				.closest("li"),
+		).toHaveClass("hidden", "lg:block");
+		expect(
+			within(sidebar)
+				.getByRole("link", { name: /Usuários & Permissões/ })
+				.closest("li"),
+		).not.toHaveClass("hidden");
 
 		fireEvent.keyDown(document, { key: "Escape" });
 		await waitFor(() => {
@@ -272,6 +285,17 @@ describe("navegação mobile (bottom nav + gaveta)", () => {
 		expect(
 			within(sellerMobileNav).getByRole("link", { name: /Kanban/ }),
 		).toBeInTheDocument();
+		const sellerSidebar = screen.getByRole("complementary");
+		expect(
+			within(sellerSidebar)
+				.getByRole("link", { name: /Meu Funil \(Kanban\)/ })
+				.closest("li"),
+		).toHaveClass("hidden", "lg:block");
+		expect(
+			within(sellerSidebar)
+				.getByRole("link", { name: /Lista de Leads/ })
+				.closest("li"),
+		).not.toHaveClass("hidden");
 		sellerRender.unmount();
 
 		definirSessao({
@@ -286,6 +310,11 @@ describe("navegação mobile (bottom nav + gaveta)", () => {
 		});
 		expect(
 			within(captorMobileNav).getByRole("link", { name: /Captar/ }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(
+				"Todos os seus atalhos já estão disponíveis na barra inferior.",
+			),
 		).toBeInTheDocument();
 	});
 });

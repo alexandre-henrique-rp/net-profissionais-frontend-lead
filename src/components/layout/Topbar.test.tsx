@@ -69,24 +69,19 @@ describe("topbar da aplicação", () => {
 		).toBe("light dark");
 	});
 
-	it("expande a busca global e controla a gaveta lateral pelo botão mobile", async () => {
+	it("não exibe menu hambúrguer redundante na topbar e expande a busca global no mobile", async () => {
 		renderRoute("/leads-pool");
 
 		const searchToggle = await screen.findByRole("button", {
 			name: "Abrir busca global",
 		});
 		expect(searchToggle).toHaveAttribute("aria-expanded", "false");
+		expect(
+			screen.queryByRole("button", { name: "Abrir menu" }),
+		).not.toBeInTheDocument();
 
 		fireEvent.click(searchToggle);
 		expect(searchToggle).toHaveAttribute("aria-expanded", "true");
 		expect(screen.getByPlaceholderText(/Ctrl\+K/)).toHaveFocus();
-
-		const menuToggle = screen.getByRole("button", { name: "Abrir menu" });
-		expect(menuToggle).toHaveAttribute("aria-expanded", "false");
-
-		fireEvent.click(menuToggle);
-		expect(
-			screen.getByRole("button", { name: "Fechar menu", expanded: true }),
-		).toBeInTheDocument();
 	});
 });

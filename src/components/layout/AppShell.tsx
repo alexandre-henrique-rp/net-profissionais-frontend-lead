@@ -30,11 +30,7 @@ export function AppShell({ children }: AppShellProps) {
 
 	return (
 		<div className="grid h-dvh w-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-canvas">
-			<Topbar
-				session={session}
-				mobileMenuOpen={mobileMenuOpen}
-				onMenuToggle={() => setMobileMenuOpen((open) => !open)}
-			/>
+			<Topbar session={session} />
 			<div className="grid min-h-0 grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)]">
 				<Sidebar
 					session={session}

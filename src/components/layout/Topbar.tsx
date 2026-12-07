@@ -8,8 +8,6 @@ import { NotificationBell } from "./NotificationBell";
 
 export interface TopbarProps {
 	session: Session;
-	mobileMenuOpen?: boolean;
-	onMenuToggle?: () => void;
 }
 
 /**
@@ -34,11 +32,7 @@ export interface TopbarProps {
  *     - Nome "Alexandre Henrique" (#0f172a, font-bold, text-[13px])
  *     - Papel "● Administrador Geral" (#10b981, font-semibold, text-[11px])
  */
-export function Topbar({
-	session,
-	mobileMenuOpen = false,
-	onMenuToggle,
-}: TopbarProps) {
+export function Topbar({ session }: TopbarProps) {
 	const searchRef = useRef<HTMLInputElement>(null);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
@@ -75,17 +69,6 @@ export function Topbar({
 			<header className="app-topbar-grid sticky top-0 z-30 min-h-14 w-full border-b border-line bg-surface safe-pt">
 				{/* Seção da esquerda: 250px no desktop alinhada rigorosamente com a Sidebar */}
 				<div className="topbar-brand flex h-14 items-center gap-2 px-3 sm:px-4 lg:gap-3 lg:px-6">
-					<button
-						type="button"
-						aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
-						aria-expanded={mobileMenuOpen}
-						aria-controls="app-sidebar"
-						onClick={onMenuToggle}
-						className="touch-target flex size-10 items-center justify-center rounded-lg text-lg text-ink-muted hover:bg-ink-soft hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-primary-500 lg:hidden"
-					>
-						☰
-					</button>
-
 					<div className="flex h-8 w-9 shrink-0 items-center justify-center overflow-visible sm:w-10">
 						<img
 							src="/NP07-transparent.png"
