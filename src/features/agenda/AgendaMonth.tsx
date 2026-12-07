@@ -72,103 +72,112 @@ export function AgendaMonth({
 	];
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-grid-strong bg-surface">
-			<div className="flex h-11 shrink-0 border-b border-grid bg-surface">
-				{DIAS_DA_SEMANA.map((dia) => (
-					<div
-						key={dia}
-						className="px-2 py-3 text-center text-[11px] font-bold text-ink-muted"
-					>
-						{dia}
-					</div>
-				))}
-			</div>
-
-			<div className="grid min-h-0 flex-1 grid-cols-7 grid-auto-rows-fr">
-				{celulas.map(({ chave, dia }) => {
-					const doDia = dia ? events.filter((event) => event.day === dia) : [];
-
-					return (
-						// biome-ignore lint/a11y/noStaticElementInteractions: alvo de soltar do arrastar-e-soltar; o reagendamento por teclado é o botão "Reagendar" do evento
+		<section
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: calendário rolável horizontalmente por teclado no mobile
+			tabIndex={0}
+			aria-label="Calendário mensal da agenda"
+			className="flex min-h-0 flex-1 flex-col overflow-x-auto overscroll-x-contain rounded-lg border border-grid-strong bg-surface"
+		>
+			<div className="flex min-h-0 min-w-[560px] flex-1 flex-col sm:min-w-0">
+				<div className="grid h-11 shrink-0 grid-cols-7 border-b border-grid bg-surface">
+					{DIAS_DA_SEMANA.map((dia) => (
 						<div
-							key={chave}
-							className={`min-h-0 border-r border-b border-grid p-1.5 last:border-r-0 ${
-								dia === hoje ? "bg-today" : ""
-							}`}
-							onDragOver={(drag) => {
-								if (dia && onEventDrop) drag.preventDefault();
-							}}
-							onDrop={(drag) => {
-								const id = drag.dataTransfer.getData(DRAG_MIME);
-								const arrastado = events.find((item) => item.id === id);
-
-								if (!dia || !arrastado || isCompletedAgendaEvent(arrastado))
-									return;
-
-								drag.preventDefault();
-								onEventDrop?.(arrastado, dia);
-							}}
+							key={dia}
+							className="px-2 py-3 text-center text-[11px] font-bold text-ink-muted"
 						>
-							{dia ? (
-								<>
-									<p
-										className={`text-[11px] font-bold ${
-											dia === hoje ? "text-accent-500" : "text-ink-strong"
-										}`}
-									>
-										{Number(dia.slice(-2))}
-									</p>
-									{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
-										const encerrado = isPastAgendaEvent(event, agora);
-										const concluido = isCompletedAgendaEvent(event);
-
-										return (
-											<button
-												key={event.id}
-												type="button"
-												data-past={encerrado}
-												data-completed={concluido}
-												draggable={Boolean(onEventDrop) && !concluido}
-												onDragStart={(drag) => {
-													drag.dataTransfer.setData(DRAG_MIME, event.id);
-													drag.dataTransfer.effectAllowed = "move";
-												}}
-												onClick={() => onEventClick?.(event)}
-												data-priority={event.priority}
-												className={`mt-0.5 flex w-full items-center gap-1 truncate rounded-sm border px-1 text-left text-[10px] hover:underline ${
-													concluido
-														? `${COMPLETED_CARD_CLASSES} text-ink-strong ${encerrado ? "opacity-60" : ""}`
-														: encerrado
-															? "border-transparent text-ink-muted"
-															: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${priorityInk(event.priority)?.title ?? "text-ink"}`
-												}`}
-											>
-												<span
-													aria-hidden="true"
-													className="size-1.5 shrink-0 rounded-full"
-													style={{
-														backgroundColor:
-															encerrado && !concluido
-																? "var(--color-ink-subtle)"
-																: event.owner.color_hex,
-													}}
-												/>
-												<span className="truncate">{event.title}</span>
-											</button>
-										);
-									})}
-									{doDia.length > EVENTOS_POR_CELULA ? (
-										<p className="mt-0.5 text-[10px] text-ink-muted">
-											+{doDia.length - EVENTOS_POR_CELULA}
-										</p>
-									) : null}
-								</>
-							) : null}
+							{dia}
 						</div>
-					);
-				})}
+					))}
+				</div>
+
+				<div className="grid min-h-0 flex-1 grid-cols-7 grid-auto-rows-fr">
+					{celulas.map(({ chave, dia }) => {
+						const doDia = dia
+							? events.filter((event) => event.day === dia)
+							: [];
+
+						return (
+							// biome-ignore lint/a11y/noStaticElementInteractions: alvo de soltar do arrastar-e-soltar; o reagendamento por teclado é o botão "Reagendar" do evento
+							<div
+								key={chave}
+								className={`min-h-[84px] border-r border-b border-grid p-1.5 last:border-r-0 sm:min-h-0 ${
+									dia === hoje ? "bg-today" : ""
+								}`}
+								onDragOver={(drag) => {
+									if (dia && onEventDrop) drag.preventDefault();
+								}}
+								onDrop={(drag) => {
+									const id = drag.dataTransfer.getData(DRAG_MIME);
+									const arrastado = events.find((item) => item.id === id);
+
+									if (!dia || !arrastado || isCompletedAgendaEvent(arrastado))
+										return;
+
+									drag.preventDefault();
+									onEventDrop?.(arrastado, dia);
+								}}
+							>
+								{dia ? (
+									<>
+										<p
+											className={`text-[11px] font-bold ${
+												dia === hoje ? "text-accent-500" : "text-ink-strong"
+											}`}
+										>
+											{Number(dia.slice(-2))}
+										</p>
+										{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
+											const encerrado = isPastAgendaEvent(event, agora);
+											const concluido = isCompletedAgendaEvent(event);
+
+											return (
+												<button
+													key={event.id}
+													type="button"
+													data-past={encerrado}
+													data-completed={concluido}
+													draggable={Boolean(onEventDrop) && !concluido}
+													onDragStart={(drag) => {
+														drag.dataTransfer.setData(DRAG_MIME, event.id);
+														drag.dataTransfer.effectAllowed = "move";
+													}}
+													onClick={() => onEventClick?.(event)}
+													data-priority={event.priority}
+													className={`mt-0.5 flex w-full items-center gap-1 truncate rounded-sm border px-1 text-left text-[10px] hover:underline ${
+														concluido
+															? `${COMPLETED_CARD_CLASSES} text-ink-strong ${encerrado ? "opacity-60" : ""}`
+															: encerrado
+																? "border-transparent text-ink-muted"
+																: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${priorityInk(event.priority)?.title ?? "text-ink"}`
+													}`}
+												>
+													<span
+														aria-hidden="true"
+														className="size-1.5 shrink-0 rounded-full"
+														style={{
+															backgroundColor:
+																encerrado && !concluido
+																	? "var(--color-ink-subtle)"
+																	: event.owner.color_hex,
+														}}
+													/>
+													<span className="truncate">{event.title}</span>
+												</button>
+											);
+										})}
+										{doDia.length > EVENTOS_POR_CELULA ? (
+											<p className="mt-0.5 text-[10px] text-ink-muted">
+												+{doDia.length - EVENTOS_POR_CELULA}
+											</p>
+										) : null}
+									</>
+								) : null}
+							</div>
+						);
+					})}
+				</div>
 			</div>
-		</div>
+		</section>
 	);
 }
 

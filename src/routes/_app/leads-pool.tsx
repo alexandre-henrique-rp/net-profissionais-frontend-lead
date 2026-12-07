@@ -126,15 +126,16 @@ function poolColumns(
 		{
 			key: "acoes",
 			header: "Ações",
+			isAction: true,
 			render: (lead) => (
 				<Button
 					size="md"
 					variant={role === "ADMIN" ? "info" : "success"}
-					className={
+					className={`w-full sm:w-auto ${
 						role === "ADMIN"
 							? "bg-[#0284c7] hover:bg-[#0369a1] text-white shadow-xs"
 							: "bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
-					}
+					}`}
 					onClick={() => (role === "ADMIN" ? onAssign(lead) : onAssume(lead))}
 				>
 					{role === "ADMIN" ? "👤 Atribuir Vendedor" : "Assumir Lead ➔"}
@@ -338,7 +339,7 @@ function LeadsPoolPage() {
 				}
 			/>
 
-			<div className="mb-6 rounded-xl border border-sky-200 bg-sky-50/60 px-5 py-3 shadow-xs dark:border-sky-800/60 dark:bg-sky-950/40">
+			<div className="mb-4 rounded-xl border border-sky-200 bg-sky-50/60 px-4 py-3 shadow-xs sm:mb-6 sm:px-5 dark:border-sky-800/60 dark:bg-sky-950/40">
 				<p className="text-[13px] font-bold text-sky-900 dark:text-sky-200">
 					{isCaptor
 						? `📈 ESTEIRA DE CAPTAÇÕES • ${captureRows.length} captações em acompanhamento`
@@ -394,6 +395,7 @@ function LeadsPoolPage() {
 						</div>
 					) : (
 						<DataTable
+							ariaLabel="Leads captados"
 							columns={CAPTURE_COLUMNS}
 							rows={captureRows}
 							rowKey={(lead) => lead.id}
@@ -402,14 +404,14 @@ function LeadsPoolPage() {
 					)
 				) : (
 					<>
-						<div className="flex flex-wrap gap-3 border-b border-line p-4">
+						<div className="grid grid-cols-1 gap-3 border-b border-line p-3 sm:grid-cols-2 sm:p-4 lg:grid-cols-3 xl:grid-cols-[minmax(220px,2fr)_repeat(4,minmax(120px,1fr))_minmax(150px,1.2fr)]">
 							<input
 								type="search"
 								aria-label="Buscar leads"
 								placeholder="Buscar nome, documento ou contato"
 								value={filters.q}
 								onChange={(event) => updateFilters({ q: event.target.value })}
-								className="h-10 min-w-[220px] flex-1 rounded-md border border-line-strong bg-canvas px-3 text-sm outline-none focus:border-accent-500"
+								className="h-10 w-full min-w-0 rounded-md border border-line-strong bg-canvas px-3 text-sm outline-none focus:border-accent-500 sm:col-span-2 lg:col-span-3 xl:col-span-1 xl:self-end"
 							/>
 							{[
 								{
@@ -445,14 +447,14 @@ function LeadsPoolPage() {
 							].map((filter) => (
 								<label
 									key={filter.ariaLabel}
-									className="flex items-center gap-2 text-xs font-semibold text-ink"
+									className="flex flex-col gap-1 text-xs font-semibold text-ink"
 								>
 									{filter.label}
 									<select
 										aria-label={filter.ariaLabel}
 										value={filter.value}
 										onChange={(event) => filter.onChange(event.target.value)}
-										className="h-10 rounded-md border border-line-strong bg-surface px-3"
+										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3"
 									>
 										{filter.options.map((option) => (
 											<option key={option.value} value={option.value}>
@@ -462,7 +464,7 @@ function LeadsPoolPage() {
 									</select>
 								</label>
 							))}
-							<label className="flex items-center gap-2 text-xs font-semibold text-ink">
+							<label className="flex flex-col gap-1 text-xs font-semibold text-ink">
 								Categoria interna
 								<input
 									type="search"
@@ -472,7 +474,7 @@ function LeadsPoolPage() {
 									onChange={(event) =>
 										updateFilters({ customSector: event.target.value })
 									}
-									className="h-10 w-36 rounded-md border border-line-strong bg-surface px-3"
+									className="h-10 w-full rounded-md border border-line-strong bg-surface px-3"
 								/>
 							</label>
 						</div>
@@ -536,6 +538,7 @@ function LeadsPoolPage() {
 									</div>
 								) : (
 									<DataTable
+										ariaLabel="Pool de leads disponíveis"
 										columns={columns}
 										rows={poolRows}
 										rowKey={(lead) => lead.id}
@@ -543,7 +546,7 @@ function LeadsPoolPage() {
 									/>
 								)}
 								{meta ? (
-									<div className="flex flex-wrap items-center justify-between gap-3 border-t border-line p-4 text-xs font-semibold text-ink-muted">
+									<div className="flex flex-col gap-2 border-t border-line p-4 text-xs font-semibold text-ink-muted sm:flex-row sm:items-center sm:justify-between">
 										<span>
 											Página {meta.page} de {totalPages} • {meta.total}{" "}
 											{meta.total === 1 ? "lead" : "leads"}
@@ -639,7 +642,7 @@ function LeadsPoolPage() {
 					<p className="text-[11px] text-ink-muted">
 						O lead sai do Pool e entra na carteira da pessoa escolhida.
 					</p>
-					<div className="flex justify-end gap-2">
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 						<Button variant="outline" onClick={closeAssignDialog}>
 							Cancelar
 						</Button>

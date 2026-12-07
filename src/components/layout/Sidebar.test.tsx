@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { installApiMock, POOL_PAGE, USERS_PAGE } from "#/test/apiMock";
 import { renderRoute } from "#/test/renderRoute";
@@ -215,4 +215,77 @@ it("@spec:AC-223 badge de Usuários conta pendentes e some quando é zero", asyn
 	await waitFor(() =>
 		expect(usuarios.textContent).toContain(String(USERS_PAGE.meta.total)),
 	);
+});
+
+describe("navegação mobile (bottom nav + gaveta)", () => {
+	it("exibe os atalhos móveis corretos para ADMIN, VENDEDOR e CAPTADOR e abre/fecha a gaveta", async () => {
+		definirSessao({
+			name: "Alexandre Henrique",
+			email: "carlos.admin@netprofissional.com.br",
+			role: "ADMIN",
+			operationalRole: "ADMIN",
+		});
+
+		const adminRender = renderRoute("/dashboard");
+		const adminMobileNav = await screen.findByRole("navigation", {
+			name: "Navegação rápida mobile",
+		});
+		expect(
+			within(adminMobileNav).getByRole("link", { name: /Início/ }),
+		).toBeInTheDocument();
+		expect(
+			within(adminMobileNav).getByRole("link", { name: /Pool/ }),
+		).toBeInTheDocument();
+		expect(
+			within(adminMobileNav).getByRole("link", { name: /Funil/ }),
+		).toBeInTheDocument();
+		expect(
+			within(adminMobileNav).getByRole("link", { name: /Agenda/ }),
+		).toBeInTheDocument();
+
+		const menuBtn = within(adminMobileNav).getByRole("button", {
+			name: "Mais opções",
+		});
+		fireEvent.click(menuBtn);
+		expect(
+			await screen.findByRole("button", { name: "✕ Fechar" }),
+		).toBeInTheDocument();
+
+		fireEvent.keyDown(document, { key: "Escape" });
+		await waitFor(() => {
+			expect(
+				screen.queryByRole("button", { name: "✕ Fechar" }),
+			).not.toBeInTheDocument();
+		});
+		adminRender.unmount();
+
+		definirSessao({
+			name: "Rafael Nunes",
+			email: "rafael.nunes@netprofissional.com.br",
+			role: "USUARIO",
+			operationalRole: "VENDEDOR",
+		});
+		const sellerRender = renderRoute("/dashboard");
+		const sellerMobileNav = await screen.findByRole("navigation", {
+			name: "Navegação rápida mobile",
+		});
+		expect(
+			within(sellerMobileNav).getByRole("link", { name: /Kanban/ }),
+		).toBeInTheDocument();
+		sellerRender.unmount();
+
+		definirSessao({
+			name: "Mariana Costa",
+			email: "mariana.costa@netprofissional.com.br",
+			role: "USUARIO",
+			operationalRole: "CAPTADOR",
+		});
+		renderRoute("/dashboard");
+		const captorMobileNav = await screen.findByRole("navigation", {
+			name: "Navegação rápida mobile",
+		});
+		expect(
+			within(captorMobileNav).getByRole("link", { name: /Captar/ }),
+		).toBeInTheDocument();
+	});
 });

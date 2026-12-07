@@ -24,15 +24,17 @@ export function Tabs<T extends string>({
 }: TabsProps<T>) {
 	const trackStyle =
 		tone === "brand"
-			? "h-[42px] gap-0 bg-ink-soft p-[3px]"
-			: "h-[44px] gap-1.5 bg-ink-soft p-1";
+			? "min-h-[42px] gap-0 bg-ink-soft p-[3px]"
+			: "min-h-[44px] gap-1.5 bg-ink-soft p-1";
 	const tabStyle =
-		tone === "brand" ? "h-[34px] text-[12px]" : "h-[36px] text-[13px]";
+		tone === "brand"
+			? "min-h-[34px] px-2.5 py-1.5 text-[12px]"
+			: "min-h-[36px] px-2.5 py-1.5 text-[12px] sm:text-[13px]";
 
 	return (
 		<div
 			role="tablist"
-			className={`flex items-center rounded-lg border border-line ${trackStyle} ${className}`}
+			className={`flex items-center overflow-x-auto rounded-lg border border-line ${trackStyle} ${className}`}
 		>
 			{items.map((item) => {
 				const active = item.value === value;
@@ -52,7 +54,7 @@ export function Tabs<T extends string>({
 						role="tab"
 						aria-selected={active}
 						onClick={() => onChange(item.value)}
-						className={`flex-1 rounded-md transition-colors ${tabStyle} ${
+						className={`flex-1 whitespace-nowrap rounded-md text-center leading-tight transition-colors ${tabStyle} ${
 							active ? activeBg : inactiveText
 						}`}
 					>

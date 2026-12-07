@@ -70,7 +70,7 @@ function CnpjSettingsPage() {
 				title="Enriquecimento de CNPJ e quadro societário"
 			/>
 			<div className="grid gap-4 xl:grid-cols-[0.8fr_1.2fr]">
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<h2 className="text-base font-bold text-ink-strong">Provedores</h2>
 					<div className="mt-4 grid gap-3">
 						<div className="rounded-md border border-success-500 bg-success-50 p-4">
@@ -95,7 +95,7 @@ function CnpjSettingsPage() {
 						contingência automática entre os provedores.
 					</p>
 				</Card>
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<h2 className="text-base font-bold text-ink-strong">
 						Consulta de CNPJ
 					</h2>
@@ -109,7 +109,7 @@ function CnpjSettingsPage() {
 							search();
 						}}
 					>
-						<div className="min-w-[220px] flex-1">
+						<div className="min-w-0 flex-1 sm:min-w-[220px]">
 							<Field label="CNPJ">
 								<TextInput
 									required
@@ -122,7 +122,11 @@ function CnpjSettingsPage() {
 								/>
 							</Field>
 						</div>
-						<Button type="submit" disabled={lookup.isPending}>
+						<Button
+							type="submit"
+							className="w-full sm:w-auto"
+							disabled={lookup.isPending}
+						>
 							{lookup.isPending ? "Consultando..." : "Consultar"}
 						</Button>
 					</form>
@@ -150,7 +154,7 @@ function CnpjSettingsPage() {
 					{data ? (
 						<output
 							aria-label="Resultado da consulta"
-							className="mt-5 grid gap-3 rounded-md border border-info-200 bg-info-50 p-4 sm:grid-cols-2"
+							className="mt-5 grid gap-3 break-words rounded-md border border-info-200 bg-info-50 p-4 sm:grid-cols-2"
 						>
 							<p className="sm:col-span-2">
 								<span className="block text-xs text-ink-muted">

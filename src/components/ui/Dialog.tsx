@@ -10,6 +10,8 @@ export interface DialogProps {
 	className?: string;
 	/** Ação opcional no cabeçalho, ao lado do botão de fechar. */
 	headerAction?: ReactNode;
+	/** Formato responsivo: `modal` (bottom-sheet no mobile, centrado em sm+) ou `drawer` (gaveta lateral). */
+	variant?: "modal" | "drawer";
 }
 
 /**
@@ -56,16 +58,20 @@ export function Dialog({
 	children,
 	className = "",
 	headerAction,
+	variant = "modal",
 }: DialogProps) {
 	const titleId = useId();
 	const descriptionId = useId();
+	const backdropRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
+	const pressedBackdropRef = useRef(false);
 	const onCloseRef = useRef(onClose);
 	onCloseRef.current = onClose;
 
 	useEffect(() => {
 		if (!open) return;
 
+		const backdrop = backdropRef.current;
 		const panel = panelRef.current;
 		const previouslyFocused = document.activeElement as HTMLElement | null;
 		const previousOverflow = document.body.style.overflow;
@@ -79,6 +85,22 @@ export function Dialog({
 			'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])',
 		);
 		(focusable ?? panel)?.focus();
+
+		function onBackdropMouseDown(event: MouseEvent) {
+			pressedBackdropRef.current = event.target === backdrop;
+		}
+
+		function onBackdropClick(event: MouseEvent) {
+			const shouldClose =
+				pressedBackdropRef.current &&
+				event.target === backdrop &&
+				panel !== null &&
+				estaNoTopo(panel);
+			pressedBackdropRef.current = false;
+			if (shouldClose) {
+				onCloseRef.current();
+			}
+		}
 
 		function onKeyDown(event: KeyboardEvent) {
 			// Só o diálogo do topo responde: senão o `Esc` fecharia a gaveta e
@@ -134,9 +156,13 @@ export function Dialog({
 				?.focus();
 		}
 
+		backdrop?.addEventListener("mousedown", onBackdropMouseDown);
+		backdrop?.addEventListener("click", onBackdropClick);
 		document.addEventListener("keydown", onKeyDown);
 		document.addEventListener("focusin", onFocusIn);
 		return () => {
+			backdrop?.removeEventListener("mousedown", onBackdropMouseDown);
+			backdrop?.removeEventListener("click", onBackdropClick);
 			document.removeEventListener("keydown", onKeyDown);
 			document.removeEventListener("focusin", onFocusIn);
 			document.body.style.overflow = previousOverflow;
@@ -152,8 +178,17 @@ export function Dialog({
 
 	if (!open) return null;
 
+	const isDrawer = variant === "drawer";
+
 	return createPortal(
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 dark:bg-black/70">
+		<div
+			ref={backdropRef}
+			className={
+				isDrawer
+					? "fixed inset-0 z-50 flex items-stretch justify-end bg-slate-950/45 p-0 dark:bg-black/70"
+					: "fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4 dark:bg-black/70"
+			}
+		>
 			<div
 				ref={panelRef}
 				role="dialog"
@@ -161,15 +196,25 @@ export function Dialog({
 				aria-labelledby={titleId}
 				aria-describedby={description ? descriptionId : undefined}
 				tabIndex={-1}
-				className={`max-h-[min(90vh,820px)] w-full max-w-[560px] overflow-y-auto rounded-lg border border-line bg-surface shadow-xl outline-none ${className}`}
+				className={
+					isDrawer
+						? `flex h-dvh w-full max-w-none flex-col overflow-hidden rounded-none border-l border-line bg-surface shadow-2xl outline-none safe-pb sm:max-w-[520px] sm:pb-0 ${className}`
+						: `flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-xl outline-none safe-pb sm:max-h-[min(90dvh,820px)] sm:rounded-xl sm:pb-0 ${className}`
+				}
 			>
-				<header className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-					<div>
-						<h2 id={titleId} className="text-base font-bold text-ink-strong">
+				<header className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3.5 sm:flex-nowrap sm:gap-4 sm:px-5 sm:py-4">
+					<div className="min-w-0 flex-1">
+						<h2
+							id={titleId}
+							className="break-words text-base font-bold text-ink-strong"
+						>
 							{title}
 						</h2>
 						{description ? (
-							<p id={descriptionId} className="mt-1 text-sm text-ink-muted">
+							<p
+								id={descriptionId}
+								className="mt-1 break-words text-sm text-ink-muted"
+							>
 								{description}
 							</p>
 						) : null}
@@ -180,13 +225,15 @@ export function Dialog({
 							type="button"
 							aria-label="Fechar"
 							onClick={onClose}
-							className="rounded-sm px-2 py-1 text-lg leading-none text-ink-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent-500"
+							className="touch-target flex size-9 items-center justify-center rounded-md text-lg leading-none text-ink-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent-500"
 						>
 							×
 						</button>
 					</div>
 				</header>
-				<div className="p-5">{children}</div>
+				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+					{children}
+				</div>
 			</div>
 		</div>,
 		document.body,

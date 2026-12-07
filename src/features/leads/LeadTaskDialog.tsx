@@ -110,7 +110,7 @@ export function LeadTaskDialog({ open, leadId, onClose }: LeadTaskDialogProps) {
 					</p>
 				) : null}
 
-				<div className="flex justify-end gap-2 border-t border-line pt-4">
+				<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
 					<Button type="button" variant="ghost" onClick={onClose}>
 						Cancelar
 					</Button>

@@ -51,7 +51,7 @@ export function LeadTaskList({ leadId }: LeadTaskListProps) {
 
 	return (
 		<section>
-			<div className="flex items-center justify-between gap-2">
+			<div className="flex flex-wrap items-center justify-between gap-2">
 				<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
 					🗓 Minhas tarefas ({lista.length})
 				</h3>
@@ -117,7 +117,7 @@ export function LeadTaskList({ leadId }: LeadTaskListProps) {
 						return (
 							<li
 								key={tarefa.id}
-								className="flex items-center gap-2 rounded-xl border border-line bg-canvas px-3 py-2 text-xs"
+								className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1.5 rounded-xl border border-line bg-canvas px-3 py-2.5 text-xs sm:flex sm:items-center sm:gap-2"
 							>
 								<span
 									aria-hidden="true"
@@ -126,7 +126,7 @@ export function LeadTaskList({ leadId }: LeadTaskListProps) {
 									{concluida ? "✓" : "●"}
 								</span>
 								<span
-									className={`min-w-0 flex-1 truncate ${
+									className={`min-w-0 flex-1 break-words sm:truncate ${
 										concluida
 											? "text-ink-muted line-through"
 											: "font-semibold text-ink-strong"
@@ -134,27 +134,30 @@ export function LeadTaskList({ leadId }: LeadTaskListProps) {
 								>
 									{tarefa.title}
 								</span>
-								<span
-									className={
-										vencida
-											? "font-semibold text-brand-500"
-											: venceHoje
-												? "font-semibold text-warning-500"
-												: "text-ink-muted"
-									}
-								>
-									{vencida ? "venceu" : "vence"} {formatarPrazo(tarefa.due_at)}
-								</span>
-								{concluida ? null : (
-									<Button
-										size="sm"
-										variant="outline"
-										disabled={concluir.isPending}
-										onClick={() => concluir.mutate(tarefa.id)}
+								<div className="col-span-2 flex flex-wrap items-center justify-between gap-2 pl-5 sm:contents">
+									<span
+										className={
+											vencida
+												? "font-semibold text-brand-500"
+												: venceHoje
+													? "font-semibold text-warning-500"
+													: "text-ink-muted"
+										}
 									>
-										Concluir
-									</Button>
-								)}
+										{vencida ? "venceu" : "vence"}{" "}
+										{formatarPrazo(tarefa.due_at)}
+									</span>
+									{concluida ? null : (
+										<Button
+											size="sm"
+											variant="outline"
+											disabled={concluir.isPending}
+											onClick={() => concluir.mutate(tarefa.id)}
+										>
+											Concluir
+										</Button>
+									)}
+								</div>
 							</li>
 						);
 					})}

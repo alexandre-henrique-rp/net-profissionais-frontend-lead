@@ -29,18 +29,20 @@ export function AppShell({ children }: AppShellProps) {
 	}, []);
 
 	return (
-		<div className="h-dvh w-screen overflow-hidden bg-canvas">
+		<div className="grid h-dvh w-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-canvas">
 			<Topbar
 				session={session}
+				mobileMenuOpen={mobileMenuOpen}
 				onMenuToggle={() => setMobileMenuOpen((open) => !open)}
 			/>
-			<div className="flex h-[calc(100dvh-3.5rem)] min-h-0">
+			<div className="grid min-h-0 grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)]">
 				<Sidebar
 					session={session}
 					mobileOpen={mobileMenuOpen}
+					onMobileOpen={() => setMobileMenuOpen(true)}
 					onMobileClose={() => setMobileMenuOpen(false)}
 				/>
-				<main className="h-full min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:px-7 sm:py-4">
+				<main className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-24 scroll-pb-24 sm:px-6 sm:py-4 lg:px-7 lg:py-4 lg:pb-6 lg:scroll-pb-6">
 					{children}
 				</main>
 			</div>

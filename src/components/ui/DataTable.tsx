@@ -5,6 +5,8 @@ export interface TableColumn<T> {
 	header: string;
 	render: (row: T) => ReactNode;
 	className?: string;
+	/** Marca coluna de ação para receber estilo específico no modo card mobile. */
+	isAction?: boolean;
 }
 
 export interface DataTableProps<T> {
@@ -13,25 +15,32 @@ export interface DataTableProps<T> {
 	rowKey: (row: T) => string;
 	emptyLabel?: string;
 	rowClassName?: (row: T) => string;
+	ariaLabel?: string;
 }
 
-/** Tabela do Penpot: cabeçalho cinza-claro, linhas brancas com divisória. */
+/** Tabela do Penpot: cabeçalho cinza-claro, linhas brancas com divisória e cards em containers estreitos. */
 export function DataTable<T>({
 	columns,
 	rows,
 	rowKey,
 	emptyLabel = "Nada por aqui.",
 	rowClassName,
+	ariaLabel = "Tabela de dados",
 }: DataTableProps<T>) {
 	return (
-		<div className="overflow-x-auto">
+		<section
+			// biome-ignore lint/a11y/noNoninteractiveTabindex: região rolável por teclado para tabelas e cards largos
+			tabIndex={0}
+			aria-label={ariaLabel}
+			className="responsive-table-wrapper"
+		>
 			<table className="w-full border-collapse text-left">
 				<thead>
 					<tr className="border-b border-line bg-canvas">
 						{columns.map((column) => (
 							<th
 								key={column.key}
-								className={`px-5 py-3 text-[11px] font-bold tracking-wide text-ink-muted uppercase ${column.className ?? ""}`}
+								className={`px-4 py-3 text-[11px] font-bold tracking-wide text-ink-muted uppercase sm:px-5 ${column.className ?? ""}`}
 							>
 								{column.header}
 							</th>
@@ -54,19 +63,28 @@ export function DataTable<T>({
 								key={rowKey(row)}
 								className={`border-b border-line last:border-b-0 hover:bg-canvas/60 ${rowClassName?.(row) ?? ""}`}
 							>
-								{columns.map((column) => (
-									<td
-										key={column.key}
-										className={`px-5 py-4 align-middle ${column.className ?? ""}`}
-									>
-										{column.render(row)}
-									</td>
-								))}
+								{columns.map((column) => {
+									const isAction =
+										column.isAction ||
+										column.key === "acoes" ||
+										column.key === "abrir";
+
+									return (
+										<td
+											key={column.key}
+											data-label={column.header}
+											data-actions={isAction ? "true" : undefined}
+											className={`px-4 py-3.5 align-middle sm:px-5 sm:py-4 ${column.className ?? ""}`}
+										>
+											{column.render(row)}
+										</td>
+									);
+								})}
 							</tr>
 						))
 					)}
 				</tbody>
 			</table>
-		</div>
+		</section>
 	);
 }

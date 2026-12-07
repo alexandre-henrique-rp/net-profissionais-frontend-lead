@@ -248,7 +248,7 @@ export function LeadFormDialog({
 			title="Novo lead"
 			description="Cadastre manualmente ou importe os dados da Receita pelo CNPJ."
 			onClose={handleClose}
-			className="max-w-[680px]"
+			className="sm:max-w-[680px]"
 		>
 			<form onSubmit={submit} className="grid gap-4">
 				<Tabs
@@ -284,7 +284,7 @@ export function LeadFormDialog({
 						<Button
 							type="button"
 							variant="success"
-							className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-xs"
+							className="w-full bg-emerald-600 font-bold text-white shadow-xs hover:bg-emerald-700 sm:w-auto"
 							disabled={lookup.isPending}
 							onClick={handleLookup}
 						>
@@ -424,7 +424,7 @@ export function LeadFormDialog({
 						/>
 					</Field>
 				</div>
-				<div className="grid gap-3 sm:grid-cols-4">
+				<div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
 					<Field label="Setor CNAE (automático)">
 						<TextInput
 							value={
@@ -499,7 +499,7 @@ export function LeadFormDialog({
 						{formError}
 					</p>
 				) : null}
-				<div className="flex justify-end gap-2 border-t border-line pt-4">
+				<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
 					<Button variant="outline" size="sm" onClick={handleClose}>
 						Cancelar
 					</Button>

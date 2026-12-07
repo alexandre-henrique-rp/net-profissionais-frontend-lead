@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { Dialog } from "./Dialog";
+import { Drawer } from "./Drawer";
 import { Field, TextInput } from "./Field";
 
 function DialogHarness() {
@@ -125,5 +126,47 @@ describe("diálogo aninhado", () => {
 		expect(screen.queryByText("Modal de cima")).not.toBeInTheDocument();
 		// A gaveta continua aberta: o Esc pertence ao diálogo do topo.
 		expect(screen.getByText("Gaveta do lead")).toBeInTheDocument();
+	});
+
+	it("light-dismiss fecha apenas o diálogo do topo ao clicar no backdrop", () => {
+		const fecharBaixo = vi.fn();
+		const fecharCima = vi.fn();
+
+		render(
+			<>
+				<Dialog open title="Gaveta base" onClose={fecharBaixo}>
+					<p>Base</p>
+				</Dialog>
+				<Dialog open title="Modal topo" onClose={fecharCima}>
+					<p>Conteúdo</p>
+				</Dialog>
+			</>,
+		);
+
+		const dialogs = screen.getAllByRole("dialog");
+		const baseBackdrop = dialogs[0].parentElement as HTMLElement;
+		const topBackdrop = dialogs[1].parentElement as HTMLElement;
+
+		// Clicar no backdrop do diálogo abaixo não deve fechá-lo.
+		fireEvent.mouseDown(baseBackdrop);
+		fireEvent.click(baseBackdrop);
+		expect(fecharBaixo).not.toHaveBeenCalled();
+
+		// Clicar no backdrop do diálogo do topo fecha apenas o do topo.
+		fireEvent.mouseDown(topBackdrop);
+		fireEvent.click(topBackdrop);
+		expect(fecharCima).toHaveBeenCalledTimes(1);
+		expect(fecharBaixo).not.toHaveBeenCalled();
+	});
+
+	it("Drawer renderiza com painel em altura total de gaveta responsiva", () => {
+		render(
+			<Drawer open title="Ficha lateral" onClose={() => {}}>
+				<p>Detalhes</p>
+			</Drawer>,
+		);
+
+		const dialog = screen.getByRole("dialog", { name: "Ficha lateral" });
+		expect(dialog).toHaveClass("h-dvh", "w-full", "sm:max-w-[520px]");
 	});
 });

@@ -336,7 +336,7 @@ export function LeadEditDialog({
 					: undefined
 			}
 			onClose={handleClose}
-			className="!max-w-[860px]"
+			className="sm:!max-w-[860px]"
 		>
 			<form className="grid gap-4" onSubmit={submit}>
 				<Tabs
@@ -412,7 +412,7 @@ export function LeadEditDialog({
 											Aplicar só preenche o formulário. Nada é gravado até você
 											clicar em Salvar.
 										</p>
-										<div className="flex gap-2">
+										<div className="flex flex-wrap gap-2">
 											<Button type="button" size="sm" onClick={aplicarReceita}>
 												Aplicar no formulário
 											</Button>
@@ -641,7 +641,7 @@ export function LeadEditDialog({
 										}
 									/>
 								</Field>
-								<label className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+								<label className="flex min-h-10 items-center gap-2 text-[12px] font-semibold text-ink">
 									<input
 										type="checkbox"
 										checked={contato.is_primary}
@@ -657,7 +657,7 @@ export function LeadEditDialog({
 									/>
 									Contato principal
 								</label>
-								<label className="flex items-center gap-2 text-[12px] font-semibold text-ink">
+								<label className="flex min-h-10 items-center gap-2 text-[12px] font-semibold text-ink">
 									<input
 										type="checkbox"
 										checked={contato.is_decision_maker}
@@ -801,7 +801,7 @@ export function LeadEditDialog({
 					</p>
 				) : null}
 
-				<div className="flex justify-end gap-2 border-t border-line pt-4">
+				<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
 					<Button type="button" variant="ghost" onClick={handleClose}>
 						Cancelar
 					</Button>

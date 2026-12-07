@@ -178,7 +178,7 @@ function AgendaPage() {
 			 * Faixa de abertura — o bloco do board `Tela 07-A`: emblema,
 			 * frase de apoio e a ação principal do módulo.
 			 */}
-			<div className="mb-1 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-5 pt-2 pb-1.5">
+			<div className="mb-1 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-4 py-3 sm:px-5 sm:pt-2 sm:pb-1.5">
 				<div className="min-w-0">
 					<h1 className="text-[12px] leading-[15px] font-bold tracking-wide text-info-700">
 						📅 AGENDA COMPARTILHADA DO TIME
@@ -191,7 +191,7 @@ function AgendaPage() {
 				<Button
 					variant="primary"
 					size="sm"
-					className="w-[170px] font-bold shadow-xs"
+					className="w-full font-bold shadow-xs sm:w-[170px]"
 					onClick={() => {
 						setSelected(null);
 						setSlotDate(undefined);
@@ -219,12 +219,12 @@ function AgendaPage() {
 			 * Barra de ferramentas: navegação do período à esquerda, troca de
 			 * visão e rótulo do período à direita.
 			 */}
-			<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface px-3 py-[7px]">
-				<div className="flex items-center gap-2">
+			<div className="mb-3 grid grid-cols-1 gap-2 rounded-lg border border-line-strong bg-surface p-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:px-3 sm:py-[7px]">
+				<div className="flex items-center justify-between gap-2 sm:justify-start">
 					<Button
 						size="sm"
 						variant="outline"
-						className="h-7!"
+						className="min-h-9 flex-1 sm:h-7! sm:min-h-0 sm:flex-initial"
 						onClick={() => mover(-1)}
 					>
 						‹
@@ -232,7 +232,7 @@ function AgendaPage() {
 					<Button
 						size="sm"
 						variant="outline"
-						className="h-7!"
+						className="min-h-9 flex-1 sm:h-7! sm:min-h-0 sm:flex-initial"
 						onClick={() => void navigate({ search: { view, date: hoje() } })}
 					>
 						Hoje
@@ -240,20 +240,20 @@ function AgendaPage() {
 					<Button
 						size="sm"
 						variant="outline"
-						className="h-7!"
+						className="min-h-9 flex-1 sm:h-7! sm:min-h-0 sm:flex-initial"
 						onClick={() => mover(1)}
 					>
 						›
 					</Button>
 				</div>
 
-				<div className="flex flex-wrap items-center gap-4">
-					<div className="flex overflow-hidden rounded-md bg-ink-soft p-1">
+				<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+					<div className="flex w-full overflow-hidden rounded-md bg-ink-soft p-1 sm:w-auto">
 						{(["mes", "semana", "dia"] as const).map((opcao) => (
 							<button
 								key={opcao}
 								type="button"
-								className={`flex h-5 items-center rounded-sm px-3 text-[11px] leading-[14px] font-bold transition-colors ${
+								className={`flex min-h-8 flex-1 items-center justify-center rounded-sm px-3 text-[11px] leading-[14px] font-bold transition-colors sm:h-5 sm:min-h-0 sm:flex-initial ${
 									view === opcao
 										? "bg-surface text-ink-strong shadow-xs"
 										: "text-ink hover:text-ink-strong"
@@ -268,7 +268,7 @@ function AgendaPage() {
 							</button>
 						))}
 					</div>
-					<span className="text-[12px] font-semibold text-ink-strong">
+					<span className="text-center text-[12px] font-semibold text-ink-strong sm:text-left">
 						{titulo}
 					</span>
 				</div>

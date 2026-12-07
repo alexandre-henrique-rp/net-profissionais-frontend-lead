@@ -40,9 +40,9 @@ function IntegrationSettingsPage() {
 			</p>
 			<div className="grid gap-4 xl:grid-cols-2">
 				{INTEGRATIONS.map((integration) => (
-					<Card key={integration.key} className="p-5">
-						<div className="flex items-start justify-between gap-3">
-							<div>
+					<Card key={integration.key} className="min-w-0 p-4 sm:p-5">
+						<div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+							<div className="min-w-0">
 								<h2 className="text-base font-bold text-ink-strong">
 									{integration.title}
 								</h2>
@@ -50,7 +50,7 @@ function IntegrationSettingsPage() {
 									{integration.description}
 								</p>
 							</div>
-							<span className="rounded-full bg-warning-50 px-2.5 py-1 text-[11px] font-bold text-warning-500">
+							<span className="shrink-0 rounded-full bg-warning-50 px-2.5 py-1 text-[11px] font-bold text-warning-500">
 								Não conectado
 							</span>
 						</div>
@@ -63,9 +63,9 @@ function IntegrationSettingsPage() {
 						<p className="mt-3 text-xs text-ink-muted">{integration.models}</p>
 					</Card>
 				))}
-				<Card className="p-5">
-					<div className="flex items-start justify-between gap-3">
-						<div>
+				<Card className="min-w-0 p-4 sm:p-5">
+					<div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+						<div className="min-w-0">
 							<h2 className="text-base font-bold text-ink-strong">
 								Consulta e enriquecimento CNPJ/QSA
 							</h2>
@@ -75,7 +75,7 @@ function IntegrationSettingsPage() {
 						</div>
 						<Link
 							to="/settings/cnpj"
-							className="text-xs font-bold text-info-500"
+							className="shrink-0 text-xs font-bold text-info-500"
 						>
 							Ver dados
 						</Link>
@@ -84,9 +84,9 @@ function IntegrationSettingsPage() {
 						Razão social, CNAEs, endereço, capital social e quadro societário.
 					</p>
 				</Card>
-				<Card className="p-5">
-					<div className="flex items-start justify-between gap-3">
-						<div>
+				<Card className="min-w-0 p-4 sm:p-5">
+					<div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+						<div className="min-w-0">
 							<h2 className="text-base font-bold text-ink-strong">
 								Webhook de entrada de leads
 							</h2>
@@ -96,7 +96,7 @@ function IntegrationSettingsPage() {
 						</div>
 						<Link
 							to="/settings/webhook"
-							className="text-xs font-bold text-info-500"
+							className="shrink-0 text-xs font-bold text-info-500"
 						>
 							Abrir central
 						</Link>
@@ -105,7 +105,7 @@ function IntegrationSettingsPage() {
 						Endpoint, documentação de campos e simulador de payload.
 					</p>
 				</Card>
-				<Card className="p-5 xl:col-span-2">
+				<Card className="min-w-0 p-4 sm:p-5 xl:col-span-2">
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div>
 							<h2 className="text-base font-bold text-ink-strong">

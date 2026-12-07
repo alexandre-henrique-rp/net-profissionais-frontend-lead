@@ -165,7 +165,7 @@ export function UserDialogs({
 						As notas que ele escreveu na linha do tempo dos leads são mantidas,
 						com o nome dele registrado.
 					</p>
-					<div className="flex justify-end gap-2">
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 						<Button type="button" variant="ghost" onClick={close}>
 							Cancelar
 						</Button>
@@ -203,7 +203,7 @@ export function UserDialogs({
 							Nenhum outro colaborador ativo para receber os leads.
 						</p>
 					) : null}
-					<div className="flex justify-end gap-2">
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 						<Button type="button" variant="outline" onClick={close}>
 							Cancelar
 						</Button>
@@ -257,7 +257,7 @@ export function UserDialogs({
 							))}
 						</select>
 					</label>
-					<div className="flex justify-end gap-2 border-t border-line pt-4">
+					<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:justify-end">
 						<Button type="button" variant="outline" onClick={close}>
 							Cancelar
 						</Button>

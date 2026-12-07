@@ -68,4 +68,25 @@ describe("topbar da aplicação", () => {
 				?.getAttribute("content"),
 		).toBe("light dark");
 	});
+
+	it("expande a busca global e controla a gaveta lateral pelo botão mobile", async () => {
+		renderRoute("/leads-pool");
+
+		const searchToggle = await screen.findByRole("button", {
+			name: "Abrir busca global",
+		});
+		expect(searchToggle).toHaveAttribute("aria-expanded", "false");
+
+		fireEvent.click(searchToggle);
+		expect(searchToggle).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getByPlaceholderText(/Ctrl\+K/)).toHaveFocus();
+
+		const menuToggle = screen.getByRole("button", { name: "Abrir menu" });
+		expect(menuToggle).toHaveAttribute("aria-expanded", "false");
+
+		fireEvent.click(menuToggle);
+		expect(
+			screen.getByRole("button", { name: "Fechar menu", expanded: true }),
+		).toBeInTheDocument();
+	});
 });

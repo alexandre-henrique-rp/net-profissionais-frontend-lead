@@ -60,8 +60,8 @@ function ActivateAccountPage() {
 				{/* Barra vermelha de topo do Penpot Tela 01-C-L */}
 				<div className="h-1.5 w-full bg-brand-500" />
 
-				<div className="flex flex-col gap-5 p-7 sm:p-9">
-					<div className="flex items-center justify-between">
+				<div className="flex flex-col gap-5 p-5 sm:p-9">
+					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div className="flex items-center gap-2.5">
 							<div className="flex size-8 items-center justify-center rounded-lg bg-brand-500 text-xs font-black text-white shadow-xs">
 								NP

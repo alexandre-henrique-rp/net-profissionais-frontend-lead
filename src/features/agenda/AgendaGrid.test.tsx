@@ -329,3 +329,37 @@ describe("AgendaGrid — concluído não arrasta", () => {
 		);
 	});
 });
+
+describe("AgendaGrid e AgendaMonth — responsividade", () => {
+	it("expõe região rolável acessível na grade semanal e alinha cabeçalho mensal em 7 colunas", () => {
+		const { unmount } = render(
+			<AgendaGrid
+				days={[
+					"2026-11-23",
+					"2026-11-24",
+					"2026-11-25",
+					"2026-11-26",
+					"2026-11-27",
+					"2026-11-28",
+					"2026-11-29",
+				]}
+				events={[]}
+			/>,
+		);
+
+		const weekRegion = screen.getByRole("region", {
+			name: "Grade semanal da agenda",
+		});
+		expect(weekRegion).toHaveAttribute("tabindex", "0");
+		unmount();
+
+		render(<AgendaMonth monthStart="2026-11-01" events={[]} />);
+
+		const monthRegion = screen.getByRole("region", {
+			name: "Calendário mensal da agenda",
+		});
+		expect(monthRegion).toHaveAttribute("tabindex", "0");
+		const headerRow = monthRegion.querySelector(".grid-cols-7");
+		expect(headerRow).not.toBeNull();
+	});
+});

@@ -16,8 +16,8 @@ export interface PublicShellProps {
  */
 export function PublicShell({ hero, children }: PublicShellProps) {
 	return (
-		<div className="grid min-h-screen bg-canvas xl:grid-cols-[720px_minmax(0,1fr)]">
-			<section className="relative hidden min-h-screen overflow-hidden border-r border-line bg-surface xl:block">
+		<div className="grid min-h-dvh bg-canvas xl:grid-cols-[720px_minmax(0,1fr)]">
+			<section className="relative hidden min-h-dvh overflow-hidden border-r border-line bg-surface xl:block">
 				<div
 					aria-hidden
 					className="pointer-events-none absolute -left-[60px] -top-[60px] size-[320px] rounded-full bg-[#fee2e2] dark:bg-brand-500/15"
@@ -30,8 +30,10 @@ export function PublicShell({ hero, children }: PublicShellProps) {
 					{hero}
 				</div>
 			</section>
-			<section className="flex min-h-screen items-start justify-center bg-canvas px-4 py-6 sm:items-center sm:p-6">
-				<div className="xl:-translate-x-[10px]">{children}</div>
+			<section className="flex min-h-dvh items-start justify-center bg-canvas px-4 py-6 sm:items-center sm:p-6">
+				<div className="w-full max-w-[500px] xl:-translate-x-[10px]">
+					{children}
+				</div>
 			</section>
 		</div>
 	);

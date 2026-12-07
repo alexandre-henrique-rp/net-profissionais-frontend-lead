@@ -8,6 +8,7 @@ import { NotificationBell } from "./NotificationBell";
 
 export interface TopbarProps {
 	session: Session;
+	mobileMenuOpen?: boolean;
 	onMenuToggle?: () => void;
 }
 
@@ -33,9 +34,14 @@ export interface TopbarProps {
  *     - Nome "Alexandre Henrique" (#0f172a, font-bold, text-[13px])
  *     - Papel "● Administrador Geral" (#10b981, font-semibold, text-[11px])
  */
-export function Topbar({ session, onMenuToggle }: TopbarProps) {
+export function Topbar({
+	session,
+	mobileMenuOpen = false,
+	onMenuToggle,
+}: TopbarProps) {
 	const searchRef = useRef<HTMLInputElement>(null);
 	const [createOpen, setCreateOpen] = useState(false);
+	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const [notice, setNotice] = useState("");
 	const { scheme, toggle } = useColorScheme();
 
@@ -43,12 +49,19 @@ export function Topbar({ session, onMenuToggle }: TopbarProps) {
 		function handleShortcut(event: KeyboardEvent) {
 			if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
 				event.preventDefault();
-				searchRef.current?.focus();
+				setMobileSearchOpen(true);
+				requestAnimationFrame(() => searchRef.current?.focus());
 			}
 		}
 		window.addEventListener("keydown", handleShortcut);
 		return () => window.removeEventListener("keydown", handleShortcut);
 	}, []);
+
+	useEffect(() => {
+		if (mobileSearchOpen) {
+			searchRef.current?.focus();
+		}
+	}, [mobileSearchOpen]);
 
 	function saveLead(lead: PoolLeadItem) {
 		setCreateOpen(false);
@@ -59,41 +72,49 @@ export function Topbar({ session, onMenuToggle }: TopbarProps) {
 
 	return (
 		<>
-			<header className="sticky top-0 z-30 flex h-14 w-full items-center border-b border-line bg-surface px-4 sm:px-6">
-				{/* Seção da esquerda: 250px alinhada rigorosamente com a Sidebar */}
-				<div className="flex w-[250px] shrink-0 items-center gap-3">
+			<header className="app-topbar-grid sticky top-0 z-30 min-h-14 w-full border-b border-line bg-surface safe-pt">
+				{/* Seção da esquerda: 250px no desktop alinhada rigorosamente com a Sidebar */}
+				<div className="topbar-brand flex h-14 items-center gap-2 px-3 sm:px-4 lg:gap-3 lg:px-6">
 					<button
 						type="button"
-						aria-label="Abrir menu"
+						aria-label={mobileMenuOpen ? "Fechar menu" : "Abrir menu"}
+						aria-expanded={mobileMenuOpen}
+						aria-controls="app-sidebar"
 						onClick={onMenuToggle}
-						className="flex size-9 items-center justify-center rounded-lg text-lg text-ink-muted hover:bg-ink-soft hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-primary-500 lg:hidden"
+						className="touch-target flex size-10 items-center justify-center rounded-lg text-lg text-ink-muted hover:bg-ink-soft hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-primary-500 lg:hidden"
 					>
 						☰
 					</button>
 
-					<div className="flex h-8 w-10 shrink-0 items-center justify-center overflow-visible">
+					<div className="flex h-8 w-9 shrink-0 items-center justify-center overflow-visible sm:w-10">
 						<img
 							src="/NP07-transparent.png"
 							alt="NetProfissional"
-							className="h-8 w-10 object-contain"
+							className="h-7 w-9 object-contain sm:h-8 sm:w-10"
 						/>
 					</div>
 				</div>
 
-				{/* Seção central: Ações e Busca */}
-				<div className="flex flex-1 items-center gap-2.5">
+				{/* Seção central: Ações rápidas */}
+				<div className="topbar-actions flex h-14 min-w-0 items-center gap-1.5 sm:gap-2.5 lg:pl-2">
 					{/* Botão + Novo Lead (Azul #2563eb do Penpot) */}
 					<button
 						type="button"
+						aria-label="+ Novo Lead"
 						onClick={() => setCreateOpen(true)}
-						className="inline-flex h-9 w-[116px] shrink-0 items-center justify-center rounded-[6px] bg-primary-500 text-xs font-bold text-white shadow-xs transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary-500"
+						className="inline-flex h-9 shrink-0 items-center justify-center rounded-[6px] bg-primary-500 px-2.5 text-xs font-bold text-white shadow-xs transition-colors hover:brightness-95 focus-visible:outline-2 focus-visible:outline-primary-500 sm:px-3.5 lg:w-[116px] lg:px-0"
 					>
-						+ Novo Lead
+						<span aria-hidden="true">+&nbsp;</span>
+						<span aria-hidden="true" className="hidden sm:inline">
+							Novo&nbsp;
+						</span>
+						<span aria-hidden="true">Lead</span>
 					</button>
 
 					{/* Botão de alternância de tema (Light / Dark) */}
 					<button
 						type="button"
+						aria-label={scheme === "dark" ? "🌙 Dark" : "☀️ Light"}
 						aria-pressed={scheme === "dark"}
 						title={
 							scheme === "dark"
@@ -101,27 +122,57 @@ export function Topbar({ session, onMenuToggle }: TopbarProps) {
 								: "Alternar para tema escuro"
 						}
 						onClick={toggle}
-						className="inline-flex h-9 shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft px-2.5 text-xs font-semibold text-ink-strong transition-colors hover:bg-line sm:w-[80px] sm:px-0"
+						className="inline-flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-xs font-semibold text-ink-strong transition-colors hover:bg-line sm:w-[80px] sm:px-0"
 					>
-						{scheme === "dark" ? "🌙 Dark" : "☀️ Light"}
+						<span aria-hidden="true">{scheme === "dark" ? "🌙" : "☀️"}</span>
+						<span aria-hidden="true" className="hidden sm:inline">
+							{scheme === "dark" ? "\u00a0Dark" : "\u00a0Light"}
+						</span>
 					</button>
 
-					{/* Campo de Busca Global Ctrl+K */}
-					<div className="relative hidden min-w-0 flex-1 md:block md:max-w-[470px]">
-						<input
-							ref={searchRef}
-							type="search"
-							aria-label="Buscar lead por nome, razão social, CNPJ, WhatsApp"
-							placeholder="🔍 Buscar lead por nome, razão social, CNPJ, WhatsApp... [Ctrl+K]"
-							className="h-9 w-full rounded-[6px] border border-line bg-canvas px-3.5 text-xs text-ink-strong outline-none placeholder:text-ink-muted focus:border-primary-500 focus:bg-surface"
-						/>
-					</div>
+					{/* Gatilho da busca global no mobile */}
+					<button
+						type="button"
+						aria-label={
+							mobileSearchOpen ? "Fechar busca global" : "Abrir busca global"
+						}
+						aria-expanded={mobileSearchOpen}
+						onClick={() => setMobileSearchOpen((open) => !open)}
+						className="touch-target flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-sm text-ink-strong transition-colors hover:bg-line focus-visible:outline-2 focus-visible:outline-primary-500 md:hidden"
+					>
+						{mobileSearchOpen ? "✕" : "🔍"}
+					</button>
 				</div>
 
-				{/* Seção da direita: Chip Corporativo e Perfil */}
-				<div className="ml-auto flex items-center gap-4">
+				{/* Campo de Busca Global Ctrl+K (expansível no mobile, em linha a partir de md) */}
+				<div
+					className={`topbar-search min-w-0 items-center gap-2 ${
+						mobileSearchOpen
+							? "flex border-t border-line bg-surface px-3 py-2"
+							: "hidden"
+					} md:flex md:border-t-0 md:bg-transparent md:px-2 md:py-0`}
+				>
+					<input
+						ref={searchRef}
+						type="search"
+						aria-label="Buscar lead por nome, razão social, CNPJ, WhatsApp"
+						placeholder="🔍 Buscar lead por nome, razão social, CNPJ, WhatsApp... [Ctrl+K]"
+						className="h-9 w-full min-w-0 rounded-[6px] border border-line bg-canvas px-3.5 text-xs text-ink-strong outline-none placeholder:text-ink-muted focus:border-primary-500 focus:bg-surface md:max-w-[470px]"
+					/>
+					<button
+						type="button"
+						aria-label="Fechar busca"
+						onClick={() => setMobileSearchOpen(false)}
+						className="shrink-0 rounded-md px-2 py-1 text-xs font-semibold text-ink-muted hover:bg-ink-soft hover:text-ink-strong md:hidden"
+					>
+						Fechar
+					</button>
+				</div>
+
+				{/* Seção da direita: Chip Corporativo, Sino e Perfil */}
+				<div className="topbar-right flex h-14 shrink-0 items-center justify-end gap-1.5 pr-3 sm:gap-3 sm:pr-4 lg:gap-4 lg:pr-6">
 					{/* Chip Corporativo (w=216px, h=36px) */}
-					<div className="hidden h-9 w-[216px] shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-xs font-semibold text-ink-strong sm:flex">
+					<div className="hidden h-9 w-[216px] shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-xs font-semibold text-ink-strong xl:flex">
 						🏢 Corporação: NetProfissional
 					</div>
 
@@ -131,7 +182,7 @@ export function Topbar({ session, onMenuToggle }: TopbarProps) {
 					{/* Cartão de Perfil na Topbar */}
 					<div className="flex h-9 items-center gap-2.5">
 						<Avatar name={session.name} tone="brand" size="sm" />
-						<div className="hidden text-left leading-tight sm:block">
+						<div className="hidden text-left leading-tight md:block">
 							<p className="text-[13px] font-bold text-ink-strong">
 								{session.name}
 							</p>
@@ -144,7 +195,7 @@ export function Topbar({ session, onMenuToggle }: TopbarProps) {
 			</header>
 
 			{notice ? (
-				<output className="fixed right-4 top-16 z-40 rounded-lg border border-emerald-500 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-md dark:bg-emerald-950/95 dark:text-emerald-200">
+				<output className="fixed inset-x-3 top-16 z-40 rounded-lg border border-emerald-500 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800 shadow-md sm:inset-x-auto sm:right-4 dark:bg-emerald-950/95 dark:text-emerald-200">
 					{notice}
 				</output>
 			) : null}

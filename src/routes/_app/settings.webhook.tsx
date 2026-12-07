@@ -24,7 +24,7 @@ function WebhookSettingsPage() {
 		<>
 			<PageHeader eyebrow="⚙️ CONFIGURAÇÕES" title="Central de Webhook" />
 			<div className="grid gap-4 xl:grid-cols-[1fr_1.1fr]">
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<h2 className="text-base font-bold text-ink-strong">
 						Endpoint de entrada
 					</h2>
@@ -37,7 +37,7 @@ function WebhookSettingsPage() {
 						<input
 							readOnly
 							value={webhookUrl}
-							className="h-11 rounded-md border border-line-strong bg-canvas px-3 font-normal"
+							className="h-11 w-full min-w-0 rounded-md border border-line-strong bg-canvas px-3 font-normal"
 						/>
 					</label>
 					<div className="mt-4 rounded-md border border-line bg-canvas p-3">
@@ -63,7 +63,7 @@ function WebhookSettingsPage() {
 						)}
 					</ul>
 				</Card>
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<h2 className="text-base font-bold text-ink-strong">
 						Simulador de disparo
 					</h2>
@@ -82,7 +82,7 @@ function WebhookSettingsPage() {
 						onChange={(event) => setPayload(event.target.value)}
 						className="mt-1.5 min-h-64 w-full rounded-md border border-line-strong bg-canvas p-3 font-mono text-xs outline-none focus:border-accent-500"
 					/>
-					<div className="mt-4 flex items-center justify-between gap-3">
+					<div className="mt-4 flex flex-wrap items-center justify-between gap-3">
 						{status ? (
 							<output
 								aria-label="Validação do payload"

@@ -156,7 +156,7 @@ function FunnelBar({
 
 	return (
 		<li className="grid grid-cols-1 gap-1.5 sm:grid-cols-[190px_minmax(0,1fr)_96px] sm:items-center sm:gap-3">
-			<span className="text-[12px] font-semibold text-ink">
+			<span className="min-w-0 truncate text-[12px] font-semibold text-ink">
 				{displayText(stage.stage_name, "Etapa sem nome")}
 			</span>
 			<span className="h-8 min-w-0 overflow-hidden rounded-md bg-ink-soft">
@@ -170,7 +170,7 @@ function FunnelBar({
 					{formatNumber(stage.count)} leads ({formatPercent(share)})
 				</span>
 			</span>
-			<span className="text-right text-[12px] font-black text-emerald-600">
+			<span className="text-left text-[12px] font-black text-emerald-600 sm:text-right">
 				{formatCompactCurrency(stage.total_value)}
 			</span>
 		</li>
@@ -328,7 +328,7 @@ function AdminBody({ data }: { data: AdminDashboard }) {
 			</section>
 
 			<section className="mt-[18px] grid gap-4 xl:grid-cols-[1.3fr_0.9fr] xl:gap-5">
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<h2 className="text-[15px] font-bold text-ink-strong">
 							📊 Taxa de Conversão por Etapa do Funil (Kanban)
@@ -353,7 +353,7 @@ function AdminBody({ data }: { data: AdminDashboard }) {
 					)}
 				</Card>
 
-				<Card className="p-5 pb-[22px]">
+				<Card className="min-w-0 p-4 pb-[22px] sm:p-5">
 					<h2 className="text-[15px] font-bold text-ink-strong">
 						🎯 Motivos de Perda
 					</h2>
@@ -398,7 +398,7 @@ function AdminBody({ data }: { data: AdminDashboard }) {
 				<div className="border-b border-brand-50 bg-brand-50 px-4 py-2 text-[11px] font-bold text-brand-600">
 					📉 RELATÓRIO EXECUTIVO DE PERDAS COMERCIAIS: {lossSummary}
 				</div>
-				<div className="px-5 pt-3 pb-5">
+				<div className="px-4 pt-3 pb-5 sm:px-5">
 					<h2 className="text-[15px] font-bold text-ink-strong">
 						🏆 Produtividade dos Colaboradores
 					</h2>
@@ -521,7 +521,7 @@ function SellerBody({ data }: { data: SellerDashboard }) {
 			</section>
 
 			<section className="mt-5 grid gap-4 xl:grid-cols-2">
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<h2 className="text-[14px] font-bold text-ink-strong">
 						Distribuição do seu funil por estágio
 					</h2>
@@ -555,7 +555,7 @@ function SellerBody({ data }: { data: SellerDashboard }) {
 					)}
 				</Card>
 
-				<Card className="border-rose-200 bg-rose-50/20 p-5 dark:border-rose-500/40 dark:bg-rose-950/25">
+				<Card className="min-w-0 border-rose-200 bg-rose-50/20 p-4 sm:p-5 dark:border-rose-500/40 dark:bg-rose-950/25">
 					<h2 className="flex items-center gap-1.5 text-[14px] font-bold text-brand-600 dark:text-rose-400">
 						<span>🚨</span>
 						<span>Tarefas de hoje</span>
@@ -592,7 +592,7 @@ function SellerBody({ data }: { data: SellerDashboard }) {
 					)}
 				</Card>
 
-				<Card className="border-amber-200 p-5 xl:col-span-2 dark:border-amber-600/50">
+				<Card className="min-w-0 border-amber-200 p-4 sm:p-5 xl:col-span-2 dark:border-amber-600/50">
 					<h2 className="flex items-center gap-1.5 text-[14px] font-bold text-amber-700 dark:text-amber-300">
 						<span>🎂</span>
 						<span>Inteligência de Relacionamento: Datas Especiais</span>
@@ -725,7 +725,7 @@ function CaptadorBody({ data }: { data: CaptadorDashboard }) {
 			</section>
 
 			<section className="mt-5 grid gap-4 xl:grid-cols-[minmax(280px,0.85fr)_1.55fr]">
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<h2 className="text-[14px] font-bold text-ink-strong">
 						Status dos seus leads no funil
 					</h2>
@@ -765,7 +765,7 @@ function CaptadorBody({ data }: { data: CaptadorDashboard }) {
 					)}
 				</Card>
 
-				<Card className="p-5">
+				<Card className="min-w-0 p-4 sm:p-5">
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<div>
 							<h2 className="text-[14px] font-bold text-ink-strong">

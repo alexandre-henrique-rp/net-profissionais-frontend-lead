@@ -147,7 +147,7 @@ export function PeriodFilter({ value, onChange }: PeriodFilterProps) {
 					id={panelId}
 					role="dialog"
 					aria-labelledby={`${panelId}-title`}
-					className="absolute top-full right-0 z-40 mt-2 w-[min(360px,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-4 shadow-xl"
+					className="fixed inset-x-3 top-20 z-40 max-h-[calc(100dvh-6rem)] overflow-y-auto rounded-xl border border-line bg-surface p-4 shadow-xl sm:absolute sm:inset-x-auto sm:left-0 sm:top-full sm:mt-2 sm:w-[360px] sm:rounded-lg md:left-auto md:right-0"
 				>
 					<div className="mb-3">
 						<h2
@@ -184,7 +184,7 @@ export function PeriodFilter({ value, onChange }: PeriodFilterProps) {
 						))}
 					</div>
 
-					<div className="mt-4 grid grid-cols-2 gap-3">
+					<div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
 						<label className="grid gap-1 text-xs font-semibold text-ink-strong">
 							Data inicial
 							<input

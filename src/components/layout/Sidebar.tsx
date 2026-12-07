@@ -1,18 +1,58 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { poolQueryOptions } from "../../features/leads-pool/api";
 import { DEFAULT_POOL_FILTERS } from "../../features/leads-pool/data";
 import { pipelineQueryOptions } from "../../features/pipeline/api";
 import { usersQueryOptions } from "../../features/users/api";
 import { NAVIGATION, type NavItem } from "../../lib/navigation";
-import { ROLE_LABELS, type Session, useLogout } from "../../lib/session";
+import {
+	type OperationalRole,
+	ROLE_LABELS,
+	type Session,
+	useLogout,
+} from "../../lib/session";
 import { Avatar } from "../ui/Avatar";
 
 export interface SidebarProps {
 	session: Session;
 	mobileOpen?: boolean;
+	onMobileOpen?: () => void;
 	onMobileClose?: () => void;
 }
+
+/** Atalhos da barra inferior mobile por papel (rótulos curtos distintos dos links da gaveta). */
+const MOBILE_QUICK_NAV: Record<OperationalRole, NavItem[]> = {
+	ADMIN: [
+		{ to: "/dashboard", label: "Início", icon: "📈" },
+		{ to: "/leads-pool", label: "Pool", icon: "📥", badgeKey: "pool" },
+		{ to: "/pipeline", label: "Funil", icon: "📊" },
+		{ to: "/agenda", label: "Agenda", icon: "📅" },
+	],
+	VENDEDOR: [
+		{ to: "/dashboard", label: "Início", icon: "📊" },
+		{ to: "/leads-pool", label: "Pool", icon: "📥", badgeKey: "pool" },
+		{
+			to: "/pipeline",
+			label: "Kanban",
+			icon: "📋",
+			badgeKey: "my-pipeline",
+			search: { view: "kanban" },
+		},
+		{ to: "/agenda", label: "Agenda", icon: "📅" },
+	],
+	CAPTADOR: [
+		{ to: "/dashboard", label: "Início", icon: "📈" },
+		{ to: "/leads-pool", label: "Pool", icon: "📥", badgeKey: "pool" },
+		{ to: "/agenda", label: "Agenda", icon: "📅" },
+		{
+			to: "/leads-pool",
+			label: "Captar",
+			icon: "🏢",
+			search: { novo: "1" },
+		},
+	],
+};
 
 /** O item está ativo quando a rota bate e os parâmetros exigidos batem. */
 function isActive(
@@ -45,6 +85,7 @@ function isActive(
 export function Sidebar({
 	session,
 	mobileOpen = false,
+	onMobileOpen,
 	onMobileClose,
 }: SidebarProps) {
 	const pathname = useRouterState({
@@ -54,7 +95,24 @@ export function Sidebar({
 		select: (state) => state.location.search as Record<string, string>,
 	});
 	const groups = NAVIGATION[session.operationalRole];
+	const quickItems = MOBILE_QUICK_NAV[session.operationalRole];
 	const logout = useLogout();
+	const closeButtonRef = useRef<HTMLButtonElement>(null);
+
+	useEffect(() => {
+		if (!mobileOpen) return;
+
+		closeButtonRef.current?.focus();
+
+		function handleKeyDown(event: KeyboardEvent) {
+			if (event.key === "Escape") {
+				onMobileClose?.();
+			}
+		}
+
+		document.addEventListener("keydown", handleKeyDown);
+		return () => document.removeEventListener("keydown", handleKeyDown);
+	}, [mobileOpen, onMobileClose]);
 
 	// Badges com contagens reais: Pool = leads sem responsável; Usuários =
 	// colaboradores que ainda não criaram a senha (só faz sentido para ADMIN).
@@ -91,23 +149,35 @@ export function Sidebar({
 					type="button"
 					aria-label="Fechar menu"
 					onClick={onMobileClose}
-					className="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-xs lg:hidden"
+					className="fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-xs lg:hidden"
 				/>
 			) : null}
 			<aside
+				id="app-sidebar"
 				className={`${
 					mobileOpen
 						? "fixed inset-y-0 left-0 z-50 flex shadow-2xl"
 						: "hidden lg:flex"
-				} min-h-0 w-[250px] shrink-0 flex-col border-r border-line bg-surface lg:h-full`}
+				} min-h-0 w-[min(290px,85dvw)] shrink-0 flex-col border-r border-line bg-surface safe-pt safe-pb lg:h-full lg:w-[250px] lg:pb-0`}
 			>
 				{mobileOpen ? (
-					<div className="flex items-center justify-between border-b border-line px-4 py-3">
-						<span className="text-sm font-bold text-ink-strong">Navegação</span>
+					<div className="flex items-center justify-between border-b border-line px-4 py-3 lg:hidden">
+						<div className="flex items-center gap-2">
+							<img
+								src="/NP07-transparent.png"
+								alt=""
+								aria-hidden="true"
+								className="h-7 w-8 object-contain"
+							/>
+							<span className="text-sm font-bold text-ink-strong">
+								NetProfissional
+							</span>
+						</div>
 						<button
+							ref={closeButtonRef}
 							type="button"
 							onClick={onMobileClose}
-							className="rounded-lg p-1.5 text-xs font-semibold text-ink-muted hover:bg-ink-soft hover:text-ink-strong"
+							className="touch-target inline-flex min-h-10 items-center justify-center rounded-lg px-3 text-xs font-semibold text-ink-muted hover:bg-ink-soft hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-primary-500"
 						>
 							✕ Fechar
 						</button>
@@ -115,7 +185,7 @@ export function Sidebar({
 				) : null}
 
 				{/* Lista de Grupos de Navegação */}
-				<nav className="flex flex-1 flex-col gap-5 px-3 py-4 overflow-y-auto">
+				<nav className="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-3 py-4">
 					{groups.map((group) => (
 						<div key={group.title}>
 							<p className="px-3 pb-2 text-[11px] font-bold tracking-wider text-ink-subtle uppercase">
@@ -133,7 +203,7 @@ export function Sidebar({
 												search={item.search}
 												onClick={onMobileClose}
 												aria-current={active ? "page" : undefined}
-												className={`flex h-9 w-[226px] mx-auto items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors ${
+												className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors lg:min-h-9 ${
 													active
 														? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
 														: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
@@ -180,12 +250,75 @@ export function Sidebar({
 						title="Sair da conta"
 						disabled={logout.isPending}
 						onClick={() => logout.mutate()}
-						className="shrink-0 rounded-lg px-2 py-1 text-[11px] font-bold text-ink transition-colors hover:bg-line hover:text-ink-strong disabled:opacity-50"
+						className="touch-target shrink-0 rounded-lg px-2.5 py-1.5 text-[11px] font-bold text-ink transition-colors hover:bg-line hover:text-ink-strong disabled:opacity-50"
 					>
 						Sair
 					</button>
 				</div>
 			</aside>
+
+			{/* Barra de navegação inferior fixa no mobile (< lg) */}
+			<nav
+				aria-label="Navegação rápida mobile"
+				className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 backdrop-blur-md safe-pb lg:hidden"
+			>
+				<ul className="grid grid-cols-5 items-stretch">
+					{quickItems.map((item) => {
+						const active = isActive(item, pathname, search);
+						const badge = badgeValue(item);
+
+						return (
+							<li key={`mobile-${item.to}-${item.label}`} className="min-w-0">
+								<Link
+									to={item.to}
+									search={item.search}
+									aria-current={active ? "page" : undefined}
+									className={`relative flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] font-semibold transition-colors ${
+										active
+											? "text-accent-500 dark:text-accent-200"
+											: "text-ink-muted hover:text-ink-strong"
+									}`}
+								>
+									{active ? (
+										<span
+											aria-hidden="true"
+											className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-accent-500"
+										/>
+									) : null}
+									<span className="relative text-base leading-none">
+										<span aria-hidden="true">{item.icon}</span>
+										{badge ? (
+											<span className="absolute -right-2.5 -top-1 min-w-[16px] rounded-full bg-brand-500 px-1 text-center text-[9px] font-bold leading-4 text-white">
+												{badge > 99 ? "99+" : badge}
+											</span>
+										) : null}
+									</span>
+									<span className="max-w-full truncate">{item.label}</span>
+								</Link>
+							</li>
+						);
+					})}
+					<li className="min-w-0">
+						<button
+							type="button"
+							aria-label="Mais opções"
+							aria-expanded={mobileOpen}
+							aria-controls="app-sidebar"
+							onClick={onMobileOpen}
+							className={`flex min-h-14 w-full flex-col items-center justify-center gap-0.5 px-1 py-1.5 text-[10px] font-semibold transition-colors ${
+								mobileOpen
+									? "text-accent-500 dark:text-accent-200"
+									: "text-ink-muted hover:text-ink-strong"
+							}`}
+						>
+							<span aria-hidden="true" className="text-base leading-none">
+								☰
+							</span>
+							<span>Menu</span>
+						</button>
+					</li>
+				</ul>
+			</nav>
 		</>
 	);
 }

@@ -211,13 +211,13 @@ export function LeadDrawer({
 
 			{lead ? (
 				<div className="grid gap-5">
-					<div className="flex items-center justify-between rounded-xl border border-line bg-canvas px-4 py-3 shadow-xs">
-						<div className="flex items-center gap-2">
+					<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-4 py-3 shadow-xs">
+						<div className="flex min-w-0 items-center gap-2">
 							<span
-								className="size-2 rounded-full"
+								className="size-2 shrink-0 rounded-full"
 								style={{ backgroundColor: lead.stage.color_hex }}
 							/>
-							<span className="text-xs font-bold tracking-wide text-ink-strong uppercase">
+							<span className="truncate text-xs font-bold tracking-wide text-ink-strong uppercase">
 								Etapa: {lead.stage.name}
 							</span>
 						</div>
@@ -226,14 +226,14 @@ export function LeadDrawer({
 						</span>
 					</div>
 
-					<div className="flex flex-wrap gap-2 border-b border-line pb-4">
+					<div className="grid grid-cols-2 gap-2 border-b border-line pb-4 sm:flex sm:flex-wrap">
 						{primaryContact?.whatsapp_url ? (
 							<a
 								href={primaryContact.whatsapp_url}
 								target="_blank"
 								rel="noreferrer"
 								aria-label="WhatsApp Web"
-								className="inline-flex h-9 items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-accent-500"
+								className="col-span-2 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-emerald-600 px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 focus-visible:outline-2 focus-visible:outline-accent-500 sm:col-span-1 sm:w-auto"
 							>
 								<span>💬</span>
 								<span>WhatsApp Web</span>
@@ -242,6 +242,7 @@ export function LeadDrawer({
 						<Button
 							variant="outline"
 							size="sm"
+							className="w-full sm:w-auto"
 							onClick={() => setEventOpen(true)}
 						>
 							📅 Novo evento
@@ -249,6 +250,7 @@ export function LeadDrawer({
 						<Button
 							variant="outline"
 							size="sm"
+							className="w-full sm:w-auto"
 							onClick={() => setEditOpen(true)}
 						>
 							Editar dados
@@ -256,6 +258,7 @@ export function LeadDrawer({
 						<Button
 							variant="outline"
 							size="sm"
+							className="w-full sm:w-auto"
 							onClick={() => onEditTerms(termosDaFicha(lead))}
 						>
 							Editar valor
@@ -263,7 +266,7 @@ export function LeadDrawer({
 						<Button
 							variant="ghost"
 							size="sm"
-							className="text-brand-600 hover:bg-brand-50"
+							className="w-full text-brand-600 hover:bg-brand-50 sm:w-auto"
 							onClick={() => onMarkLost(alvoDaFicha(lead))}
 						>
 							Marcar como perdido
@@ -271,6 +274,7 @@ export function LeadDrawer({
 						<Button
 							variant="ghost"
 							size="sm"
+							className="col-span-2 w-full sm:col-span-1 sm:w-auto"
 							disabled={unlink.isPending}
 							onClick={handleUnlink}
 						>
@@ -314,7 +318,7 @@ export function LeadDrawer({
 												</Badge>
 											) : null}
 										</div>
-										<p className="mt-1 text-xs text-ink-muted">
+										<p className="mt-1 break-words text-xs text-ink-muted">
 											{firstNonBlankText(contact.phone)
 												? `📱 ${formatPhone(firstNonBlankText(contact.phone))}`
 												: "Sem telefone"}
@@ -357,7 +361,7 @@ export function LeadDrawer({
 						<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
 							Dados fiscais
 						</h3>
-						<dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+						<dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-2">
 							<div>
 								<dt className="text-ink-muted">
 									{lead.lead.person_type === "PF" ? "CPF" : "CNPJ"}
@@ -386,7 +390,7 @@ export function LeadDrawer({
 									{formatCurrency(lead.fiscal.capital_social)}
 								</dd>
 							</div>
-							<div className="col-span-2">
+							<div className="sm:col-span-2">
 								<dt className="text-ink-muted">Atividade</dt>
 								<dd className="font-semibold text-ink-strong">
 									{displayText(lead.fiscal.cnae_description, "—")}

@@ -86,7 +86,11 @@ function KanbanColumn({
 	const theme = stageTheme(group.stage.code);
 
 	return (
-		<section ref={setNodeRef} className="flex w-[280px] shrink-0 flex-col">
+		<section
+			id={`kanban-col-${group.stage.id}`}
+			ref={setNodeRef}
+			className="flex w-[min(85vw,300px)] shrink-0 snap-start flex-col sm:w-[280px]"
+		>
 			<header
 				className={`flex items-center justify-between rounded-t-xl px-3.5 py-3 ${theme.bg}`}
 			>
@@ -149,7 +153,7 @@ function KanbanCard({
 					type="button"
 					onClick={() => onSelect(card.id)}
 					aria-label={`Abrir ${company}`}
-					className="w-full touch-none text-left focus-visible:outline-2 focus-visible:outline-accent-500"
+					className="w-full touch-manipulation text-left focus-visible:outline-2 focus-visible:outline-accent-500 sm:touch-none"
 				>
 					<p className="text-[13px] font-bold leading-tight text-ink-strong">
 						{company}
@@ -186,7 +190,7 @@ function KanbanCard({
 						onChange={(event) => {
 							if (event.target.value) onMove(card, event.target.value);
 						}}
-						className="h-8 w-full rounded-md border border-line-strong bg-canvas px-2 text-[11px] font-semibold text-ink"
+						className="h-10 w-full rounded-md border border-line-strong bg-canvas px-2 text-[11px] font-semibold text-ink sm:h-8"
 					>
 						<option value="">Mover para…</option>
 						{stages
@@ -661,28 +665,56 @@ function PipelinePage() {
 			/>
 
 			{pipeline.isSuccess && visibleCardsCount > 0 && view === "kanban" ? (
-				<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-					<div className="flex gap-3 overflow-x-auto pb-4">
+				<>
+					<nav
+						aria-label="Atalhos das etapas do funil"
+						className="mb-3 flex gap-1.5 overflow-x-auto pb-1 lg:hidden"
+					>
 						{visibleGroups.map((group) => (
-							<KanbanColumn key={group.stage.id} group={group}>
-								{group.cards.map((card) => (
-									<KanbanCard
-										key={card.id}
-										card={card}
-										stages={stages}
-										onSelect={setSelectedLeadId}
-										onMove={moveCard}
-									/>
-								))}
-								{group.cards.length === 0 ? (
-									<p className="rounded-md border border-dashed border-line-strong p-4 text-center text-xs text-ink-muted">
-										Sem oportunidades nesta etapa.
-									</p>
-								) : null}
-							</KanbanColumn>
+							<button
+								key={`jump-${group.stage.id}`}
+								type="button"
+								onClick={() => {
+									document
+										.getElementById(`kanban-col-${group.stage.id}`)
+										?.scrollIntoView({
+											behavior: "smooth",
+											inline: "start",
+											block: "nearest",
+										});
+								}}
+								className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-bold text-ink shadow-xs hover:border-accent-200 hover:text-accent-500"
+							>
+								<span>{group.stage.name}</span>
+								<span className="rounded-full bg-ink-soft px-1.5 py-0.5 text-[10px] font-bold text-ink-strong">
+									{group.count}
+								</span>
+							</button>
 						))}
-					</div>
-				</DndContext>
+					</nav>
+					<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+						<div className="flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-4 sm:snap-none">
+							{visibleGroups.map((group) => (
+								<KanbanColumn key={group.stage.id} group={group}>
+									{group.cards.map((card) => (
+										<KanbanCard
+											key={card.id}
+											card={card}
+											stages={stages}
+											onSelect={setSelectedLeadId}
+											onMove={moveCard}
+										/>
+									))}
+									{group.cards.length === 0 ? (
+										<p className="rounded-md border border-dashed border-line-strong p-4 text-center text-xs text-ink-muted">
+											Sem oportunidades nesta etapa.
+										</p>
+									) : null}
+								</KanbanColumn>
+							))}
+						</div>
+					</DndContext>
+				</>
 			) : null}
 
 			{pipeline.isSuccess && visibleCardsCount > 0 && view === "lista" ? (
@@ -734,8 +766,13 @@ function PipelinePage() {
 							</Field>
 						</div>
 					) : null}
-					<div className="overflow-x-auto">
-						<table className="w-full min-w-[760px] border-collapse text-left">
+					<section
+						// biome-ignore lint/a11y/noNoninteractiveTabindex: tabela rolável por teclado
+						tabIndex={0}
+						aria-label="Lista de leads por etapa"
+						className="responsive-table-wrapper"
+					>
+						<table className="w-full border-collapse text-left sm:min-w-[760px]">
 							<thead>
 								<tr className="border-b border-line bg-canvas">
 									{columnsWithOpen.map((column) => (
@@ -753,7 +790,7 @@ function PipelinePage() {
 									const expanded = expandedStages[group.stage.id] ?? true;
 									return (
 										<Fragment key={group.stage.id}>
-											<tr className="bg-ink-soft">
+											<tr data-group-header="true" className="bg-ink-soft">
 												<th
 													scope="rowgroup"
 													colSpan={columnsWithOpen.length}
@@ -787,6 +824,10 @@ function PipelinePage() {
 															{columnsWithOpen.map((column) => (
 																<td
 																	key={column.key}
+																	data-label={column.header}
+																	data-actions={
+																		column.key === "abrir" ? "true" : undefined
+																	}
 																	className="px-4 py-3 align-middle"
 																>
 																	{column.render(card)}
@@ -800,7 +841,7 @@ function PipelinePage() {
 								})}
 							</tbody>
 						</table>
-					</div>
+					</section>
 				</Card>
 			) : null}
 
@@ -865,7 +906,7 @@ function PipelinePage() {
 							placeholder="Ex.: implantação + treinamento"
 						/>
 					</Field>
-					<div className="flex justify-end gap-2">
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 						<Button variant="outline" onClick={() => setTermsTarget(null)}>
 							Cancelar
 						</Button>
@@ -913,7 +954,7 @@ function PipelinePage() {
 							placeholder="O que pesou na decisão do cliente?"
 						/>
 					</Field>
-					<div className="flex justify-end gap-2">
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 						<Button variant="outline" onClick={() => setLostTarget(null)}>
 							Cancelar
 						</Button>

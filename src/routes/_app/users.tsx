@@ -160,7 +160,7 @@ function UsuariosPage() {
 				key: "colaborador",
 				header: "Colaborador / E-mail",
 				render: (user) => (
-					<div className="flex min-w-[220px] items-center gap-3">
+					<div className="flex min-w-0 items-center gap-3 sm:min-w-[220px]">
 						<Avatar
 							name={user.nome}
 							tone={
@@ -209,6 +209,7 @@ function UsuariosPage() {
 			{
 				key: "acoes",
 				header: "Ações",
+				isAction: true,
 				render: (user) => (
 					<div className="flex flex-wrap gap-2">
 						<Button
@@ -328,6 +329,7 @@ function UsuariosPage() {
 					</p>
 				) : (
 					<DataTable
+						ariaLabel="Tabela de colaboradores"
 						columns={columns}
 						rows={users}
 						rowKey={(user) => user.id}

@@ -22,7 +22,7 @@ export function Drawer({
 			title={title}
 			description={description}
 			onClose={onClose}
-			className="!ml-auto !mr-0 !flex !h-[calc(100dvh-2rem)] !max-h-none !max-w-[480px] !flex-col !rounded-none"
+			variant="drawer"
 		>
 			{children}
 		</Dialog>

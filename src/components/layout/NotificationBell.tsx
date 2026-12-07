@@ -118,7 +118,7 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
 				aria-label={`Notificações${naoLidas > 0 ? ` (${naoLidas} não lidas)` : ""}`}
 				aria-expanded={aberto}
 				onClick={() => setAberto((valor) => !valor)}
-				className="relative flex size-9 items-center justify-center rounded-lg text-lg text-ink-muted hover:bg-ink-soft hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-primary-500"
+				className="touch-target relative flex size-10 items-center justify-center rounded-lg text-lg text-ink-muted hover:bg-ink-soft hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-primary-500 sm:size-9"
 			>
 				🔔
 				{badge ? (
@@ -137,7 +137,7 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
 			</output>
 
 			{aberto ? (
-				<div className="absolute right-0 top-11 z-40 w-[340px] overflow-hidden rounded-lg border border-line-strong bg-surface shadow-lg">
+				<div className="fixed inset-x-3 top-[calc(3.5rem+env(safe-area-inset-top,0px)+0.5rem)] z-40 flex max-h-[calc(100dvh-6rem)] flex-col overflow-hidden rounded-xl border border-line-strong bg-surface shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[360px] sm:rounded-lg">
 					<div className="flex items-center justify-between border-b border-line px-3 py-2">
 						<p className="text-[13px] font-bold text-ink-strong">
 							Notificações
@@ -195,7 +195,7 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
 
 					{notificacoes.isSuccess &&
 					(notificacoes.data?.items.length ?? 0) > 0 ? (
-						<ul className="max-h-[320px] overflow-y-auto">
+						<ul className="min-h-0 flex-1 overflow-y-auto overscroll-contain sm:max-h-[320px]">
 							{notificacoes.data?.items.map((notificacao) => (
 								<li key={notificacao.id}>
 									<button

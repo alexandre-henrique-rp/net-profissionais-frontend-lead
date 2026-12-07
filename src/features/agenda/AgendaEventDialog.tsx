@@ -370,7 +370,7 @@ export function AgendaEventDialog({
 					<legend className="text-[12px] font-bold text-ink-strong">
 						Prioridade
 					</legend>
-					<div className="mt-2 flex gap-2">
+					<div className="mt-2 grid grid-cols-3 gap-2">
 						{(Object.keys(PRIORITY_LABELS) as AgendaPriority[]).map((valor) => (
 							<label
 								key={valor}
@@ -468,9 +468,9 @@ export function AgendaEventDialog({
 					) : null}
 
 					{people.isPending ? (
-						<p role="status" className="mt-3 text-[12px] text-ink-muted">
+						<output className="mt-3 block text-[12px] text-ink-muted">
 							Carregando participantes…
-						</p>
+						</output>
 					) : null}
 
 					{people.isError ? (
@@ -579,7 +579,7 @@ export function AgendaEventDialog({
 					</p>
 				) : null}
 
-				<div className="flex items-center justify-between gap-2 border-t border-line pt-4">
+				<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
 					{event ? (
 						<Button
 							type="button"
@@ -591,10 +591,10 @@ export function AgendaEventDialog({
 							Excluir evento
 						</Button>
 					) : (
-						<span />
+						<span className="hidden sm:inline" />
 					)}
 
-					<div className="flex gap-2">
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
 						<Button type="button" variant="ghost" onClick={onClose}>
 							Cancelar
 						</Button>
@@ -791,7 +791,7 @@ function AgendaEventDetails({
 								{erro}
 							</p>
 						) : null}
-						<div className="flex justify-end gap-2">
+						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 							<Button
 								type="button"
 								variant="ghost"
@@ -808,7 +808,7 @@ function AgendaEventDetails({
 					</form>
 				) : null}
 
-				<div className="flex justify-between border-t border-line pt-4">
+				<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
 					{completed ? (
 						<p className="text-[12px] text-ink-muted">
 							Evento concluído não pode ser reagendado.

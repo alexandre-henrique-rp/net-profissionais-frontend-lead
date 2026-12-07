@@ -64,11 +64,11 @@ function LoginPage() {
 		<PublicShell hero={<LoginHero />}>
 			<form
 				onSubmit={handleSubmit}
-				className="relative h-[680px] w-full max-w-[500px] overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-[0_10px_28px_rgba(0,0,0,0.14)]"
+				className="relative flex min-h-0 w-full max-w-[500px] flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-[0_10px_28px_rgba(0,0,0,0.14)] sm:min-h-[680px]"
 			>
-				<div className="absolute inset-x-0 top-0 h-1.5 bg-gradient-to-br from-brand-500 to-brand-600" />
+				<div className="h-1.5 w-full shrink-0 bg-gradient-to-br from-brand-500 to-brand-600" />
 
-				<div className="absolute left-4 right-4 top-[38px] flex items-center justify-between sm:left-6 sm:right-9">
+				<div className="flex flex-wrap items-center justify-between gap-2 px-5 pt-6 sm:px-9 sm:pt-8">
 					<div className="flex h-8 items-center gap-[6px]">
 						<img
 							src="/NP07.svg"
@@ -82,12 +82,12 @@ function LoginPage() {
 							className="h-5 w-[116px] object-contain object-left sm:h-[25px] sm:w-[158px]"
 						/>
 					</div>
-					<span className="inline-flex h-[26px] w-[110px] items-center justify-center rounded-full border border-amber-600 bg-amber-100 px-2 text-[9px] font-semibold text-warning-500 sm:px-[10px] sm:text-[10px] dark:bg-amber-950/60 dark:text-amber-300">
+					<span className="inline-flex h-[26px] shrink-0 items-center justify-center rounded-full border border-amber-600 bg-amber-100 px-2.5 text-[9px] font-semibold text-warning-500 sm:px-[10px] sm:text-[10px] dark:bg-amber-950/60 dark:text-amber-300">
 						🔒 Acesso Seguro
 					</span>
 				</div>
 
-				<div className="mx-6 pt-[92px] sm:mx-[47px]">
+				<div className="flex flex-1 flex-col px-5 pb-6 pt-6 sm:px-[47px] sm:pb-9 sm:pt-7">
 					<div>
 						<h2 className="text-2xl font-normal leading-[29px] tracking-tight text-ink-strong">
 							Bem-vindo de volta
@@ -127,7 +127,7 @@ function LoginPage() {
 					</div>
 
 					<div className="mt-5">
-						<div className="mb-2 flex items-center justify-between">
+						<div className="mb-2 flex flex-wrap items-center justify-between gap-2">
 							<label
 								htmlFor="senha-input"
 								className="text-xs font-bold leading-[14px] text-ink-strong"
@@ -162,7 +162,7 @@ function LoginPage() {
 						</p>
 					) : null}
 
-					<div className="mt-5 flex h-[62px] items-start rounded-lg border border-emerald-600 bg-emerald-100 px-[15px] py-[9px] dark:bg-emerald-950/50">
+					<div className="mt-5 flex min-h-[62px] items-start rounded-lg border border-emerald-600 bg-emerald-100 px-[15px] py-[9px] dark:bg-emerald-950/50">
 						<div>
 							<p className="text-[11px] font-bold leading-[14px] text-emerald-700 dark:text-emerald-300">
 								🔒 Conexão Criptografada e Segura

@@ -313,7 +313,186 @@ body {
 	background-color: var(--color-canvas);
 	color: var(--color-ink);
 	font-family: var(--font-sans);
+	overflow-wrap: break-word;
 	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+	text-wrap: balance;
+}
+
+p,
+li {
+	text-wrap: pretty;
+}
+
+img,
+video {
+	max-inline-size: 100%;
+}
+
+:where(a, code) {
+	overflow-wrap: anywhere;
+}
+
+/* Safe-area insets para celulares com notch e barra de gestos */
+.safe-pt {
+	padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-pb {
+	padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+/* Alvos de toque mínimos em telas touch (WCAG 2.5.5) */
+@media (pointer: coarse) {
+	.touch-target {
+		min-block-size: 44px;
+		min-inline-size: 44px;
+	}
+}
+
+/* Topbar global com CSS Grid (áreas nomeadas para mobile, tablet e desktop) */
+.app-topbar-grid {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	grid-template-areas:
+		"brand actions right"
+		"search search search";
+	align-items: center;
+}
+
+.topbar-brand {
+	grid-area: brand;
+}
+
+.topbar-actions {
+	grid-area: actions;
+}
+
+.topbar-search {
+	grid-area: search;
+}
+
+.topbar-right {
+	grid-area: right;
+}
+
+@media (min-width: 768px) {
+	.app-topbar-grid {
+		grid-template-columns: auto auto minmax(180px, 1fr) auto;
+		grid-template-areas: "brand actions search right";
+	}
+}
+
+@media (min-width: 1024px) {
+	.app-topbar-grid {
+		grid-template-columns: 250px auto minmax(220px, 1fr) auto;
+		grid-template-areas: "brand actions search right";
+	}
+}
+
+/* Tabela responsiva orientada ao container (@container) */
+.responsive-table-wrapper {
+	container: table-shell / inline-size;
+	overflow-x: auto;
+	max-inline-size: 100%;
+	overscroll-behavior-x: contain;
+}
+
+@container table-shell (inline-size < 640px) {
+	.responsive-table-wrapper table,
+	.responsive-table-wrapper thead,
+	.responsive-table-wrapper tbody,
+	.responsive-table-wrapper th,
+	.responsive-table-wrapper td,
+	.responsive-table-wrapper tr {
+		display: block;
+	}
+
+	.responsive-table-wrapper thead {
+		display: none;
+	}
+
+	.responsive-table-wrapper tbody {
+		display: grid;
+		gap: 0.75rem;
+		padding: 0.75rem;
+	}
+
+	.responsive-table-wrapper
+		tbody
+		> tr:not([data-group-header="true"]):not(:has(td[colspan])) {
+		display: grid;
+		gap: 0.5rem;
+		border: 1px solid var(--color-line);
+		border-radius: 0.75rem;
+		background: var(--color-surface);
+		padding: 0.875rem;
+	}
+
+	.responsive-table-wrapper tr[data-group-header="true"] {
+		display: block;
+		overflow: hidden;
+		border-radius: 0.5rem;
+	}
+
+	.responsive-table-wrapper tr[data-group-header="true"] th {
+		display: block;
+		width: 100%;
+	}
+
+	.responsive-table-wrapper tr:has(td[colspan]) {
+		display: block;
+	}
+
+	.responsive-table-wrapper td[colspan] {
+		display: block;
+		width: 100%;
+	}
+
+	.responsive-table-wrapper td:not([colspan]) {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		border: 0;
+		padding: 0;
+	}
+
+	.responsive-table-wrapper td[data-label]::before {
+		content: attr(data-label);
+		flex-shrink: 0;
+		font-size: 10px;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--color-ink-muted);
+	}
+
+	.responsive-table-wrapper td:not([colspan]):first-child {
+		flex-direction: column;
+		align-items: flex-start;
+		border-bottom: 1px solid var(--color-line);
+		padding-bottom: 0.5rem;
+	}
+
+	.responsive-table-wrapper td:not([colspan]):first-child::before {
+		display: none;
+	}
+
+	.responsive-table-wrapper td[data-actions="true"] {
+		justify-content: flex-end;
+		border-top: 1px solid var(--color-line);
+		padding-top: 0.625rem;
+	}
+
+	.responsive-table-wrapper td[data-actions="true"]::before {
+		display: none;
+	}
 }
 
 /* Acordeão nativo (<details>) — guia accordion (marcador à esquerda e animação respeitando reduced-motion) */

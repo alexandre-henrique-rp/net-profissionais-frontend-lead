@@ -134,7 +134,7 @@ function NotificationsPage() {
 					{lista.map((notificacao) => (
 						<li
 							key={notificacao.id}
-							className={`flex items-start gap-3 rounded-xl border border-line bg-surface p-3 text-xs ${
+							className={`grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 rounded-xl border border-line bg-surface p-3 text-xs sm:flex sm:items-start ${
 								notificacao.read_at ? "" : "bg-accent-50"
 							}`}
 						>
@@ -152,29 +152,35 @@ function NotificationsPage() {
 									{tempoRelativo(notificacao.created_at)}
 								</p>
 							</div>
-							{notificacao.link ? (
-								<Button
-									size="sm"
-									variant="outline"
-									onClick={() => {
-										if (!notificacao.read_at) marcarLida.mutate(notificacao.id);
-										// biome-ignore lint/style/noNonNullAssertion: link já checado acima
-										void navigate(resolveNotificationLink(notificacao.link!));
-									}}
-								>
-									Abrir
-								</Button>
+							{notificacao.link || !notificacao.read_at ? (
+								<div className="col-span-2 flex flex-wrap justify-end gap-2 sm:col-span-1 sm:shrink-0">
+									{notificacao.link ? (
+										<Button
+											size="sm"
+											variant="outline"
+											onClick={() => {
+												const destino = notificacao.link;
+												if (!destino) return;
+												if (!notificacao.read_at)
+													marcarLida.mutate(notificacao.id);
+												void navigate(resolveNotificationLink(destino));
+											}}
+										>
+											Abrir
+										</Button>
+									) : null}
+									{notificacao.read_at ? null : (
+										<Button
+											size="sm"
+											variant="outline"
+											disabled={marcarLida.isPending}
+											onClick={() => marcarLida.mutate(notificacao.id)}
+										>
+											Marcar como lida
+										</Button>
+									)}
+								</div>
 							) : null}
-							{notificacao.read_at ? null : (
-								<Button
-									size="sm"
-									variant="outline"
-									disabled={marcarLida.isPending}
-									onClick={() => marcarLida.mutate(notificacao.id)}
-								>
-									Marcar como lida
-								</Button>
-							)}
 						</li>
 					))}
 				</ul>

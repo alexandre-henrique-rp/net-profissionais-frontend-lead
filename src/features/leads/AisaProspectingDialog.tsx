@@ -287,12 +287,12 @@ export function AisaProspectingDialog({
 			title="Prospecção de Leads com Aisa"
 			description="Pesquise empresas pela API da Aisa e importe direto para o Pool de Leads."
 			onClose={onClose}
-			className="max-w-[880px]"
+			className="sm:max-w-[880px]"
 		>
 			<div className="grid gap-5">
 				{/* Acordeão de Configurações — fechado por padrão */}
 				<details className="aisa-accordion rounded-xl border border-line bg-canvas">
-					<summary className="cursor-pointer select-none px-4 py-3 text-xs font-bold text-ink-strong">
+					<summary className="cursor-pointer select-none flex-wrap gap-2 px-4 py-3 text-xs font-bold text-ink-strong">
 						<span>Configurações de API (Aisa & Provedor de IA)</span>
 						<span className="ml-auto">
 							{configQuery.isPending ? (
@@ -490,7 +490,7 @@ export function AisaProspectingDialog({
 						</Field>
 					</div>
 
-					<div className="grid gap-3 sm:grid-cols-4">
+					<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 						<Field label="Cidade">
 							<TextInput
 								placeholder="Ex.: Belo Horizonte"
@@ -577,7 +577,7 @@ export function AisaProspectingDialog({
 							</select>
 						</label>
 
-						<label className="flex h-11 cursor-pointer items-center gap-2.5 rounded-md border border-line bg-canvas px-3 text-xs font-semibold text-ink">
+						<label className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border border-line bg-canvas px-3 py-2 text-xs font-semibold text-ink">
 							<input
 								type="checkbox"
 								checked={deepExtract}
@@ -656,7 +656,7 @@ export function AisaProspectingDialog({
 							</div>
 
 							{results.length > 0 ? (
-								<div className="flex flex-wrap items-center gap-2">
+								<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
 									<label className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-ink">
 										<input
 											type="checkbox"
@@ -673,11 +673,12 @@ export function AisaProspectingDialog({
 										placeholder="Categoria interna"
 										value={importSector}
 										onChange={(event) => setImportSector(event.target.value)}
-										className="h-9 w-40 rounded-md border border-line-strong bg-surface px-2.5 text-xs text-ink-strong"
+										className="h-9 w-full rounded-md border border-line-strong bg-surface px-2.5 text-xs text-ink-strong sm:w-40"
 									/>
 									<Button
 										variant="success"
 										size="sm"
+										className="w-full sm:w-auto"
 										disabled={selectedKeys.size === 0 || importLeads.isPending}
 										onClick={() => void handleImport(Array.from(selectedKeys))}
 									>
@@ -762,7 +763,7 @@ export function AisaProspectingDialog({
 													</div>
 												</label>
 
-												<div className="flex shrink-0 items-center gap-2">
+												<div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0 sm:flex-nowrap">
 													<input
 														type="text"
 														aria-label={`CNPJ de ${lead.companyName}`}
@@ -776,7 +777,7 @@ export function AisaProspectingDialog({
 																[key]: maskCnpj(event.target.value),
 															}))
 														}
-														className="h-9 w-40 rounded-md border border-line-strong bg-canvas px-2.5 text-xs text-ink-strong"
+														className="h-9 min-w-0 flex-1 rounded-md border border-line-strong bg-canvas px-2.5 text-xs text-ink-strong sm:w-40 sm:flex-none"
 													/>
 													<Button
 														size="sm"

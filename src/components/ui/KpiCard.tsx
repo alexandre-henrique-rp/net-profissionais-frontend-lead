@@ -53,7 +53,7 @@ export function KpiCard({
 
 	return (
 		<div
-			className={`min-h-[124px] rounded-xl border p-4 shadow-xs transition-shadow hover:shadow-sm ${borderClassName} ${bgClassName}`}
+			className={`min-h-[124px] min-w-0 rounded-xl border p-4 shadow-xs transition-shadow hover:shadow-sm ${borderClassName} ${bgClassName}`}
 		>
 			<div className="flex items-start justify-between gap-3">
 				<p className="text-[10px] font-bold tracking-wider text-ink-dim uppercase">
@@ -76,7 +76,7 @@ export function KpiCard({
 				) : null}
 			</div>
 			<p
-				className={`mt-1 text-[23px] font-black leading-tight tracking-tight ${valueClassName}`}
+				className={`mt-1 break-words text-xl leading-tight font-black tracking-tight sm:text-[23px] ${valueClassName}`}
 			>
 				{value}
 			</p>

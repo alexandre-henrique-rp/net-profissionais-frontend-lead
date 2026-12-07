@@ -171,7 +171,7 @@ export function StageManagerDialog({
 					: "As colunas do padrão são da corporação; as suas ficam só com você."
 			}
 			onClose={onClose}
-			className="!max-w-[640px]"
+			className="sm:!max-w-[640px]"
 		>
 			<div className="grid gap-4">
 				{formError ? (
@@ -187,46 +187,50 @@ export function StageManagerDialog({
 					{(colunas ?? []).map((coluna) => (
 						<li
 							key={coluna.id}
-							className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5"
+							className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2.5"
 						>
-							<span
-								aria-hidden="true"
-								className="size-2.5 shrink-0 rounded-sm"
-								style={{ backgroundColor: coluna.color_hex }}
-							/>
-							<span className="flex-1 text-[13px] font-bold text-ink-strong">
-								{coluna.name}
-							</span>
-							{coluna.canonical_code ? (
-								<span className="rounded bg-accent-50 px-2 py-0.5 text-[10px] font-bold text-accent-500">
-									{"padrão"}
+							<div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+								<span
+									aria-hidden="true"
+									className="size-2.5 shrink-0 rounded-sm"
+									style={{ backgroundColor: coluna.color_hex }}
+								/>
+								<span className="min-w-0 truncate text-[13px] font-bold text-ink-strong">
+									{coluna.name}
 								</span>
-							) : (
-								<span className="rounded bg-success-50 px-2 py-0.5 text-[10px] font-bold text-success-600">
-									só minha
-								</span>
-							)}
-							{isPattern ? (
-								<span className="text-[10px] text-ink-muted">
-									{coluna.code}
-								</span>
-							) : null}
-							<Button
-								size="sm"
-								variant="outline"
-								onClick={() => rename(coluna)}
-							>
-								Editar
-							</Button>
-							<Button
-								size="sm"
-								variant="ghost"
-								className="text-brand-600 hover:underline"
-								disabled={pending}
-								onClick={() => remove(coluna)}
-							>
-								Excluir
-							</Button>
+								{coluna.canonical_code ? (
+									<span className="rounded bg-accent-50 px-2 py-0.5 text-[10px] font-bold text-accent-500">
+										{"padrão"}
+									</span>
+								) : (
+									<span className="rounded bg-success-50 px-2 py-0.5 text-[10px] font-bold text-success-600">
+										só minha
+									</span>
+								)}
+								{isPattern ? (
+									<span className="text-[10px] text-ink-muted">
+										{coluna.code}
+									</span>
+								) : null}
+							</div>
+							<div className="flex shrink-0 items-center gap-1.5">
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => rename(coluna)}
+								>
+									Editar
+								</Button>
+								<Button
+									size="sm"
+									variant="ghost"
+									className="text-brand-600 hover:underline"
+									disabled={pending}
+									onClick={() => remove(coluna)}
+								>
+									Excluir
+								</Button>
+							</div>
 						</li>
 					))}
 					{(colunas ?? []).length === 0 ? (
@@ -307,7 +311,7 @@ export function StageManagerDialog({
 						</div>
 					</div>
 
-					<div className="flex justify-end gap-2">
+					<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 						<Button type="button" variant="ghost" onClick={onClose}>
 							Fechar
 						</Button>
