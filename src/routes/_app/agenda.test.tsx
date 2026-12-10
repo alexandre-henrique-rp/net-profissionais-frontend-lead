@@ -21,14 +21,18 @@ describe("agenda compartilhada", () => {
 		});
 	});
 
-	it("@spec:AC-262 mostra o evento do time com a cor do dono", async () => {
+	it("@spec:AC-262 mostra o evento com horário, título, participantes, prévia da descrição e cor do dono", async () => {
 		installApiMock();
 		renderRoute("/agenda?view=semana&date=2026-11-28");
 
 		expect(
 			await screen.findByText("Reunião com Solar Villa"),
 		).toBeInTheDocument();
-		expect(await screen.findByText("Ana Vendedora")).toBeInTheDocument();
+		expect(screen.getByText("14:00 – 15:00")).toBeInTheDocument();
+		expect(
+			screen.getByText(/Alexandre Henrique, Ana Vendedora/),
+		).toBeInTheDocument();
+		expect(screen.getByText("Apresentação da proposta")).toBeInTheDocument();
 	});
 
 	it("@spec:AC-287 a visão de dia mostra só o dia escolhido", async () => {
@@ -43,17 +47,18 @@ describe("agenda compartilhada", () => {
 		expect(screen.queryByText("dom")).not.toBeInTheDocument();
 	});
 
-	it("@spec:AC-285 o período sem evento mostra a agenda vazia com a linha do tempo", async () => {
+	it("@spec:AC-285 o período sem evento mantém os dias sem linhas de horário nem timeline", async () => {
 		installApiMock({
 			"GET /agenda": () => ({ body: { success: true, data: [] } }),
 		});
 		renderRoute("/agenda?view=semana&date=2026-11-28");
 
-		// A agenda vazia é a **própria grade**: a linha do tempo (a coluna de
-		// horários, das 06:00 às 22:00) continua desenhada — a tela não
-		// substitui o calendário por um cartão.
-		expect(await screen.findByText("06:00")).toBeInTheDocument();
-		expect(screen.getByText("22:00")).toBeInTheDocument();
+		expect(
+			await screen.findByRole("button", { name: "Selecionar sáb. 28" }),
+		).toBeInTheDocument();
+		expect(screen.queryByText("06:00")).not.toBeInTheDocument();
+		expect(screen.queryByText("22:00")).not.toBeInTheDocument();
+		expect(screen.queryByTestId("agenda-now")).not.toBeInTheDocument();
 
 		// A ação de criar fica no cabeçalho — e **uma vez só**.
 		expect(
@@ -63,8 +68,10 @@ describe("agenda compartilhada", () => {
 			1,
 		);
 
-		// E dá para marcar o evento direto numa faixa da grade.
-		fireEvent.click(screen.getByRole("button", { name: "2026-11-28 10:00" }));
+		// E dá para marcar o evento direto na coluna do dia.
+		fireEvent.click(
+			screen.getByRole("button", { name: "Agendar em 2026-11-28" }),
+		);
 		expect(
 			await screen.findByRole("heading", { name: "Novo evento" }),
 		).toBeInTheDocument();
@@ -106,7 +113,7 @@ describe("agenda compartilhada", () => {
 		).toBeInTheDocument();
 	});
 
-	it("@spec:AC-293 dois eventos no mesmo horário ficam lado a lado", async () => {
+	it("@spec:AC-293 dois eventos no mesmo horário ficam visíveis na coluna sem sobreposição", async () => {
 		installApiMock({
 			"GET /agenda": () => ({
 				body: {
@@ -115,7 +122,7 @@ describe("agenda compartilhada", () => {
 						{
 							id: "evt-1",
 							title: "Reunião com Solar Villa",
-							description: null,
+							description: "Proposta inicial",
 							location: null,
 							// 14:00–15:00 (fuso do produto)
 							starts_at: "2026-11-28T17:00:00.000Z",
@@ -125,12 +132,13 @@ describe("agenda compartilhada", () => {
 								name: "Ana Vendedora",
 								color_hex: "#4f46e5",
 							},
+							participants: [],
 							tenant_lead_id: null,
 						},
 						{
 							id: "evt-2",
 							title: "Align com o time",
-							description: null,
+							description: "Alinhamento semanal",
 							location: null,
 							// 14:30–15:30 — se sobrepõe ao primeiro
 							starts_at: "2026-11-28T17:30:00.000Z",
@@ -140,6 +148,7 @@ describe("agenda compartilhada", () => {
 								name: "Carlos Dias",
 								color_hex: "#059669",
 							},
+							participants: [],
 							tenant_lead_id: null,
 						},
 					],
@@ -151,24 +160,25 @@ describe("agenda compartilhada", () => {
 		const primeiro = await screen.findByText("Reunião com Solar Villa");
 		const segundo = await screen.findByText("Align com o time");
 
-		// Os dois existem (nenhum tapa o outro) e dividem a coluna ao meio.
 		const blocoPrimeiro = primeiro.closest("button") as HTMLElement;
 		const blocoSegundo = segundo.closest("button") as HTMLElement;
 
 		expect(blocoPrimeiro).toBeInTheDocument();
 		expect(blocoSegundo).toBeInTheDocument();
-		expect(blocoPrimeiro.style.width).toBe(blocoSegundo.style.width);
-		expect(blocoPrimeiro.style.width).toContain("50%");
-		expect(blocoPrimeiro.style.left).not.toBe(blocoSegundo.style.left);
+		expect(blocoPrimeiro.parentElement).toBe(blocoSegundo.parentElement);
+		expect(blocoPrimeiro.style.position).not.toBe("absolute");
+		expect(blocoSegundo.style.position).not.toBe("absolute");
 	});
 
-	it("@spec:AC-294 a grade cobre das 06:00 às 22:00", async () => {
+	it("@spec:AC-294 a janela de horários do modal continua das 06:00 às 22:00 sem linhas na grade", async () => {
 		installApiMock();
 		renderRoute("/agenda?view=semana&date=2026-11-28");
 
-		// A primeira hora é a das 06:00 e a última é a das 22:00.
-		expect(await screen.findByText("06:00")).toBeInTheDocument();
-		expect(screen.getByText("22:00")).toBeInTheDocument();
+		expect(
+			await screen.findByText("Reunião com Solar Villa"),
+		).toBeInTheDocument();
+		expect(screen.queryByText("06:00")).not.toBeInTheDocument();
+		expect(screen.queryByText("22:00")).not.toBeInTheDocument();
 
 		// O formulário do evento só aceita horários dentro da janela.
 		fireEvent.click(screen.getByRole("button", { name: "+ Novo evento" }));

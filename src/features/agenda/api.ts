@@ -14,6 +14,9 @@ import { apiFetch } from "#/lib/api";
 export const AGENDA_TIMEZONE =
 	Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 
+/** Limite máximo de caracteres da descrição/observação do evento. */
+export const AGENDA_DESCRIPTION_MAX_LENGTH = 500;
+
 /** Duração padrão de um evento novo, em minutos. */
 export const DEFAULT_EVENT_MINUTES = 30;
 
@@ -90,7 +93,7 @@ export interface AgendaEvent {
 
 export interface AgendaEventInput {
 	title: string;
-	description?: string;
+	description?: string | null;
 	location?: string | null;
 	video_url?: string | null;
 	priority?: AgendaPriority;
@@ -99,6 +102,15 @@ export interface AgendaEventInput {
 	ends_at: string;
 	tenant_lead_id?: string;
 	participant_ids?: string[];
+}
+
+/** Lista formatada dos participantes do evento (cai no dono se vier vazia). */
+export function formatEventParticipants(
+	event: Pick<AgendaEvent, "participants" | "owner">,
+): string {
+	return event.participants.length > 0
+		? event.participants.map((participant) => participant.name).join(", ")
+		: event.owner.name;
 }
 
 /** Chave de cache da agenda — o período entra na chave. */

@@ -324,10 +324,7 @@ function AgendaPage() {
 					<AgendaGrid
 						events={visiveis}
 						days={dias}
-						showNow
-						onEventDrop={(event, day, minutes) =>
-							reagendar(event, day, minutes)
-						}
+						onEventDrop={(event, day) => reagendar(event, day)}
 						selectedDate={diaAtual}
 						onDayClick={(day) => {
 							void navigate({ search: { view, date: day } });
@@ -357,8 +354,8 @@ function AgendaPage() {
 			/>
 
 			<p className="mt-3 text-[11px] text-ink-subtle">
-				Destaque = dia selecionado · linha do agora só no dia de hoje · cinza =
-				evento encerrado
+				Destaque = dia selecionado · cinza = evento encerrado · verde = evento
+				concluído
 			</p>
 		</div>
 	);

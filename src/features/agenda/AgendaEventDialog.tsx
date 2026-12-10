@@ -1,11 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { type FormEvent, type ReactNode, useEffect, useState } from "react";
+import {
+	type FormEvent,
+	type ReactNode,
+	useEffect,
+	useId,
+	useState,
+} from "react";
 import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
 import { sessionQueryOptions } from "#/lib/session";
 import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
+	AGENDA_DESCRIPTION_MAX_LENGTH,
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	type AgendaEventInput,
@@ -183,6 +190,7 @@ export function AgendaEventDialog({
 	const [leadId, setLeadId] = useState("");
 	const [participantIds, setParticipantIds] = useState<string[]>([]);
 	const [formError, setFormError] = useState<string | null>(null);
+	const descriptionId = useId();
 
 	useEffect(() => {
 		if (!open) return;
@@ -282,9 +290,16 @@ export function AgendaEventDialog({
 			return;
 		}
 
+		if (description.trim().length > AGENDA_DESCRIPTION_MAX_LENGTH) {
+			setFormError(
+				`A descrição pode ter no máximo ${AGENDA_DESCRIPTION_MAX_LENGTH} caracteres.`,
+			);
+			return;
+		}
+
 		const payload: AgendaEventInput = {
 			title: title.trim(),
-			...(description.trim() ? { description: description.trim() } : {}),
+			description: description.trim() || null,
 			location: location.trim() || null,
 			video_url: videoLink,
 			priority,
@@ -358,13 +373,39 @@ export function AgendaEventDialog({
 					/>
 				</Field>
 
-				<Field label="Descrição">
-					<TextInput
+				<div>
+					<label
+						htmlFor={descriptionId}
+						className="mb-1.5 block text-[12px] font-bold text-ink-strong"
+					>
+						Descrição / Observações
+					</label>
+					<textarea
+						id={descriptionId}
+						rows={4}
+						maxLength={AGENDA_DESCRIPTION_MAX_LENGTH}
 						value={description}
 						onChange={(event) => setDescription(event.target.value)}
-						placeholder="Apresentação da proposta comercial"
+						placeholder="Apresentação da proposta comercial, pauta ou observações (máx. 500 caracteres)"
+						className={`min-h-24 w-full resize-y rounded-md border bg-canvas px-4 py-2.5 text-[13px] font-medium text-ink-strong outline-none transition-colors placeholder:font-normal placeholder:text-ink-muted focus:border-accent-500 ${
+							description.length > AGENDA_DESCRIPTION_MAX_LENGTH
+								? "border-brand-500"
+								: "border-line-strong"
+						}`}
 					/>
-				</Field>
+					<div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+						<span>Visível no card e nos detalhes do agendamento.</span>
+						<span
+							className={
+								description.length >= AGENDA_DESCRIPTION_MAX_LENGTH
+									? "font-semibold text-warning-500"
+									: undefined
+							}
+						>
+							{description.length}/{AGENDA_DESCRIPTION_MAX_LENGTH} caracteres
+						</span>
+					</div>
+				</div>
 
 				<fieldset className="min-w-0">
 					<legend className="text-[12px] font-bold text-ink-strong">
@@ -712,7 +753,9 @@ function AgendaEventDetails({
 							<dt className="text-[11px] font-bold text-ink-muted uppercase">
 								Descrição
 							</dt>
-							<dd className="mt-0.5">{event.description}</dd>
+							<dd className="mt-0.5 whitespace-pre-line break-words">
+								{event.description}
+							</dd>
 						</div>
 					) : null}
 

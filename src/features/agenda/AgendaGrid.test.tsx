@@ -33,7 +33,6 @@ function grade(events: AgendaEventWithDay[]) {
 			days={["2026-11-27", "2026-11-28"]}
 			events={events}
 			selectedDate="2026-11-27"
-			showNow
 		/>,
 	);
 }
@@ -43,7 +42,7 @@ afterEach(() => {
 });
 
 describe("AgendaGrid — seleção e relógio", () => {
-	it("@spec:AC-301 destaca a seleção e mantém a linha do agora no dia real", () => {
+	it("@spec:AC-301 destaca a seleção e não exibe linhas de horário nem timeline", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(AGORA));
 		grade([]);
@@ -54,10 +53,61 @@ describe("AgendaGrid — seleção e relógio", () => {
 		expect(
 			screen.getByRole("button", { name: "Selecionar sáb. 28" }),
 		).toHaveAttribute("aria-pressed", "false");
-		expect(screen.getByTestId("agenda-now").parentElement).toHaveAttribute(
-			"data-day",
-			"2026-11-28",
+		expect(screen.queryByTestId("agenda-now")).not.toBeInTheDocument();
+		expect(screen.queryByText("06:00")).not.toBeInTheDocument();
+		expect(screen.queryByText("22:00")).not.toBeInTheDocument();
+	});
+
+	it("exibe horário de início e fim, título, participantes e prévia da descrição no card", () => {
+		const completo: AgendaEventWithDay = {
+			...evento(
+				"detalhado",
+				"2099-11-28T17:00:00.000Z",
+				"2099-11-28T18:30:00.000Z",
+			),
+			day: "2099-11-28",
+			title: "Apresentação Comercial",
+			description: "Revisar proposta anual e condições de pagamento",
+			participants: [
+				{
+					id: "owner-1",
+					name: "Ana Vendedora",
+					color_hex: "#4f46e5",
+					operational_role: "VENDEDOR",
+				},
+				{
+					id: "admin-1",
+					name: "Carlos Gestor",
+					color_hex: "#2563eb",
+					operational_role: "ADMIN",
+				},
+			],
+		};
+
+		const { unmount } = render(
+			<AgendaGrid days={["2099-11-28"]} events={[completo]} />,
 		);
+
+		expect(screen.getByText("14:00 – 15:30")).toBeInTheDocument();
+		expect(screen.getByText("Apresentação Comercial")).toBeInTheDocument();
+		expect(
+			screen.getByText(/Ana Vendedora, Carlos Gestor/),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Revisar proposta anual e condições de pagamento"),
+		).toBeInTheDocument();
+		unmount();
+
+		render(<AgendaMonth monthStart="2099-11-01" events={[completo]} />);
+
+		expect(screen.getByText("14:00–15:30")).toBeInTheDocument();
+		expect(screen.getByText("Apresentação Comercial")).toBeInTheDocument();
+		expect(
+			screen.getByText("Ana Vendedora, Carlos Gestor"),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText("Revisar proposta anual e condições de pagamento"),
+		).toBeInTheDocument();
 	});
 
 	it("@spec:AC-303 diferencia encerrado, em andamento e futuro sem bloquear o clique", () => {
@@ -287,7 +337,7 @@ describe("AgendaGrid — concluído não arrasta", () => {
 		};
 		const onEventDrop = vi.fn();
 
-		const { unmount } = render(
+		const { container, unmount } = render(
 			<AgendaGrid
 				days={["2099-11-28"]}
 				events={[concluido, livre]}
@@ -304,8 +354,10 @@ describe("AgendaGrid — concluído não arrasta", () => {
 			"true",
 		);
 
-		const celula = screen.getByLabelText("2099-11-28 09:00");
-		fireEvent.drop(celula, {
+		const coluna = container.querySelector(
+			'[data-day="2099-11-28"]',
+		) as HTMLElement;
+		fireEvent.drop(coluna, {
 			dataTransfer: { getData: () => "c" },
 		});
 		expect(onEventDrop).not.toHaveBeenCalled();

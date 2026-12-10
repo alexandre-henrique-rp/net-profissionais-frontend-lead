@@ -140,6 +140,67 @@ describe("Modal de evento da agenda", () => {
 		).toBeInTheDocument();
 	});
 
+	it("inclui descrição/observação com contador e limite máximo de 500 caracteres", async () => {
+		const api = installApiMock({
+			"POST /agenda": () => ({
+				status: 201,
+				body: { success: true, data: EVENTO },
+			}),
+		});
+		renderDialog();
+
+		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		const campoDescricao = within(dialog).getByLabelText(
+			"Descrição / Observações",
+		);
+		expect(campoDescricao).toHaveAttribute("maxLength", "500");
+		expect(within(dialog).getByText("0/500 caracteres")).toBeInTheDocument();
+
+		fireEvent.change(within(dialog).getByLabelText("Título"), {
+			target: { value: "Reunião de alinhamento" },
+		});
+		fireEvent.change(campoDescricao, {
+			target: { value: "x".repeat(501) },
+		});
+		expect(within(dialog).getByText("501/500 caracteres")).toBeInTheDocument();
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Criar evento" }),
+		);
+		expect(
+			await within(dialog).findByText(
+				"A descrição pode ter no máximo 500 caracteres.",
+			),
+		).toBeInTheDocument();
+		expect(
+			api.calls.some(
+				(call) => call.method === "POST" && call.path === "/agenda",
+			),
+		).toBe(false);
+
+		const textoValido = "Apresentar proposta comercial e revisar cronograma.";
+		fireEvent.change(campoDescricao, {
+			target: { value: textoValido },
+		});
+		expect(
+			within(dialog).getByText(`${textoValido.length}/500 caracteres`),
+		).toBeInTheDocument();
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Criar evento" }),
+		);
+
+		await waitFor(() => {
+			const criacao = api.calls.find(
+				(call) => call.method === "POST" && call.path === "/agenda",
+			);
+			expect(criacao?.body).toMatchObject({
+				title: "Reunião de alinhamento",
+				description: textoValido,
+			});
+		});
+	});
+
 	it("@spec:AC-296 mantém o horário de São Paulo ao editar", async () => {
 		const api = installApiMock({
 			"PATCH /agenda/:id": () => ({

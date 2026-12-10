@@ -3,10 +3,12 @@ import {
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	COMPLETED_CARD_CLASSES,
+	formatEventParticipants,
 	isCompletedAgendaEvent,
 	lastDayOfMonth,
 	PRIORITY_CARD_CLASSES,
 	priorityInk,
+	timeInDay,
 } from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
@@ -129,6 +131,12 @@ export function AgendaMonth({
 										{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
 											const encerrado = isPastAgendaEvent(event, agora);
 											const concluido = isCompletedAgendaEvent(event);
+											const tinta = concluido
+												? null
+												: priorityInk(event.priority);
+											const horario = `${timeInDay(event.starts_at)}–${timeInDay(event.ends_at)}`;
+											const participantes = formatEventParticipants(event);
+											const previaDescricao = event.description?.trim() ?? "";
 
 											return (
 												<button
@@ -143,25 +151,58 @@ export function AgendaMonth({
 													}}
 													onClick={() => onEventClick?.(event)}
 													data-priority={event.priority}
-													className={`mt-0.5 flex w-full items-center gap-1 truncate rounded-sm border px-1 text-left text-[10px] hover:underline ${
+													className={`mt-1 flex w-full flex-col gap-0.5 rounded-sm border px-1.5 py-1 text-left text-[10px] hover:underline ${
 														concluido
 															? `${COMPLETED_CARD_CLASSES} text-ink-strong ${encerrado ? "opacity-60" : ""}`
 															: encerrado
-																? "border-transparent text-ink-muted"
-																: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${priorityInk(event.priority)?.title ?? "text-ink"}`
+																? "border-grid-strong bg-ink-soft text-ink-muted"
+																: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${tinta?.title ?? "text-ink"}`
 													}`}
 												>
-													<span
-														aria-hidden="true"
-														className="size-1.5 shrink-0 rounded-full"
-														style={{
-															backgroundColor:
+													<span className="flex w-full items-center gap-1">
+														<span
+															aria-hidden="true"
+															className="size-1.5 shrink-0 rounded-full"
+															style={{
+																backgroundColor:
+																	encerrado && !concluido
+																		? "var(--color-ink-subtle)"
+																		: event.owner.color_hex,
+															}}
+														/>
+														<span
+															className={`shrink-0 font-bold ${
 																encerrado && !concluido
-																	? "var(--color-ink-subtle)"
-																	: event.owner.color_hex,
-														}}
-													/>
-													<span className="truncate">{event.title}</span>
+																	? "text-ink-muted"
+																	: (tinta?.muted ?? "text-ink-muted")
+															}`}
+														>
+															{horario}
+														</span>
+														<span className="min-w-0 flex-1 truncate font-bold">
+															{event.title}
+														</span>
+													</span>
+													<span
+														className={`block w-full truncate text-[9px] ${
+															encerrado && !concluido
+																? "text-ink-subtle"
+																: (tinta?.muted ?? "text-ink-muted")
+														}`}
+													>
+														{participantes}
+													</span>
+													{previaDescricao ? (
+														<span
+															className={`line-clamp-1 block w-full text-[9px] ${
+																encerrado && !concluido
+																	? "text-ink-subtle"
+																	: (tinta?.muted ?? "text-ink-muted")
+															}`}
+														>
+															{previaDescricao}
+														</span>
+													) : null}
 												</button>
 											);
 										})}
