@@ -78,14 +78,14 @@ export function AgendaMonth({
 			// biome-ignore lint/a11y/noNoninteractiveTabindex: calendário rolável horizontalmente por teclado no mobile
 			tabIndex={0}
 			aria-label="Calendário mensal da agenda"
-			className="flex min-h-0 flex-1 flex-col overflow-x-auto overscroll-x-contain rounded-lg border border-grid-strong bg-surface"
+			className="flex min-h-0 flex-1 flex-col overflow-x-auto overscroll-x-contain rounded-xl border border-line bg-surface"
 		>
 			<div className="flex min-h-0 min-w-[560px] flex-1 flex-col sm:min-w-0">
-				<div className="grid h-11 shrink-0 grid-cols-7 border-b border-grid bg-surface">
+				<div className="grid h-10 shrink-0 grid-cols-7 border-b border-line/70 bg-surface">
 					{DIAS_DA_SEMANA.map((dia) => (
 						<div
 							key={dia}
-							className="px-2 py-3 text-center text-[11px] font-bold text-ink-muted"
+							className="px-3 py-2.5 text-left text-[11px] font-semibold capitalize text-ink-muted"
 						>
 							{dia}
 						</div>
@@ -102,8 +102,8 @@ export function AgendaMonth({
 							// biome-ignore lint/a11y/noStaticElementInteractions: alvo de soltar do arrastar-e-soltar; o reagendamento por teclado é o botão "Reagendar" do evento
 							<div
 								key={chave}
-								className={`min-h-[84px] border-r border-b border-grid p-1.5 last:border-r-0 sm:min-h-0 ${
-									dia === hoje ? "bg-today" : ""
+								className={`min-h-[84px] border-r border-b border-line/70 p-2 last:border-r-0 sm:min-h-0 ${
+									dia === hoje ? "bg-today/35" : ""
 								}`}
 								onDragOver={(drag) => {
 									if (dia && onEventDrop) drag.preventDefault();
@@ -121,12 +121,16 @@ export function AgendaMonth({
 							>
 								{dia ? (
 									<>
-										<p
-											className={`text-[11px] font-bold ${
-												dia === hoje ? "text-accent-500" : "text-ink-strong"
-											}`}
-										>
-											{Number(dia.slice(-2))}
+										<p className="mb-1">
+											<span
+												className={`inline-flex size-6 items-center justify-center rounded-md text-[12px] font-bold ${
+													dia === hoje
+														? "bg-primary-500 text-white"
+														: "text-ink-strong"
+												}`}
+											>
+												{Number(dia.slice(-2))}
+											</span>
 										</p>
 										{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
 											const encerrado = isPastAgendaEvent(event, agora);
@@ -151,11 +155,11 @@ export function AgendaMonth({
 													}}
 													onClick={() => onEventClick?.(event)}
 													data-priority={event.priority}
-													className={`mt-1 flex w-full flex-col gap-0.5 rounded-sm border px-1.5 py-1 text-left text-[10px] hover:underline ${
+													className={`mt-1 flex w-full flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left text-[10px] hover:underline ${
 														concluido
 															? `${COMPLETED_CARD_CLASSES} text-ink-strong ${encerrado ? "opacity-60" : ""}`
 															: encerrado
-																? "border-grid-strong bg-ink-soft text-ink-muted"
+																? "border-line bg-ink-soft text-ink-muted"
 																: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${tinta?.title ?? "text-ink"}`
 													}`}
 												>

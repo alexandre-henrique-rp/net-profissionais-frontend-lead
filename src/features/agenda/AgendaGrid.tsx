@@ -47,6 +47,19 @@ export function rotuloDiaCurto(dia: string): string {
 	return `${semana} ${numero}`;
 }
 
+/** Divide `YYYY-MM-DD` em dia da semana curto (sem ponto) e número sem zero à esquerda. */
+export function partesDoDia(dia: string): { semana: string; numero: string } {
+	const data = new Date(`${dia}T12:00:00Z`);
+	const semana = new Intl.DateTimeFormat("pt-BR", {
+		timeZone: "UTC",
+		weekday: "short",
+	})
+		.format(data)
+		.replace(/\.$/, "");
+
+	return { semana, numero: String(data.getUTCDate()) };
+}
+
 export interface AgendaGridProps {
 	/** Eventos já filtrados para os dias exibidos. */
 	events: AgendaEventWithDay[];
@@ -88,29 +101,43 @@ export function AgendaGrid({
 			aria-label={
 				days.length > 1 ? "Grade semanal da agenda" : "Grade diária da agenda"
 			}
-			className="overflow-x-auto overscroll-x-contain rounded-lg border border-grid-strong bg-surface"
+			className="overflow-x-auto overscroll-x-contain rounded-xl border border-line bg-surface"
 		>
 			<div className={days.length > 1 ? "min-w-[840px]" : "w-full"}>
 				<div
-					className="grid h-11 border-b border-grid bg-surface"
+					className="grid border-b border-line/70 bg-surface"
 					style={{
 						gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))`,
 					}}
 				>
-					{days.map((day) => (
-						<button
-							key={day}
-							type="button"
-							aria-label={`Selecionar ${rotuloDiaCurto(day)}`}
-							aria-pressed={day === selectedDate}
-							onClick={() => onDayClick?.(day)}
-							className={`border-r border-grid px-2 py-2 text-center text-[12px] font-bold outline-none last:border-r-0 hover:bg-canvas focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-500 ${
-								day === selectedDate ? "text-accent-500" : "text-ink-strong"
-							}`}
-						>
-							{rotuloDiaCurto(day)}
-						</button>
-					))}
+					{days.map((day) => {
+						const { semana, numero } = partesDoDia(day);
+						const selecionado = day === selectedDate;
+
+						return (
+							<button
+								key={day}
+								type="button"
+								aria-label={`Selecionar ${rotuloDiaCurto(day)}`}
+								aria-pressed={selecionado}
+								onClick={() => onDayClick?.(day)}
+								className="flex flex-col items-start gap-1.5 border-r border-line/70 px-3 py-2.5 text-left outline-none transition-colors last:border-r-0 hover:bg-canvas/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-500"
+							>
+								<span className="text-[11px] font-semibold capitalize text-ink-muted">
+									{semana}
+								</span>
+								<span
+									className={`inline-flex size-8 items-center justify-center rounded-lg text-lg leading-none font-bold ${
+										selecionado
+											? "bg-primary-500 text-white shadow-xs"
+											: "text-ink-strong"
+									}`}
+								>
+									{numero}
+								</span>
+							</button>
+						);
+					})}
 				</div>
 
 				<div
@@ -131,8 +158,8 @@ export function AgendaGrid({
 							<div
 								key={day}
 								data-day={day}
-								className={`flex min-h-[340px] flex-col gap-2 border-r border-grid p-2 last:border-r-0 ${
-									day === selectedDate ? "bg-today" : ""
+								className={`flex min-h-[340px] flex-col gap-2.5 border-r border-line/70 p-2.5 last:border-r-0 ${
+									day === selectedDate ? "bg-today/35" : ""
 								}`}
 								onDragOver={(drag) => {
 									if (onEventDrop) drag.preventDefault();
@@ -173,11 +200,11 @@ export function AgendaGrid({
 											}}
 											onClick={() => onEventClick?.(evento)}
 											data-priority={evento.priority}
-											className={`flex w-full flex-col gap-1 rounded-md border px-2.5 py-2 text-left shadow-xs transition-colors ${
+											className={`flex w-full flex-col gap-1 rounded-lg border px-3 py-2.5 text-left shadow-xs transition-colors ${
 												concluido
 													? `${COMPLETED_CARD_CLASSES} ${encerrado ? "opacity-60" : ""}`
 													: encerrado
-														? "border-grid-strong bg-ink-soft hover:border-ink-muted"
+														? "border-line bg-ink-soft hover:border-ink-muted"
 														: PRIORITY_CARD_CLASSES[evento.priority ?? "NORMAL"]
 											}`}
 											style={{
@@ -222,6 +249,39 @@ export function AgendaGrid({
 													{previaDescricao}
 												</span>
 											) : null}
+											{(evento.subtasks_count ?? 0) > 0 ||
+											(evento.comments_count ?? 0) > 0 ||
+											(evento.attachments_count ?? 0) > 0 ? (
+												<span
+													className={`mt-0.5 flex flex-wrap items-center gap-2.5 text-[10px] font-semibold ${
+														encerrado && !concluido
+															? "text-ink-subtle"
+															: (tinta?.muted ?? "text-ink-muted")
+													}`}
+												>
+													{(evento.subtasks_count ?? 0) > 0 ? (
+														<span
+															title={`${evento.subtasks_count} subtarefa(s)`}
+														>
+															☑ {evento.subtasks_count}
+														</span>
+													) : null}
+													{(evento.comments_count ?? 0) > 0 ? (
+														<span
+															title={`${evento.comments_count} comentário(s)`}
+														>
+															💬 {evento.comments_count}
+														</span>
+													) : null}
+													{(evento.attachments_count ?? 0) > 0 ? (
+														<span
+															title={`${evento.attachments_count} arquivo(s)`}
+														>
+															📎 {evento.attachments_count}
+														</span>
+													) : null}
+												</span>
+											) : null}
 										</button>
 									);
 								})}
@@ -231,13 +291,15 @@ export function AgendaGrid({
 										type="button"
 										aria-label={`Agendar em ${day}`}
 										onClick={() => onSlotClick(day)}
-										className={
-											doDia.length === 0
-												? "flex flex-1 items-center justify-center rounded-md border border-dashed border-grid-strong px-2 py-4 text-[11px] font-semibold text-ink-muted transition-colors hover:border-accent-500 hover:bg-canvas hover:text-accent-500"
-												: "mt-auto rounded-md border border-dashed border-grid px-2 py-1.5 text-[11px] font-semibold text-ink-muted transition-colors hover:border-accent-500 hover:bg-canvas hover:text-accent-500"
-										}
+										className="mt-1 inline-flex items-center gap-1.5 self-start rounded-md px-1.5 py-1 text-left text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong"
 									>
-										{doDia.length === 0 ? "+ Agendar neste dia" : "+ Agendar"}
+										<span
+											aria-hidden="true"
+											className="text-[14px] leading-none"
+										>
+											+
+										</span>
+										<span>Adicionar agendamento</span>
 									</button>
 								) : null}
 							</div>

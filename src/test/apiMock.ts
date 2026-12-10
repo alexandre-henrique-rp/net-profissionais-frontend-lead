@@ -838,6 +838,8 @@ export function defaultHandlers(): Record<string, MockHandler> {
 			envelope({ ...LEAD_TASKS[0], done_at: new Date().toISOString() }),
 		"GET /agenda": () => envelope(AGENDA_EVENTS),
 		"GET /agenda/people": () => envelope(AGENDA_PEOPLE),
+		"GET /agenda/:id/details": () =>
+			envelope({ subtasks: [], comments: [], attachments: [] }),
 		"POST /agenda/:id/complete": () =>
 			envelope({
 				...AGENDA_EVENTS[0],
@@ -1048,7 +1050,11 @@ export function installApiMock(
 		const method = (init?.method ?? "GET").toUpperCase();
 		const path = relativePath(url.pathname);
 		const body =
-			typeof init?.body === "string" ? safeJson(init.body) : undefined;
+			typeof init?.body === "string"
+				? safeJson(init.body)
+				: typeof FormData !== "undefined" && init?.body instanceof FormData
+					? init.body
+					: undefined;
 
 		calls.push({ method, path, url, body });
 

@@ -7,8 +7,13 @@
  * mesmo relógio que o usuário vê.
  */
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { apiFetch } from "#/lib/api";
+import {
+	queryOptions,
+	useMutation,
+	useQuery,
+	useQueryClient,
+} from "@tanstack/react-query";
+import { apiDownload, apiFetch, saveDownloadedFile } from "#/lib/api";
 
 /** Fuso do navegador (cai em `UTC` se o ambiente não informar). */
 export const AGENDA_TIMEZONE =
@@ -16,6 +21,19 @@ export const AGENDA_TIMEZONE =
 
 /** Limite máximo de caracteres da descrição/observação do evento. */
 export const AGENDA_DESCRIPTION_MAX_LENGTH = 500;
+
+/** Limite máximo de caracteres de cada subtarefa. */
+export const AGENDA_SUBTASK_MAX_LENGTH = 200;
+
+/** Limite máximo de caracteres de cada comentário. */
+export const AGENDA_COMMENT_MAX_LENGTH = 1000;
+
+/** Tamanho máximo por anexo (10 MB). */
+export const AGENDA_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Extensões aceitas no seletor de arquivos da agenda. */
+export const AGENDA_ATTACHMENT_ACCEPT =
+	".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.odt,.ods";
 
 /** Duração padrão de um evento novo, em minutos. */
 export const DEFAULT_EVENT_MINUTES = 30;
@@ -33,12 +51,12 @@ export const PRIORITY_LABELS: Record<AgendaPriority, string> = {
 
 /** Classes do card ativo por prioridade (fundo + borda + hover). */
 export const PRIORITY_CARD_CLASSES: Record<AgendaPriority, string> = {
-	NORMAL: "bg-surface border-grid-strong hover:border-accent-500",
+	NORMAL: "bg-surface border-line hover:border-line-strong",
 	ATENCAO: "bg-attention border-attention-line hover:border-ink-strong",
 	URGENTE: "bg-urgent border-urgent-line hover:border-ink-strong",
 };
 
-/** Cores de texto do card: prioridade tem fundo fixo (igual nos dois temas), então o texto também. */
+/** Cores de texto do card: no tema claro, cartão vermelho ou amarelo usa letra preta para leitura limpa. */
 export function priorityInk(priority: AgendaPriority | undefined): {
 	title: string;
 	muted: string;
@@ -87,8 +105,53 @@ export interface AgendaEvent {
 	completed_at?: string | null;
 	owner: { id: string; name: string; color_hex: string };
 	participants: AgendaPerson[];
+	/** Quantidade de subtarefas cadastradas. */
+	subtasks_count?: number;
+	/** Quantidade de comentários cadastrados. */
+	comments_count?: number;
+	/** Quantidade de arquivos anexados. */
+	attachments_count?: number;
 	/** Lead vinculado (opcional) — o clique abre a ficha do lead. */
 	tenant_lead_id: string | null;
+}
+
+export interface AgendaSubtask {
+	id: string;
+	title: string;
+	completed: boolean;
+	position: number;
+	created_at: string;
+}
+
+export interface AgendaComment {
+	id: string;
+	content: string;
+	author_id: string | null;
+	author_name: string;
+	created_at: string;
+}
+
+export interface AgendaAttachment {
+	id: string;
+	file_name: string;
+	mime_type: string;
+	size_bytes: number;
+	author_id: string | null;
+	author_name: string;
+	created_at: string;
+}
+
+export interface AgendaEventDetailsData {
+	subtasks: AgendaSubtask[];
+	comments: AgendaComment[];
+	attachments: AgendaAttachment[];
+}
+
+/** Formata o tamanho do anexo em B, KB ou MB para exibição legível. */
+export function formatFileSize(bytes: number): string {
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export interface AgendaEventInput {
@@ -302,4 +365,170 @@ export function useSetAgendaEventCompleted() {
 			void client.invalidateQueries({ queryKey: ["agenda"] });
 		},
 	});
+}
+
+/** Opções da consulta de detalhes colaborativos (subtarefas, comentários e anexos). */
+export function agendaEventDetailsQueryOptions(eventId: string) {
+	return queryOptions({
+		queryKey: ["agenda", "details", eventId] as const,
+		queryFn: () =>
+			apiFetch<AgendaEventDetailsData>(`/agenda/${eventId}/details`),
+	});
+}
+
+/** `GET /agenda/:id/details` — carrega subtarefas, comentários e anexos do evento. */
+export function useAgendaEventDetails(
+	eventId: string | undefined,
+	enabled = true,
+) {
+	return useQuery({
+		...agendaEventDetailsQueryOptions(eventId ?? ""),
+		enabled: Boolean(eventId) && enabled,
+	});
+}
+
+/** Helper imperativo para criar subtarefa (usado também após criar novo evento). */
+export function createAgendaSubtask(eventId: string, title: string) {
+	return apiFetch<AgendaSubtask>(`/agenda/${eventId}/subtasks`, {
+		method: "POST",
+		body: { title },
+	});
+}
+
+/** `POST /agenda/:id/subtasks` — adiciona subtarefa ao agendamento. */
+export function useCreateAgendaSubtask(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (title: string) => createAgendaSubtask(eventId, title),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** `PATCH /agenda/:id/subtasks/:subtaskId` — marca ou edita subtarefa. */
+export function useUpdateAgendaSubtask(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: ({
+			subtaskId,
+			...body
+		}: {
+			subtaskId: string;
+			title?: string;
+			completed?: boolean;
+		}) =>
+			apiFetch<AgendaSubtask>(`/agenda/${eventId}/subtasks/${subtaskId}`, {
+				method: "PATCH",
+				body,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** `DELETE /agenda/:id/subtasks/:subtaskId` — remove subtarefa. */
+export function useDeleteAgendaSubtask(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (subtaskId: string) =>
+			apiFetch<{ deleted: true; id: string }>(
+				`/agenda/${eventId}/subtasks/${subtaskId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** Helper imperativo para enviar comentário inicial ao criar um novo evento. */
+export function createAgendaComment(eventId: string, content: string) {
+	return apiFetch<AgendaComment>(`/agenda/${eventId}/comments`, {
+		method: "POST",
+		body: { content },
+	});
+}
+
+/** `POST /agenda/:id/comments` — publica um comentário no agendamento. */
+export function useCreateAgendaComment(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (content: string) => createAgendaComment(eventId, content),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** `DELETE /agenda/:id/comments/:commentId` — remove um comentário. */
+export function useDeleteAgendaComment(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (commentId: string) =>
+			apiFetch<{ deleted: true; id: string }>(
+				`/agenda/${eventId}/comments/${commentId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** Helper imperativo para enviar um arquivo multipart ao agendamento. */
+export function uploadAgendaAttachment(eventId: string, file: File) {
+	const formData = new FormData();
+	formData.append("file", file);
+
+	return apiFetch<AgendaAttachment>(`/agenda/${eventId}/attachments`, {
+		method: "POST",
+		body: formData,
+	});
+}
+
+/** `POST /agenda/:id/attachments` — envia arquivo para o agendamento. */
+export function useUploadAgendaAttachment(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (file: File) => uploadAgendaAttachment(eventId, file),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** `DELETE /agenda/:id/attachments/:attachmentId` — exclui um arquivo anexado. */
+export function useDeleteAgendaAttachment(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (attachmentId: string) =>
+			apiFetch<{ deleted: true; id: string }>(
+				`/agenda/${eventId}/attachments/${attachmentId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+		},
+	});
+}
+
+/** `GET /agenda/:id/attachments/:attachmentId/download` — baixa o arquivo. */
+export async function downloadAgendaAttachment(
+	eventId: string,
+	attachment: Pick<AgendaAttachment, "id" | "file_name">,
+): Promise<void> {
+	const downloaded = await apiDownload(
+		`/agenda/${eventId}/attachments/${attachment.id}/download`,
+		{ fallbackFilename: attachment.file_name },
+	);
+	saveDownloadedFile(downloaded);
 }

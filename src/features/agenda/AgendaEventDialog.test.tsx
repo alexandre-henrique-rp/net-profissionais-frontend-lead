@@ -226,26 +226,52 @@ describe("Modal de evento da agenda", () => {
 		});
 	});
 
-	it("@spec:AC-297 envia admins fixos e os participantes escolhidos", async () => {
+	it("@spec:AC-297 permite adicionar e remover vários participantes no select sem pré-selecionar admins", async () => {
 		const api = installApiMock({
 			"POST /agenda": () => ({
 				status: 201,
 				body: { success: true, data: EVENTO },
 			}),
 		});
-		renderDialog();
+		renderDialog({ date: "2099-11-28" });
 
 		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
-		const admin = await within(dialog).findByRole("checkbox", {
-			name: /Alexandre Henrique · Administrador · automático/i,
+		const select = await within(dialog).findByRole("combobox", {
+			name: "Adicionar participante",
 		});
-		expect(admin).toBeChecked();
-		expect(admin).toBeDisabled();
 
-		const vendedor = within(dialog).getByRole("checkbox", {
-			name: /Ana Vendedora · Vendedor/i,
+		expect(
+			within(dialog).getByText("Nenhum participante selecionado."),
+		).toBeInTheDocument();
+		expect(
+			within(select).getByRole("option", {
+				name: "Alexandre Henrique · Administrador",
+			}),
+		).toBeInTheDocument();
+
+		fireEvent.change(select, { target: { value: "user-admin" } });
+		fireEvent.change(select, { target: { value: "user-seller" } });
+		fireEvent.change(select, { target: { value: "user-captador" } });
+
+		const lista = within(dialog).getByRole("list", {
+			name: "Participantes selecionados",
 		});
-		fireEvent.click(vendedor);
+		expect(within(lista).getByText("Alexandre Henrique")).toBeInTheDocument();
+		expect(within(lista).getByText("Ana Vendedora")).toBeInTheDocument();
+		expect(within(lista).getByText("Carlos Dias")).toBeInTheDocument();
+
+		fireEvent.click(
+			within(lista).getByRole("button", { name: "Remover Alexandre Henrique" }),
+		);
+		expect(
+			within(lista).queryByText("Alexandre Henrique"),
+		).not.toBeInTheDocument();
+		expect(
+			within(select).getByRole("option", {
+				name: "Alexandre Henrique · Administrador",
+			}),
+		).toBeInTheDocument();
+
 		fireEvent.change(within(dialog).getByLabelText("Título"), {
 			target: { value: "Reunião com o time" },
 		});
@@ -258,7 +284,42 @@ describe("Modal de evento da agenda", () => {
 				(call) => call.method === "POST" && call.path === "/agenda",
 			);
 			expect(criacao?.body).toMatchObject({
-				participant_ids: ["user-admin", "user-seller"],
+				participant_ids: ["user-seller", "user-captador"],
+			});
+		});
+	});
+
+	it("permite remover administrador ao editar evento mantendo apenas o dono fixo", async () => {
+		const api = installApiMock({
+			"PATCH /agenda/:id": () => ({
+				status: 200,
+				body: { success: true, data: EVENTO },
+			}),
+		});
+		renderDialog({ event: EVENTO });
+
+		const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+		const lista = await within(dialog).findByRole("list", {
+			name: "Participantes selecionados",
+		});
+
+		expect(within(lista).getByText("Ana Vendedora")).toBeInTheDocument();
+		expect(within(lista).getByText("(dono)")).toBeInTheDocument();
+		expect(
+			within(lista).queryByRole("button", { name: "Remover Ana Vendedora" }),
+		).not.toBeInTheDocument();
+
+		fireEvent.click(
+			within(lista).getByRole("button", { name: "Remover Alexandre Henrique" }),
+		);
+		fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+		await waitFor(() => {
+			const edicao = api.calls.find(
+				(call) => call.method === "PATCH" && call.path === "/agenda/evt-1",
+			);
+			expect(edicao?.body).toMatchObject({
+				participant_ids: ["user-seller"],
 			});
 		});
 	});
@@ -273,8 +334,8 @@ describe("Modal de evento da agenda", () => {
 		renderDialog();
 
 		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
-		await within(dialog).findByRole("checkbox", {
-			name: /Alexandre Henrique · Administrador · automático/i,
+		await within(dialog).findByRole("combobox", {
+			name: "Adicionar participante",
 		});
 		fireEvent.change(within(dialog).getByLabelText("Título"), {
 			target: { value: "Reunião por vídeo" },

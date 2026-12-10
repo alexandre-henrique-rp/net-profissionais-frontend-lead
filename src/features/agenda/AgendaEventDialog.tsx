@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
 	type FormEvent,
 	type ReactNode,
@@ -10,6 +10,12 @@ import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
 import { sessionQueryOptions } from "#/lib/session";
+import {
+	AgendaEventExtras,
+	AgendaEventExtrasDraft,
+	type DraftFileItem,
+	type DraftSubtaskItem,
+} from "./AgendaEventExtras";
 import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
 	AGENDA_DESCRIPTION_MAX_LENGTH,
@@ -17,8 +23,11 @@ import {
 	type AgendaEvent,
 	type AgendaEventInput,
 	type AgendaOperationalRole,
+	type AgendaPerson,
 	type AgendaPriority,
 	addMinutesToTime,
+	createAgendaComment,
+	createAgendaSubtask,
 	DEFAULT_EVENT_MINUTES,
 	dayKey,
 	isCompletedAgendaEvent,
@@ -26,6 +35,7 @@ import {
 	PRIORITY_CARD_CLASSES,
 	PRIORITY_LABELS,
 	timeInDay,
+	uploadAgendaAttachment,
 	useAgendaPeople,
 	useCreateAgendaEvent,
 	useDeleteAgendaEvent,
@@ -168,6 +178,7 @@ export function AgendaEventDialog({
 	tenantLeadLabel,
 	onClose,
 }: AgendaEventDialogProps) {
+	const queryClient = useQueryClient();
 	const createEvent = useCreateAgendaEvent();
 	const updateEvent = useUpdateAgendaEvent();
 	const deleteEvent = useDeleteAgendaEvent();
@@ -189,8 +200,13 @@ export function AgendaEventDialog({
 	const [priority, setPriority] = useState<AgendaPriority>("NORMAL");
 	const [leadId, setLeadId] = useState("");
 	const [participantIds, setParticipantIds] = useState<string[]>([]);
+	const [draftSubtasks, setDraftSubtasks] = useState<DraftSubtaskItem[]>([]);
+	const [draftFiles, setDraftFiles] = useState<DraftFileItem[]>([]);
+	const [draftComment, setDraftComment] = useState("");
+	const [savingExtras, setSavingExtras] = useState(false);
 	const [formError, setFormError] = useState<string | null>(null);
 	const descriptionId = useId();
+	const participantsSelectId = useId();
 
 	useEffect(() => {
 		if (!open) return;
@@ -223,6 +239,10 @@ export function AgendaEventDialog({
 			setParticipantIds([]);
 		}
 
+		setDraftSubtasks([]);
+		setDraftFiles([]);
+		setDraftComment("");
+		setSavingExtras(false);
 		setFormError(null);
 	}, [open, event, tenantLeadId, date]);
 
@@ -230,10 +250,7 @@ export function AgendaEventDialog({
 		if (!open || !people.data) return;
 
 		const activeIds = new Set(people.data.map((person) => person.id));
-		const automaticIds = people.data
-			.filter((person) => person.operational_role === "ADMIN")
-			.map((person) => person.id);
-		if (event) automaticIds.push(event.owner.id);
+		const automaticIds = event ? [event.owner.id] : [];
 
 		const selectedIds = event
 			? event.participants
@@ -245,20 +262,27 @@ export function AgendaEventDialog({
 	}, [open, event, people.data]);
 
 	const pending =
-		createEvent.isPending || updateEvent.isPending || deleteEvent.isPending;
-	const automaticIds = new Set([
-		...(people.data ?? [])
-			.filter((person) => person.operational_role === "ADMIN")
-			.map((person) => person.id),
-		...(event ? [event.owner.id] : []),
-	]);
+		createEvent.isPending ||
+		updateEvent.isPending ||
+		deleteEvent.isPending ||
+		savingExtras;
+	const automaticIds = new Set(event ? [event.owner.id] : []);
+	const selectedIds = [...new Set([...automaticIds, ...participantIds])];
+	const peopleById = new Map((people.data ?? []).map((p) => [p.id, p]));
+	const selectedPeople = selectedIds
+		.map((id) => peopleById.get(id))
+		.filter((p): p is AgendaPerson => Boolean(p));
+	const selectedSet = new Set(selectedIds);
+	const availablePeople = (people.data ?? []).filter(
+		(person) => !selectedSet.has(person.id),
+	);
 	const videoLink = safeHttpUrl(videoUrl);
 
 	function toIso(hora: string): string {
 		return localToIso(day, hora);
 	}
 
-	function submit(formEvent: FormEvent<HTMLFormElement>) {
+	async function submit(formEvent: FormEvent<HTMLFormElement>) {
 		formEvent.preventDefault();
 		setFormError(null);
 
@@ -321,10 +345,40 @@ export function AgendaEventDialog({
 			return;
 		}
 
-		createEvent.mutate(payload, {
-			onSuccess: () => onClose(),
-			onError: (error) => setFormError(errorMessage(error)),
-		});
+		try {
+			const created = await createEvent.mutateAsync(payload);
+			const temExtras =
+				draftSubtasks.length > 0 ||
+				draftFiles.length > 0 ||
+				draftComment.trim().length > 0;
+
+			if (temExtras) {
+				setSavingExtras(true);
+				try {
+					for (const subtarefa of draftSubtasks) {
+						await createAgendaSubtask(created.id, subtarefa.title);
+					}
+					if (draftComment.trim()) {
+						await createAgendaComment(created.id, draftComment.trim());
+					}
+					for (const item of draftFiles) {
+						await uploadAgendaAttachment(created.id, item.file);
+					}
+					await queryClient.invalidateQueries({ queryKey: ["agenda"] });
+				} catch (extrasError) {
+					setFormError(
+						`O evento foi criado, mas nem todos os itens extras puderam ser salvos: ${errorMessage(extrasError)}`,
+					);
+					return;
+				} finally {
+					setSavingExtras(false);
+				}
+			}
+
+			onClose();
+		} catch (error) {
+			setFormError(errorMessage(error));
+		}
 	}
 
 	function remove() {
@@ -354,6 +408,7 @@ export function AgendaEventDialog({
 			}
 			onClose={onClose}
 			headerAction={headerAction}
+			className="sm:max-w-2xl"
 		>
 			<form className="grid gap-4" onSubmit={submit}>
 				{completionError ? (
@@ -499,7 +554,7 @@ export function AgendaEventDialog({
 						Participantes
 					</legend>
 					<p className="mt-1 text-[11px] text-ink-muted">
-						Dono e administradores ativos entram automaticamente e recebem os
+						Escolha quem participa da reunião. Os participantes recebem os
 						avisos de 30 e 5 minutos.
 					</p>
 					{!event ? (
@@ -541,34 +596,84 @@ export function AgendaEventDialog({
 					) : null}
 
 					{people.isSuccess && people.data.length > 0 ? (
-						<ul className="mt-3 max-h-48 space-y-1 overflow-y-auto rounded-md border border-line-strong bg-canvas p-2">
-							{people.data.map((person) => {
-								const automatic = automaticIds.has(person.id);
-								const checked = automatic || participantIds.includes(person.id);
-								const label = `${person.name} · ${ROLE_LABELS[person.operational_role]}${automatic ? " · automático" : ""}`;
+						<>
+							<select
+								id={participantsSelectId}
+								aria-label="Adicionar participante"
+								value=""
+								disabled={pending || availablePeople.length === 0}
+								onChange={(change) => {
+									const valor = change.target.value;
+									if (!valor) return;
+									setParticipantIds((current) => [
+										...new Set([...current, valor]),
+									]);
+								}}
+								className="mt-3 h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong outline-none transition-colors focus:border-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+							>
+								<option value="">
+									{availablePeople.length === 0
+										? "Todos os participantes já foram adicionados"
+										: "Selecione um participante para adicionar…"}
+								</option>
+								{availablePeople.map((person) => (
+									<option key={person.id} value={person.id}>
+										{`${person.name} · ${ROLE_LABELS[person.operational_role]}`}
+									</option>
+								))}
+							</select>
 
-								return (
-									<li key={person.id}>
-										<label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-sm px-2 text-[12px] font-semibold text-ink-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500">
-											<input
-												type="checkbox"
-												className="size-4 shrink-0 accent-accent-500"
-												checked={checked}
-												disabled={automatic || pending}
-												onChange={(change) => {
-													setParticipantIds((current) =>
-														change.target.checked
-															? [...new Set([...current, person.id])]
-															: current.filter((id) => id !== person.id),
-													);
-												}}
-											/>
-											<span className="min-w-0 flex-1">{label}</span>
-										</label>
-									</li>
-								);
-							})}
-						</ul>
+							{selectedPeople.length === 0 ? (
+								<p className="mt-2 text-[11px] text-ink-muted">
+									Nenhum participante selecionado.
+								</p>
+							) : (
+								<ul
+									aria-label="Participantes selecionados"
+									className="mt-2.5 flex flex-wrap gap-2"
+								>
+									{selectedPeople.map((person) => {
+										const automatic = automaticIds.has(person.id);
+
+										return (
+											<li
+												key={person.id}
+												className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink-strong"
+											>
+												<span
+													aria-hidden="true"
+													className="size-2 shrink-0 rounded-full"
+													style={{ backgroundColor: person.color_hex }}
+												/>
+												<span>{person.name}</span>
+												<span className="text-[11px] font-medium text-ink-muted">
+													· {ROLE_LABELS[person.operational_role]}
+												</span>
+												{automatic ? (
+													<span className="text-[10px] font-medium text-ink-muted">
+														(dono)
+													</span>
+												) : (
+													<button
+														type="button"
+														aria-label={`Remover ${person.name}`}
+														disabled={pending}
+														onClick={() =>
+															setParticipantIds((current) =>
+																current.filter((id) => id !== person.id),
+															)
+														}
+														className="ml-0.5 inline-flex size-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent-500"
+													>
+														×
+													</button>
+												)}
+											</li>
+										);
+									})}
+								</ul>
+							)}
+						</>
 					) : null}
 				</fieldset>
 
@@ -611,6 +716,18 @@ export function AgendaEventDialog({
 					</p>
 				) : null}
 
+				{!event ? (
+					<AgendaEventExtrasDraft
+						subtasks={draftSubtasks}
+						onSubtasksChange={setDraftSubtasks}
+						files={draftFiles}
+						onFilesChange={setDraftFiles}
+						comment={draftComment}
+						onCommentChange={setDraftComment}
+						disabled={pending}
+					/>
+				) : null}
+
 				{formError ? (
 					<p
 						role="alert"
@@ -645,6 +762,8 @@ export function AgendaEventDialog({
 					</div>
 				</div>
 			</form>
+
+			{event ? <AgendaEventExtras event={event} open={open} /> : null}
 		</Dialog>
 	);
 }
@@ -727,6 +846,7 @@ function AgendaEventDetails({
 			description={`Evento encerrado · criado por ${event.owner.name}`}
 			onClose={onClose}
 			headerAction={headerAction}
+			className="sm:max-w-2xl"
 		>
 			<div className="grid gap-4 text-[13px] text-ink">
 				{completionError ? (
@@ -797,6 +917,8 @@ function AgendaEventDetails({
 						</dd>
 					</div>
 				</dl>
+
+				<AgendaEventExtras event={event} open={open} />
 
 				{reagendando ? (
 					<form

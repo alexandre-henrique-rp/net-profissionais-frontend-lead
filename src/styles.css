@@ -61,15 +61,15 @@
 	--color-warning-200: #fde68a;
 	--color-warning-500: #d97706;
 
-	/* Prioridade da agenda: fundo fixo, igual no tema claro e no escuro */
+	/* Prioridade da agenda: fundo fixo; no tema claro, vermelho e amarelo usam texto preto */
 	--color-attention: #facc15;
 	--color-attention-line: #ca8a04;
 	--color-urgent: #ef4444;
 	--color-urgent-line: #b91c1c;
-	--color-priority-ink: #1c1917;
-	--color-priority-ink-muted: #422006;
-	--color-urgent-ink: #ffffff;
-	--color-urgent-ink-muted: #fee2e2;
+	--color-priority-ink: #0f172a;
+	--color-priority-ink-muted: #1e293b;
+	--color-urgent-ink: #0f172a;
+	--color-urgent-ink-muted: #1e293b;
 	--color-info-50: #eff6ff;
 	--color-info-200: #bfdbfe;
 	--color-info-500: #0284c7;
@@ -149,6 +149,10 @@
 	--scrollbar-track-dark: #121316;
 	--scrollbar-thumb-light: #94a3b8;
 	--scrollbar-thumb-dark: #333338;
+	--urgent-ink-light: #0f172a;
+	--urgent-ink-dark: #ffffff;
+	--urgent-ink-muted-light: #1e293b;
+	--urgent-ink-muted-dark: #fee2e2;
 
 	/* Fallback para navegadores sem suporte a light-dark() */
 	--color-canvas: var(--canvas-light);
@@ -177,6 +181,8 @@
 	--color-violet-200: var(--violet-200-light);
 	--color-scrollbar-track: var(--scrollbar-track-light);
 	--color-scrollbar-thumb: var(--scrollbar-thumb-light);
+	--color-urgent-ink: var(--urgent-ink-light);
+	--color-urgent-ink-muted: var(--urgent-ink-muted-light);
 
 	@media (prefers-color-scheme: dark) {
 		--color-canvas: var(--canvas-dark);
@@ -205,6 +211,8 @@
 		--color-violet-200: var(--violet-200-dark);
 		--color-scrollbar-track: var(--scrollbar-track-dark);
 		--color-scrollbar-thumb: var(--scrollbar-thumb-dark);
+		--color-urgent-ink: var(--urgent-ink-dark);
+		--color-urgent-ink-muted: var(--urgent-ink-muted-dark);
 	}
 
 	&:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -234,6 +242,8 @@
 		--color-violet-200: var(--violet-200-dark);
 		--color-scrollbar-track: var(--scrollbar-track-dark);
 		--color-scrollbar-thumb: var(--scrollbar-thumb-dark);
+		--color-urgent-ink: var(--urgent-ink-dark);
+		--color-urgent-ink-muted: var(--urgent-ink-muted-dark);
 	}
 
 	&:has(> head > meta[name="color-scheme"][content="light"]) {
@@ -263,6 +273,8 @@
 		--color-violet-200: var(--violet-200-light);
 		--color-scrollbar-track: var(--scrollbar-track-light);
 		--color-scrollbar-thumb: var(--scrollbar-thumb-light);
+		--color-urgent-ink: var(--urgent-ink-light);
+		--color-urgent-ink-muted: var(--urgent-ink-muted-light);
 	}
 
 	@supports (color: light-dark(white, black)) {
@@ -292,6 +304,8 @@
 		--color-violet-200: light-dark(var(--violet-200-light), var(--violet-200-dark));
 		--color-scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
 		--color-scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+		--color-urgent-ink: light-dark(var(--urgent-ink-light), var(--urgent-ink-dark));
+		--color-urgent-ink-muted: light-dark(var(--urgent-ink-muted-light), var(--urgent-ink-muted-dark));
 	}
 
 	accent-color: var(--color-primary-500);

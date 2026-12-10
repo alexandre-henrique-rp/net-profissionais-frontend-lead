@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type AgendaEventWithDay, AgendaGrid } from "./AgendaGrid";
+import { type AgendaEventWithDay, AgendaGrid, partesDoDia } from "./AgendaGrid";
 import { AgendaMonth } from "./AgendaMonth";
 import type { AgendaEvent } from "./api";
 
@@ -413,5 +413,91 @@ describe("AgendaGrid e AgendaMonth — responsividade", () => {
 		expect(monthRegion).toHaveAttribute("tabindex", "0");
 		const headerRow = monthRegion.querySelector(".grid-cols-7");
 		expect(headerRow).not.toBeNull();
+	});
+});
+
+describe("AgendaGrid — cabeçalho limpo, botão de agendamento e contraste", () => {
+	it("divide a data em dia da semana curto e número sem zero à esquerda e destaca o selecionado em azul", () => {
+		expect(partesDoDia("2026-12-07")).toEqual({ semana: "seg", numero: "7" });
+
+		render(
+			<AgendaGrid
+				days={["2026-12-07", "2026-12-08"]}
+				events={[]}
+				selectedDate="2026-12-07"
+				onSlotClick={vi.fn()}
+			/>,
+		);
+
+		const botaoSelecionado = screen.getByRole("button", {
+			name: "Selecionar seg. 07",
+		});
+		expect(botaoSelecionado).toHaveTextContent("seg7");
+		expect(
+			botaoSelecionado.querySelector(".bg-primary-500.text-white"),
+		).toHaveTextContent("7");
+
+		const botaoOutroDia = screen.getByRole("button", {
+			name: "Selecionar ter. 08",
+		});
+		expect(botaoOutroDia.querySelector(".bg-primary-500")).toBeNull();
+
+		const botoesAdicionar = screen.getAllByText("Adicionar agendamento");
+		expect(botoesAdicionar).toHaveLength(2);
+		expect(
+			screen.getByRole("button", { name: "Agendar em 2026-12-07" }),
+		).toBeInTheDocument();
+	});
+
+	it("aplica classes de texto escuro nos cartões vermelho (URGENTE) e amarelo (ATENCAO)", () => {
+		const urgente: AgendaEventWithDay = {
+			...evento("u", "2099-12-07T13:00:00.000Z", "2099-12-07T14:00:00.000Z"),
+			day: "2099-12-07",
+			title: "Ligação crítica",
+			description: "Confirmar assinatura urgente",
+			priority: "URGENTE",
+		};
+		const atencao: AgendaEventWithDay = {
+			...evento("a", "2099-12-07T15:00:00.000Z", "2099-12-07T16:00:00.000Z"),
+			day: "2099-12-07",
+			title: "Retorno comercial",
+			description: "Validar proposta",
+			priority: "ATENCAO",
+		};
+
+		render(<AgendaGrid days={["2099-12-07"]} events={[urgente, atencao]} />);
+
+		const cardUrgente = screen.getByText("Ligação crítica").closest("button");
+		expect(cardUrgente).toHaveClass("bg-urgent");
+		expect(screen.getByText("Ligação crítica")).toHaveClass("text-urgent-ink");
+		expect(screen.getByText("Confirmar assinatura urgente")).toHaveClass(
+			"text-urgent-ink-muted",
+		);
+
+		const cardAtencao = screen.getByText("Retorno comercial").closest("button");
+		expect(cardAtencao).toHaveClass("bg-attention");
+		expect(screen.getByText("Retorno comercial")).toHaveClass(
+			"text-priority-ink",
+		);
+		expect(screen.getByText("Validar proposta")).toHaveClass(
+			"text-priority-ink-muted",
+		);
+	});
+
+	it("exibe os contadores de subtarefas, comentários e arquivos no card quando maiores que zero", () => {
+		const completo: AgendaEventWithDay = {
+			...evento("ext", "2099-12-07T13:00:00.000Z", "2099-12-07T14:00:00.000Z"),
+			day: "2099-12-07",
+			title: "Reunião completa",
+			subtasks_count: 3,
+			comments_count: 2,
+			attachments_count: 1,
+		};
+
+		render(<AgendaGrid days={["2099-12-07"]} events={[completo]} />);
+
+		expect(screen.getByTitle("3 subtarefa(s)")).toHaveTextContent("☑ 3");
+		expect(screen.getByTitle("2 comentário(s)")).toHaveTextContent("💬 2");
+		expect(screen.getByTitle("1 arquivo(s)")).toHaveTextContent("📎 1");
 	});
 });

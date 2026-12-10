@@ -1,0 +1,373 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
+import { AgendaEventExtras } from "#/features/agenda/AgendaEventExtras";
+import {
+	AGENDA_ATTACHMENT_MAX_BYTES,
+	type AgendaEvent,
+} from "#/features/agenda/api";
+import { queryClient } from "#/lib/query-client";
+import { envelope, installApiMock, SELLER_USER } from "#/test/apiMock";
+
+const EVENTO_FUTURO: AgendaEvent = {
+	id: "evt-extras-1",
+	title: "Alinhamento comercial",
+	description: "Revisar proposta",
+	location: null,
+	video_url: null,
+	priority: "NORMAL",
+	starts_at: "2099-12-10T17:00:00.000Z",
+	ends_at: "2099-12-10T18:00:00.000Z",
+	owner: { id: SELLER_USER.id, name: SELLER_USER.name, color_hex: "#4f46e5" },
+	participants: [
+		{
+			id: SELLER_USER.id,
+			name: SELLER_USER.name,
+			color_hex: "#4f46e5",
+			operational_role: "VENDEDOR",
+		},
+	],
+	tenant_lead_id: null,
+};
+
+describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
+	it("carrega e interage com subtarefas, comentários e anexos em evento existente", async () => {
+		const origCreateObjectURL = URL.createObjectURL;
+		const origRevokeObjectURL = URL.revokeObjectURL;
+		const createUrlMock = vi.fn(() => "blob:mock-url");
+		const revokeUrlMock = vi.fn();
+		URL.createObjectURL = createUrlMock;
+		URL.revokeObjectURL = revokeUrlMock;
+		const anchorClickSpy = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => {});
+
+		try {
+			const api = installApiMock({
+				"GET /agenda/:id/details": () =>
+					envelope({
+						subtasks: [
+							{
+								id: "sub-1",
+								title: "Confirmar contrato",
+								completed: false,
+								position: 0,
+								created_at: "2026-12-10T10:00:00.000Z",
+							},
+						],
+						comments: [
+							{
+								id: "cmt-1",
+								content: "Cliente pediu revisão de prazo.",
+								author_id: SELLER_USER.id,
+								author_name: SELLER_USER.name,
+								created_at: "2026-12-10T10:05:00.000Z",
+							},
+						],
+						attachments: [
+							{
+								id: "att-1",
+								file_name: "proposta.pdf",
+								mime_type: "application/pdf",
+								size_bytes: 2048,
+								author_id: SELLER_USER.id,
+								author_name: SELLER_USER.name,
+								created_at: "2026-12-10T10:10:00.000Z",
+							},
+						],
+					}),
+				"POST /agenda/:id/subtasks": ({ body }) => ({
+					status: 201,
+					...envelope({
+						id: "sub-2",
+						title: (body as { title: string }).title,
+						completed: false,
+						position: 1,
+						created_at: "2026-12-10T10:15:00.000Z",
+					}),
+				}),
+				"PATCH /agenda/:id/subtasks/:subtaskId": ({ body }) =>
+					envelope({
+						id: "sub-1",
+						title: "Confirmar contrato",
+						completed: Boolean((body as { completed?: boolean }).completed),
+						position: 0,
+						created_at: "2026-12-10T10:00:00.000Z",
+					}),
+				"POST /agenda/:id/comments": ({ body }) => ({
+					status: 201,
+					...envelope({
+						id: "cmt-2",
+						content: (body as { content: string }).content,
+						author_id: SELLER_USER.id,
+						author_name: SELLER_USER.name,
+						created_at: "2026-12-10T10:20:00.000Z",
+					}),
+				}),
+				"DELETE /agenda/:id/comments/:commentId": () =>
+					envelope({ deleted: true, id: "cmt-1" }),
+				"POST /agenda/:id/attachments": () => ({
+					status: 201,
+					...envelope({
+						id: "att-2",
+						file_name: "anexo.png",
+						mime_type: "image/png",
+						size_bytes: 120,
+						author_id: SELLER_USER.id,
+						author_name: SELLER_USER.name,
+						created_at: "2026-12-10T10:25:00.000Z",
+					}),
+				}),
+				"GET /agenda/:id/attachments/:attachmentId/download": () => ({
+					raw: "conteudo-pdf",
+					headers: {
+						"content-type": "application/pdf",
+						"content-disposition": 'attachment; filename="proposta.pdf"',
+					},
+				}),
+				"DELETE /agenda/:id/attachments/:attachmentId": () =>
+					envelope({ deleted: true, id: "att-1" }),
+			});
+
+			render(
+				<QueryClientProvider client={queryClient}>
+					<AgendaEventExtras event={EVENTO_FUTURO} open />
+				</QueryClientProvider>,
+			);
+
+			expect(await screen.findByText("Confirmar contrato")).toBeInTheDocument();
+			expect(screen.getByText("0/1 concluídas")).toBeInTheDocument();
+			expect(
+				screen.getByText("Cliente pediu revisão de prazo."),
+			).toBeInTheDocument();
+			expect(screen.getByText("proposta.pdf")).toBeInTheDocument();
+
+			// Concluir subtarefa existente
+			fireEvent.click(
+				screen.getByRole("checkbox", { name: "Confirmar contrato" }),
+			);
+			await waitFor(() => {
+				expect(api.calls).toContainEqual(
+					expect.objectContaining({
+						method: "PATCH",
+						path: "/agenda/evt-extras-1/subtasks/sub-1",
+						body: { completed: true },
+					}),
+				);
+			});
+
+			// Adicionar nova subtarefa
+			fireEvent.change(screen.getByLabelText("Nova subtarefa"), {
+				target: { value: "Enviar link de reunião" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+			await waitFor(() => {
+				expect(api.calls).toContainEqual(
+					expect.objectContaining({
+						method: "POST",
+						path: "/agenda/evt-extras-1/subtasks",
+						body: { title: "Enviar link de reunião" },
+					}),
+				);
+			});
+
+			// Publicar comentário
+			fireEvent.change(screen.getByLabelText("Novo comentário"), {
+				target: { value: "Tudo certo para às 14h." },
+			});
+			fireEvent.click(screen.getByRole("button", { name: "Comentar" }));
+			await waitFor(() => {
+				expect(api.calls).toContainEqual(
+					expect.objectContaining({
+						method: "POST",
+						path: "/agenda/evt-extras-1/comments",
+						body: { content: "Tudo certo para às 14h." },
+					}),
+				);
+			});
+
+			// Excluir comentário
+			fireEvent.click(
+				screen.getByRole("button", {
+					name: `Excluir comentário de ${SELLER_USER.name}`,
+				}),
+			);
+			await waitFor(() => {
+				expect(api.calls).toContainEqual(
+					expect.objectContaining({
+						method: "DELETE",
+						path: "/agenda/evt-extras-1/comments/cmt-1",
+					}),
+				);
+			});
+
+			// Arquivo maior que 10 MB é barrado no cliente sem chamar API
+			const inputArquivo = screen.getByLabelText("+ Anexar arquivo");
+			const arquivoGigante = new File(["x"], "grande.pdf", {
+				type: "application/pdf",
+			});
+			Object.defineProperty(arquivoGigante, "size", {
+				value: AGENDA_ATTACHMENT_MAX_BYTES + 1,
+			});
+			fireEvent.change(inputArquivo, { target: { files: [arquivoGigante] } });
+			expect(
+				await screen.findByText(/excede o limite de 10 MB/i),
+			).toBeInTheDocument();
+
+			// Upload válido em multipart/form-data
+			const arquivoValido = new File(["img"], "anexo.png", {
+				type: "image/png",
+			});
+			fireEvent.change(inputArquivo, { target: { files: [arquivoValido] } });
+			await waitFor(() => {
+				const upload = api.calls.find(
+					(call) =>
+						call.method === "POST" &&
+						call.path === "/agenda/evt-extras-1/attachments",
+				);
+				expect(upload?.body).toBeInstanceOf(FormData);
+			});
+
+			// Download e exclusão de anexo
+			fireEvent.click(screen.getByRole("button", { name: "Baixar" }));
+			await waitFor(() => {
+				expect(anchorClickSpy).toHaveBeenCalled();
+			});
+
+			fireEvent.click(
+				screen.getByRole("button", { name: "Excluir arquivo proposta.pdf" }),
+			);
+			await waitFor(() => {
+				expect(api.calls).toContainEqual(
+					expect.objectContaining({
+						method: "DELETE",
+						path: "/agenda/evt-extras-1/attachments/att-1",
+					}),
+				);
+			});
+		} finally {
+			URL.createObjectURL = origCreateObjectURL;
+			URL.revokeObjectURL = origRevokeObjectURL;
+			anchorClickSpy.mockRestore();
+		}
+	});
+
+	it("envia subtarefa, comentário inicial e arquivo preparados ao criar novo evento", async () => {
+		const api = installApiMock({
+			"POST /agenda": () => ({
+				status: 201,
+				...envelope({
+					...EVENTO_FUTURO,
+					id: "evt-novo-99",
+				}),
+			}),
+			"POST /agenda/:id/subtasks": () => ({
+				status: 201,
+				...envelope({
+					id: "sub-novo",
+					title: "Preparar apresentação",
+					completed: false,
+					position: 0,
+					created_at: "2026-12-10T10:00:00.000Z",
+				}),
+			}),
+			"POST /agenda/:id/comments": () => ({
+				status: 201,
+				...envelope({
+					id: "cmt-novo",
+					content: "Levar contrato impresso.",
+					author_id: SELLER_USER.id,
+					author_name: SELLER_USER.name,
+					created_at: "2026-12-10T10:01:00.000Z",
+				}),
+			}),
+			"POST /agenda/:id/attachments": () => ({
+				status: 201,
+				...envelope({
+					id: "att-novo",
+					file_name: "escopo.pdf",
+					mime_type: "application/pdf",
+					size_bytes: 120,
+					author_id: SELLER_USER.id,
+					author_name: SELLER_USER.name,
+					created_at: "2026-12-10T10:02:00.000Z",
+				}),
+			}),
+		});
+
+		const onClose = vi.fn();
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<AgendaEventDialog
+					open
+					event={null}
+					date="2099-12-10"
+					onClose={onClose}
+				/>
+			</QueryClientProvider>,
+		);
+
+		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		fireEvent.change(within(dialog).getByLabelText("Título"), {
+			target: { value: "Apresentação final" },
+		});
+
+		fireEvent.change(within(dialog).getByLabelText("Nova subtarefa inicial"), {
+			target: { value: "Preparar apresentação" },
+		});
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Adicionar subtarefa" }),
+		);
+
+		fireEvent.change(
+			within(dialog).getByLabelText("Comentário inicial (opcional)"),
+			{
+				target: { value: "Levar contrato impresso." },
+			},
+		);
+
+		const arquivo = new File(["pdf"], "escopo.pdf", {
+			type: "application/pdf",
+		});
+		fireEvent.change(within(dialog).getByLabelText("+ Selecionar arquivos"), {
+			target: { files: [arquivo] },
+		});
+
+		fireEvent.click(
+			within(dialog).getByRole("button", { name: "Criar evento" }),
+		);
+
+		await waitFor(() => {
+			expect(onClose).toHaveBeenCalled();
+		});
+
+		expect(api.calls).toContainEqual(
+			expect.objectContaining({
+				method: "POST",
+				path: "/agenda/evt-novo-99/subtasks",
+				body: { title: "Preparar apresentação" },
+			}),
+		);
+		expect(api.calls).toContainEqual(
+			expect.objectContaining({
+				method: "POST",
+				path: "/agenda/evt-novo-99/comments",
+				body: { content: "Levar contrato impresso." },
+			}),
+		);
+		const anexoEnviado = api.calls.find(
+			(call) =>
+				call.method === "POST" &&
+				call.path === "/agenda/evt-novo-99/attachments",
+		);
+		expect(anexoEnviado?.body).toBeInstanceOf(FormData);
+	});
+});

@@ -181,8 +181,10 @@ async function send(
 ): Promise<Response> {
 	const { method = "GET", body, query, signal } = options;
 
+	const isFormData =
+		typeof FormData !== "undefined" && body instanceof FormData;
 	const headers: Record<string, string> = {};
-	if (body !== undefined) {
+	if (body !== undefined && !isFormData) {
 		headers["Content-Type"] = "application/json";
 	}
 
@@ -190,7 +192,12 @@ async function send(
 		return await fetch(resolveApiUrl(path, query), {
 			method,
 			headers,
-			body: body === undefined ? undefined : JSON.stringify(body),
+			body:
+				body === undefined
+					? undefined
+					: isFormData
+						? body
+						: JSON.stringify(body),
 			// O cookie `np_session` é HttpOnly: só o navegador o envia.
 			credentials: "include",
 			signal,
