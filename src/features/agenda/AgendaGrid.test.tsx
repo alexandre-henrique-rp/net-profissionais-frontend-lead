@@ -2,7 +2,6 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type AgendaEventWithDay, AgendaGrid, partesDoDia } from "./AgendaGrid";
 import { AgendaMonth } from "./AgendaMonth";
-import type { AgendaEvent } from "./api";
 
 const AGORA = "2026-11-28T13:30:00.000Z";
 
@@ -143,8 +142,16 @@ describe("AgendaGrid — seleção e relógio", () => {
 			.getByText("Evento encerrado")
 			.closest("button") as HTMLElement;
 		expect(botaoEncerrado).toHaveAttribute("data-past", "true");
-		expect(botaoEncerrado).toHaveClass("bg-ink-soft");
+		expect(botaoEncerrado).toHaveAttribute("data-inactive", "true");
+		expect(botaoEncerrado).toHaveClass(
+			"bg-surface",
+			"opacity-55",
+			"saturate-50",
+		);
 		expect(botaoEncerrado).toBeEnabled();
+		expect(
+			screen.getByText("Evento andamento").closest("button"),
+		).toHaveAttribute("data-inactive", "false");
 		expect(
 			screen.getByText("Evento andamento").closest("button"),
 		).toHaveAttribute("data-past", "false");
@@ -157,30 +164,40 @@ describe("AgendaGrid — seleção e relógio", () => {
 		expect(onEventClick).toHaveBeenCalledWith(encerrado);
 	});
 
-	it("@spec:AC-303 fica cinza ao passar do término sem remontar a grade", () => {
+	it("@spec:AC-303 fica desativado mantendo a cor ao passar do término sem remontar a grade", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(AGORA));
-		const terminando = evento("terminando", "2026-11-28T13:00:00.000Z", AGORA);
+		const terminando: AgendaEventWithDay = {
+			...evento("terminando", "2026-11-28T13:00:00.000Z", AGORA),
+			priority: "URGENTE",
+		};
 		grade([terminando]);
 
 		const bloco = screen.getByText("Evento terminando").closest("button");
 		expect(bloco).toHaveAttribute("data-past", "false");
+		expect(bloco).toHaveAttribute("data-inactive", "false");
+		expect(bloco).toHaveClass("bg-urgent");
 
 		act(() => {
 			vi.advanceTimersByTime(60_000);
 		});
 
 		expect(bloco).toHaveAttribute("data-past", "true");
+		expect(bloco).toHaveAttribute("data-inactive", "true");
+		expect(bloco).toHaveClass("bg-urgent", "opacity-55", "saturate-50");
 	});
 
-	it("@spec:AC-303 aplica o mesmo cinza aos encerrados na visão Mês", () => {
+	it("@spec:AC-303 aplica o visual desativado mantendo a cor na visão Mês", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(AGORA));
-		const encerrado: AgendaEvent = evento(
-			"encerrado",
-			"2026-11-28T12:00:00.000Z",
-			"2026-11-28T13:00:00.000Z",
-		);
+		const encerrado: AgendaEventWithDay = {
+			...evento(
+				"encerrado",
+				"2026-11-28T12:00:00.000Z",
+				"2026-11-28T13:00:00.000Z",
+			),
+			priority: "ATENCAO",
+		};
 		const futuro = evento(
 			"futuro",
 			"2026-11-28T14:00:00.000Z",
@@ -191,9 +208,16 @@ describe("AgendaGrid — seleção e relógio", () => {
 			<AgendaMonth monthStart="2026-11-01" events={[encerrado, futuro]} />,
 		);
 
-		expect(
-			screen.getByText("Evento encerrado").closest("button"),
-		).toHaveAttribute("data-past", "true");
+		const cartaoEncerrado = screen
+			.getByText("Evento encerrado")
+			.closest("button");
+		expect(cartaoEncerrado).toHaveAttribute("data-past", "true");
+		expect(cartaoEncerrado).toHaveAttribute("data-inactive", "true");
+		expect(cartaoEncerrado).toHaveClass(
+			"bg-attention",
+			"opacity-55",
+			"saturate-50",
+		);
 		expect(screen.getByText("Evento futuro").closest("button")).toHaveAttribute(
 			"data-past",
 			"false",
@@ -232,54 +256,90 @@ describe("AgendaGrid — prioridade", () => {
 });
 
 describe("AgendaGrid — evento concluído", () => {
-	it("@spec:AC-322 fica verde nas visões Dia/Semana e Mês, acima da prioridade", () => {
-		const base = evento(
-			"c",
+	it("@spec:AC-322 mantém cor da prioridade como desativada, vai ao topo e exibe check verde nas visões Dia/Semana e Mês", () => {
+		const pendenteAntes = evento(
+			"p",
 			"2099-11-28T12:00:00.000Z",
 			"2099-11-28T12:30:00.000Z",
 		);
-		const concluido: AgendaEventWithDay = {
-			...base,
+		const concluidoMaisTarde: AgendaEventWithDay = {
+			...evento("c", "2099-11-28T15:00:00.000Z", "2099-11-28T15:30:00.000Z"),
 			day: "2099-11-28",
 			title: "Feito",
 			priority: "URGENTE",
 			completed_at: "2099-11-28T12:40:00.000Z",
 		};
 		const pendente: AgendaEventWithDay = {
-			...base,
+			...pendenteAntes,
 			day: "2099-11-28",
 			id: "p",
 			title: "Pendente",
 		};
 
-		const { unmount } = render(
-			<AgendaGrid days={["2099-11-28"]} events={[concluido, pendente]} />,
+		const { container, unmount } = render(
+			<AgendaGrid
+				days={["2099-11-28"]}
+				events={[pendente, concluidoMaisTarde]}
+			/>,
 		);
 
-		const cartao = screen.getByText("Feito").closest("button");
+		const cardsContainer = container.querySelector(
+			'[data-day-cards="2099-11-28"]',
+		) as HTMLElement;
+		const botoes = Array.from(cardsContainer.querySelectorAll("button"));
+		expect(botoes.map((btn) => btn.getAttribute("data-completed"))).toEqual([
+			"true",
+			"false",
+		]);
+
+		const cartao = screen.getByText("Feito").closest("button") as HTMLElement;
 		expect(cartao).toHaveAttribute("data-completed", "true");
-		expect(cartao).toHaveClass("bg-success-50");
-		expect(cartao).not.toHaveClass("bg-urgent");
+		expect(cartao).toHaveAttribute("data-inactive", "true");
+		expect(cartao).toHaveClass("bg-urgent", "opacity-55", "saturate-50");
+		expect(
+			cartao.querySelector('[data-testid="agenda-completed-check"]'),
+		).toHaveClass("bg-success-600");
+		expect(screen.getByText("Feito")).toHaveClass("text-urgent-ink");
+
 		expect(screen.getByText("Pendente").closest("button")).toHaveAttribute(
 			"data-completed",
 			"false",
 		);
+		expect(
+			(
+				screen.getByText("Pendente").closest("button") as HTMLElement
+			).querySelector('[data-testid="agenda-completed-check"]'),
+		).toBeNull();
 		unmount();
 
-		render(
-			<AgendaMonth monthStart="2099-11-01" events={[concluido, pendente]} />,
+		const mesRender = render(
+			<AgendaMonth
+				monthStart="2099-11-01"
+				events={[pendente, concluidoMaisTarde]}
+			/>,
 		);
 
-		const mes = screen.getByText("Feito").closest("button");
+		const mes = screen.getByText("Feito").closest("button") as HTMLElement;
 		expect(mes).toHaveAttribute("data-completed", "true");
-		expect(mes).toHaveClass("bg-success-50");
+		expect(mes).toHaveAttribute("data-inactive", "true");
+		expect(mes).toHaveClass("bg-urgent", "opacity-55", "saturate-50");
+		expect(
+			mes.querySelector('[data-testid="agenda-completed-check"]'),
+		).toHaveClass("bg-success-600");
+		const cardsMes = Array.from(
+			mesRender.container.querySelectorAll("button[data-completed]"),
+		);
+		expect(cardsMes.map((btn) => btn.getAttribute("data-completed"))).toEqual([
+			"true",
+			"false",
+		]);
 		expect(screen.getByText("Pendente").closest("button")).toHaveAttribute(
 			"data-completed",
 			"false",
 		);
 	});
 
-	it("@spec:AC-323 concluído e encerrado fica verde atenuado; não concluído encerrado segue cinza", () => {
+	it("@spec:AC-323 concluído e encerrado mantém fundo original desativado e check verde; não concluído encerrado mantém cor desativada", () => {
 		vi.useFakeTimers();
 		vi.setSystemTime(new Date(AGORA));
 		const passado = evento(
@@ -290,28 +350,58 @@ describe("AgendaGrid — evento concluído", () => {
 		const concluido: AgendaEventWithDay = {
 			...passado,
 			title: "Feito",
+			priority: "ATENCAO",
 			completed_at: "2026-11-28T13:10:00.000Z",
 		};
-		const cinza: AgendaEventWithDay = { ...passado, id: "g", title: "Cinza" };
+		const encerradoUrgente: AgendaEventWithDay = {
+			...passado,
+			id: "g",
+			title: "Encerrado urgente",
+			priority: "URGENTE",
+		};
 
 		const { unmount } = render(
-			<AgendaGrid days={["2026-11-28"]} events={[concluido, cinza]} />,
+			<AgendaGrid
+				days={["2026-11-28"]}
+				events={[encerradoUrgente, concluido]}
+			/>,
 		);
 
-		const cartao = screen.getByText("Feito").closest("button");
+		const cartao = screen.getByText("Feito").closest("button") as HTMLElement;
 		expect(cartao).toHaveAttribute("data-past", "true");
 		expect(cartao).toHaveAttribute("data-completed", "true");
-		expect(cartao).toHaveClass("bg-success-50", "opacity-60");
-		expect(screen.getByText("Cinza").closest("button")).toHaveClass(
-			"bg-ink-soft",
+		expect(cartao).toHaveAttribute("data-inactive", "true");
+		expect(cartao).toHaveClass("bg-attention", "opacity-55", "saturate-50");
+		expect(
+			cartao.querySelector('[data-testid="agenda-completed-check"]'),
+		).toHaveClass("bg-success-600");
+
+		const cardEncerrado = screen
+			.getByText("Encerrado urgente")
+			.closest("button") as HTMLElement;
+		expect(cardEncerrado).toHaveAttribute("data-inactive", "true");
+		expect(cardEncerrado).toHaveClass("bg-urgent", "opacity-55", "saturate-50");
+		expect(screen.getByText("Encerrado urgente")).toHaveClass(
+			"text-urgent-ink",
 		);
 		unmount();
 
-		render(<AgendaMonth monthStart="2026-11-01" events={[concluido, cinza]} />);
+		render(
+			<AgendaMonth
+				monthStart="2026-11-01"
+				events={[encerradoUrgente, concluido]}
+			/>,
+		);
 
 		expect(screen.getByText("Feito").closest("button")).toHaveClass(
-			"bg-success-50",
-			"opacity-60",
+			"bg-attention",
+			"opacity-55",
+			"saturate-50",
+		);
+		expect(screen.getByText("Encerrado urgente").closest("button")).toHaveClass(
+			"bg-urgent",
+			"opacity-55",
+			"saturate-50",
 		);
 	});
 });
@@ -499,5 +589,49 @@ describe("AgendaGrid — cabeçalho limpo, botão de agendamento e contraste", (
 		expect(screen.getByTitle("3 subtarefa(s)")).toHaveTextContent("☑ 3");
 		expect(screen.getByTitle("2 comentário(s)")).toHaveTextContent("💬 2");
 		expect(screen.getByTitle("1 arquivo(s)")).toHaveTextContent("📎 1");
+	});
+
+	it("mantém rolagem independente apenas na área dos cards de cada dia e aumenta a fonte do card", () => {
+		const card: AgendaEventWithDay = {
+			...evento("font", "2099-12-07T13:00:00.000Z", "2099-12-07T14:00:00.000Z"),
+			day: "2099-12-07",
+			title: "Reunião com fonte maior",
+			description: "Detalhes visíveis no card",
+		};
+
+		const { container } = render(
+			<AgendaGrid
+				days={["2099-12-07", "2099-12-08"]}
+				events={[card]}
+				onSlotClick={vi.fn()}
+			/>,
+		);
+
+		const areaCardsDia1 = container.querySelector(
+			'[data-day-cards="2099-12-07"]',
+		) as HTMLElement;
+		const areaCardsDia2 = container.querySelector(
+			'[data-day-cards="2099-12-08"]',
+		) as HTMLElement;
+		expect(areaCardsDia1).toHaveClass("overflow-y-auto");
+		expect(areaCardsDia2).toHaveClass("overflow-y-auto");
+
+		const botaoAdicionar = screen.getByRole("button", {
+			name: "Agendar em 2099-12-07",
+		});
+		expect(areaCardsDia1.contains(botaoAdicionar)).toBe(false);
+
+		const cabecalho = screen.getByRole("button", {
+			name: "Selecionar seg. 07",
+		}).parentElement;
+		expect(cabecalho).toHaveClass("shrink-0");
+
+		expect(screen.getByText("Reunião com fonte maior")).toHaveClass(
+			"text-[14px]",
+		);
+		expect(screen.getByText("Detalhes visíveis no card")).toHaveClass(
+			"text-[12px]",
+		);
+		expect(screen.getByText("👥 Ana Vendedora")).toHaveClass("text-[12px]");
 	});
 });

@@ -72,9 +72,12 @@ export function priorityInk(priority: AgendaPriority | undefined): {
 	return null;
 }
 
-/** Card de evento concluído: verde, acima da cor de prioridade. */
+/** Card de evento concluído (legado): mantido para compatibilidade caso seja importado externamente. */
 export const COMPLETED_CARD_CLASSES =
 	"bg-success-50 border-success-500 hover:border-success-600";
+
+/** Visual desativado aplicado quando o evento já foi concluído ou passou do horário de término. */
+export const INACTIVE_CARD_CLASSES = "opacity-55 saturate-50";
 
 /** O evento foi marcado como concluído. */
 export function isCompletedAgendaEvent(

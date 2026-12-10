@@ -283,7 +283,7 @@ describe("agenda compartilhada", () => {
 		// Faixa de dica da grade.
 		expect(
 			screen.getByText(
-				/Clique no dia para selecioná-lo\. As setas mudam uma semana; eventos encerrados ficam cinzas\./,
+				/Clique no dia para selecioná-lo\. As setas mudam uma semana; eventos concluídos ou encerrados ficam desativados\./,
 			),
 		).toBeInTheDocument();
 

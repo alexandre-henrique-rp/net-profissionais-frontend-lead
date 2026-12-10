@@ -1,9 +1,9 @@
-import { DRAG_MIME } from "./AgendaGrid";
+import { DRAG_MIME, ordenarEventosDoDia } from "./AgendaGrid";
 import {
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
-	COMPLETED_CARD_CLASSES,
 	formatEventParticipants,
+	INACTIVE_CARD_CLASSES,
 	isCompletedAgendaEvent,
 	lastDayOfMonth,
 	PRIORITY_CARD_CLASSES,
@@ -95,7 +95,7 @@ export function AgendaMonth({
 				<div className="grid min-h-0 flex-1 grid-cols-7 grid-auto-rows-fr">
 					{celulas.map(({ chave, dia }) => {
 						const doDia = dia
-							? events.filter((event) => event.day === dia)
+							? ordenarEventosDoDia(events.filter((event) => event.day === dia))
 							: [];
 
 						return (
@@ -135,9 +135,8 @@ export function AgendaMonth({
 										{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
 											const encerrado = isPastAgendaEvent(event, agora);
 											const concluido = isCompletedAgendaEvent(event);
-											const tinta = concluido
-												? null
-												: priorityInk(event.priority);
+											const desativado = concluido || encerrado;
+											const tinta = priorityInk(event.priority);
 											const horario = `${timeInDay(event.starts_at)}–${timeInDay(event.ends_at)}`;
 											const participantes = formatEventParticipants(event);
 											const previaDescricao = event.description?.trim() ?? "";
@@ -148,6 +147,7 @@ export function AgendaMonth({
 													type="button"
 													data-past={encerrado}
 													data-completed={concluido}
+													data-inactive={desativado}
 													draggable={Boolean(onEventDrop) && !concluido}
 													onDragStart={(drag) => {
 														drag.dataTransfer.setData(DRAG_MIME, event.id);
@@ -155,12 +155,10 @@ export function AgendaMonth({
 													}}
 													onClick={() => onEventClick?.(event)}
 													data-priority={event.priority}
-													className={`mt-1 flex w-full flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left text-[10px] hover:underline ${
-														concluido
-															? `${COMPLETED_CARD_CLASSES} text-ink-strong ${encerrado ? "opacity-60" : ""}`
-															: encerrado
-																? "border-line bg-ink-soft text-ink-muted"
-																: `${PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]} ${tinta?.title ?? "text-ink"}`
+													className={`mt-1 flex w-full flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left text-[11px] hover:underline ${
+														PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]
+													} ${tinta?.title ?? (desativado ? "text-ink-muted" : "text-ink")} ${
+														desativado ? INACTIVE_CARD_CLASSES : ""
 													}`}
 												>
 													<span className="flex w-full items-center gap-1">
@@ -168,17 +166,12 @@ export function AgendaMonth({
 															aria-hidden="true"
 															className="size-1.5 shrink-0 rounded-full"
 															style={{
-																backgroundColor:
-																	encerrado && !concluido
-																		? "var(--color-ink-subtle)"
-																		: event.owner.color_hex,
+																backgroundColor: event.owner.color_hex,
 															}}
 														/>
 														<span
 															className={`shrink-0 font-bold ${
-																encerrado && !concluido
-																	? "text-ink-muted"
-																	: (tinta?.muted ?? "text-ink-muted")
+																tinta ? tinta.muted : "text-ink-muted"
 															}`}
 														>
 															{horario}
@@ -186,22 +179,41 @@ export function AgendaMonth({
 														<span className="min-w-0 flex-1 truncate font-bold">
 															{event.title}
 														</span>
+														{concluido ? (
+															<span
+																title="Concluído"
+																data-testid="agenda-completed-check"
+																className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-success-600 text-white ring-1 ring-white/80"
+															>
+																<svg
+																	aria-hidden="true"
+																	viewBox="0 0 16 16"
+																	fill="none"
+																	className="size-2.5"
+																>
+																	<path
+																		d="M3.5 8.5 6.5 11.5 12.5 4.5"
+																		stroke="currentColor"
+																		strokeWidth="2.4"
+																		strokeLinecap="round"
+																		strokeLinejoin="round"
+																	/>
+																</svg>
+																<span className="sr-only">Concluído</span>
+															</span>
+														) : null}
 													</span>
 													<span
-														className={`block w-full truncate text-[9px] ${
-															encerrado && !concluido
-																? "text-ink-subtle"
-																: (tinta?.muted ?? "text-ink-muted")
+														className={`block w-full truncate text-[10px] ${
+															tinta ? tinta.muted : "text-ink-muted"
 														}`}
 													>
 														{participantes}
 													</span>
 													{previaDescricao ? (
 														<span
-															className={`line-clamp-1 block w-full text-[9px] ${
-																encerrado && !concluido
-																	? "text-ink-subtle"
-																	: (tinta?.muted ?? "text-ink-muted")
+															className={`line-clamp-1 block w-full text-[10px] ${
+																tinta ? tinta.muted : "text-ink-muted"
 															}`}
 														>
 															{previaDescricao}

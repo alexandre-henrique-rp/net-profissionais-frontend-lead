@@ -173,7 +173,7 @@ function AgendaPage() {
 				: `${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${inicioSemana}T12:00:00Z`))} – ${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${addDays(inicioSemana, 6)}T12:00:00Z`))}`;
 
 	return (
-		<div className="flex min-h-full flex-col">
+		<div className="flex h-full min-h-0 flex-col">
 			{/*
 			 * Faixa de abertura — o bloco do board `Tela 07-A`: emblema,
 			 * frase de apoio e a ação principal do módulo.
@@ -211,7 +211,7 @@ function AgendaPage() {
 						: view === "mes"
 							? "um mês"
 							: "um dia"}
-					; eventos encerrados ficam cinzas.
+					; eventos concluídos ou encerrados ficam desativados.
 				</p>
 			</div>
 
@@ -354,8 +354,8 @@ function AgendaPage() {
 			/>
 
 			<p className="mt-3 text-[11px] text-ink-subtle">
-				Destaque = dia selecionado · cinza = evento encerrado · verde = evento
-				concluído
+				Destaque = dia selecionado · esmaecido = encerrado/concluído · check
+				verde = concluído
 			</p>
 		</div>
 	);
