@@ -1,5 +1,6 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { z } from "zod";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
@@ -7,6 +8,7 @@ import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import { AgendaGrid } from "#/features/agenda/AgendaGrid";
 import { AgendaMonth } from "#/features/agenda/AgendaMonth";
 import {
+	AGENDA_EVENTS_QUERY_KEY,
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	addDays,
@@ -18,6 +20,7 @@ import {
 	weekDays,
 } from "#/features/agenda/api";
 import { rescheduleError, rescheduleRange } from "#/features/agenda/time";
+import { subscribeRealtime } from "#/lib/realtime";
 
 /** Hoje, no fuso do navegador. */
 function hoje(): string {
@@ -53,11 +56,18 @@ function AgendaPage() {
 	/** Dia escolhido numa faixa vazia da grade (o modal abre nele). */
 	const [slotDate, setSlotDate] = useState<string | undefined>(undefined);
 
+	const queryClient = useQueryClient();
 	const updateEvent = useUpdateAgendaEvent();
 	const [aviso, setAviso] = useState<{
 		tipo: "ok" | "erro";
 		texto: string;
 	} | null>(null);
+
+	useEffect(() => {
+		return subscribeRealtime("agenda.changed", () => {
+			void queryClient.invalidateQueries({ queryKey: AGENDA_EVENTS_QUERY_KEY });
+		});
+	}, [queryClient]);
 
 	/** Arrastar um evento (inclusive encerrado) reagenda e o reativa. */
 	function reagendar(event: AgendaEvent, day: string, startMinutes?: number) {
@@ -102,9 +112,11 @@ function AgendaPage() {
 		return weekDays(inicioSemana);
 	}, [view, diaAtual, inicioSemana]);
 
+	const referenciaPeriodo = view === "semana" ? inicioSemana : diaAtual;
+
 	const periodo = useMemo(() => {
 		if (view === "mes") {
-			const primeiro = `${diaAtual.slice(0, 8)}01`;
+			const primeiro = `${referenciaPeriodo.slice(0, 8)}01`;
 
 			return {
 				from: new Date(`${primeiro}T00:00:00`).toISOString(),
@@ -115,18 +127,18 @@ function AgendaPage() {
 
 		if (view === "dia") {
 			return {
-				from: new Date(`${diaAtual}T00:00:00`).toISOString(),
-				to: new Date(`${addDays(diaAtual, 1)}T00:00:00`).toISOString(),
-				monthStart: `${diaAtual.slice(0, 8)}01`,
+				from: new Date(`${referenciaPeriodo}T00:00:00`).toISOString(),
+				to: new Date(`${addDays(referenciaPeriodo, 1)}T00:00:00`).toISOString(),
+				monthStart: `${referenciaPeriodo.slice(0, 8)}01`,
 			};
 		}
 
 		return {
-			from: new Date(`${inicioSemana}T00:00:00`).toISOString(),
-			to: new Date(`${addDays(inicioSemana, 7)}T00:00:00`).toISOString(),
-			monthStart: `${inicioSemana.slice(0, 8)}01`,
+			from: new Date(`${referenciaPeriodo}T00:00:00`).toISOString(),
+			to: new Date(`${addDays(referenciaPeriodo, 7)}T00:00:00`).toISOString(),
+			monthStart: `${referenciaPeriodo.slice(0, 8)}01`,
 		};
-	}, [view, diaAtual, inicioSemana]);
+	}, [view, referenciaPeriodo]);
 
 	const events = useAgendaEvents({ from: periodo.from, to: periodo.to });
 
@@ -270,6 +282,11 @@ function AgendaPage() {
 					</div>
 					<span className="text-center text-[12px] font-semibold text-ink-strong sm:text-left">
 						{titulo}
+						{events.isFetching && !events.isPending ? (
+							<span className="ml-2 text-[11px] font-normal text-ink-muted">
+								Atualizando…
+							</span>
+						) : null}
 					</span>
 				</div>
 			</div>

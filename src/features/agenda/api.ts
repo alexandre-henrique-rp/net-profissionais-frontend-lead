@@ -8,6 +8,8 @@
  */
 
 import {
+	keepPreviousData,
+	type QueryClient,
 	queryOptions,
 	useMutation,
 	useQuery,
@@ -93,12 +95,19 @@ export interface AgendaPerson {
 	operational_role: AgendaOperationalRole;
 }
 
+export interface AgendaEventParticipant {
+	id: string;
+	name: string;
+	color_hex?: string;
+	operational_role?: AgendaOperationalRole;
+}
+
 export interface AgendaEvent {
 	id: string;
 	title: string;
 	description: string | null;
-	location: string | null;
-	video_url: string | null;
+	location?: string | null;
+	video_url?: string | null;
 	/** Padrão `NORMAL`. */
 	priority: AgendaPriority;
 	/** ISO 8601 em UTC. */
@@ -107,7 +116,7 @@ export interface AgendaEvent {
 	/** Quando foi concluído (ISO); `null` ou ausente = não concluído. */
 	completed_at?: string | null;
 	owner: { id: string; name: string; color_hex: string };
-	participants: AgendaPerson[];
+	participants: AgendaEventParticipant[];
 	/** Quantidade de subtarefas cadastradas. */
 	subtasks_count?: number;
 	/** Quantidade de comentários cadastrados. */
@@ -145,6 +154,11 @@ export interface AgendaAttachment {
 }
 
 export interface AgendaEventDetailsData {
+	event?: {
+		description: string | null;
+		location: string | null;
+		video_url: string | null;
+	};
 	subtasks: AgendaSubtask[];
 	comments: AgendaComment[];
 	attachments: AgendaAttachment[];
@@ -179,9 +193,32 @@ export function formatEventParticipants(
 		: event.owner.name;
 }
 
+/** Prefixo de cache exclusivo da listagem de eventos (isolado de `people` e `details`). */
+export const AGENDA_EVENTS_QUERY_KEY = ["agenda", "events"] as const;
+
+/** Chave de cache isolada do diretório de pessoas da agenda. */
+export const AGENDA_PEOPLE_QUERY_KEY = ["agenda-people"] as const;
+
 /** Chave de cache da agenda — o período entra na chave. */
 export function agendaQueryKey(period: { from: string; to: string }) {
-	return ["agenda", period.from, period.to] as const;
+	return [...AGENDA_EVENTS_QUERY_KEY, period.from, period.to] as const;
+}
+
+function patchAgendaEventCount(
+	client: QueryClient,
+	eventId: string,
+	field: "subtasks_count" | "comments_count" | "attachments_count",
+	delta: number,
+) {
+	client.setQueriesData<AgendaEvent[]>(
+		{ queryKey: AGENDA_EVENTS_QUERY_KEY },
+		(events) =>
+			events?.map((item) =>
+				item.id === eventId
+					? { ...item, [field]: Math.max(0, (item[field] ?? 0) + delta) }
+					: item,
+			),
+	);
 }
 
 /** `YYYY-MM-DD` do dia do instante, no fuso do navegador. */
@@ -292,7 +329,7 @@ export function lastDayOfMonth(date: string): string {
 	return ultimo.toISOString().slice(0, 10);
 }
 
-/** `GET /agenda` — eventos do período. */
+/** `GET /agenda` — eventos do período (mantém período anterior visível durante troca). */
 export function useAgendaEvents(period: { from: string; to: string }) {
 	return useQuery({
 		queryKey: agendaQueryKey(period),
@@ -300,14 +337,18 @@ export function useAgendaEvents(period: { from: string; to: string }) {
 			apiFetch<AgendaEvent[]>("/agenda", {
 				query: { from: period.from, to: period.to },
 			}),
+		staleTime: 60_000,
+		placeholderData: keepPreviousData,
 	});
 }
 
-/** `GET /agenda/people` — diretório com a cor de cada pessoa. */
-export function useAgendaPeople() {
+/** `GET /agenda/people` — diretório com a cor de cada pessoa (carregado sob demanda). */
+export function useAgendaPeople(enabled = true) {
 	return useQuery({
-		queryKey: ["agenda", "people"],
+		queryKey: AGENDA_PEOPLE_QUERY_KEY,
 		queryFn: () => apiFetch<AgendaPerson[]>("/agenda/people"),
+		staleTime: 5 * 60_000,
+		enabled,
 	});
 }
 
@@ -319,7 +360,7 @@ export function useCreateAgendaEvent() {
 		mutationFn: (input: AgendaEventInput) =>
 			apiFetch<AgendaEvent>("/agenda", { method: "POST", body: input }),
 		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+			void client.invalidateQueries({ queryKey: AGENDA_EVENTS_QUERY_KEY });
 		},
 	});
 }
@@ -331,8 +372,27 @@ export function useUpdateAgendaEvent() {
 	return useMutation({
 		mutationFn: ({ id, ...input }: { id: string } & AgendaEventInput) =>
 			apiFetch<AgendaEvent>(`/agenda/${id}`, { method: "PATCH", body: input }),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (updated) => {
+			client.setQueriesData<AgendaEvent[]>(
+				{ queryKey: AGENDA_EVENTS_QUERY_KEY },
+				(events) =>
+					events?.map((item) => (item.id === updated.id ? updated : item)),
+			);
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", updated.id],
+				(current) =>
+					current
+						? {
+								...current,
+								event: {
+									description: updated.description,
+									location: updated.location ?? null,
+									video_url: updated.video_url ?? null,
+								},
+							}
+						: current,
+			);
+			void client.invalidateQueries({ queryKey: AGENDA_EVENTS_QUERY_KEY });
 		},
 	});
 }
@@ -346,8 +406,12 @@ export function useDeleteAgendaEvent() {
 			apiFetch<{ deleted: true; id: string }>(`/agenda/${id}`, {
 				method: "DELETE",
 			}),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (_result, id) => {
+			client.setQueriesData<AgendaEvent[]>(
+				{ queryKey: AGENDA_EVENTS_QUERY_KEY },
+				(events) => events?.filter((item) => item.id !== id),
+			);
+			client.removeQueries({ queryKey: ["agenda", "details", id] });
 		},
 	});
 }
@@ -364,8 +428,16 @@ export function useSetAgendaEventCompleted() {
 					method: "POST",
 				},
 			),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (updated) => {
+			client.setQueriesData<AgendaEvent[]>(
+				{ queryKey: AGENDA_EVENTS_QUERY_KEY },
+				(events) =>
+					events?.map((item) =>
+						item.id === updated.id
+							? { ...item, completed_at: updated.completed_at }
+							: item,
+					),
+			);
 		},
 	});
 }
@@ -376,6 +448,7 @@ export function agendaEventDetailsQueryOptions(eventId: string) {
 		queryKey: ["agenda", "details", eventId] as const,
 		queryFn: () =>
 			apiFetch<AgendaEventDetailsData>(`/agenda/${eventId}/details`),
+		staleTime: 30_000,
 	});
 }
 
@@ -404,8 +477,15 @@ export function useCreateAgendaSubtask(eventId: string) {
 
 	return useMutation({
 		mutationFn: (title: string) => createAgendaSubtask(eventId, title),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (created) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", eventId],
+				(current) =>
+					current
+						? { ...current, subtasks: [...current.subtasks, created] }
+						: current,
+			);
+			patchAgendaEventCount(client, eventId, "subtasks_count", 1);
 		},
 	});
 }
@@ -427,8 +507,19 @@ export function useUpdateAgendaSubtask(eventId: string) {
 				method: "PATCH",
 				body,
 			}),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (updated) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", eventId],
+				(current) =>
+					current
+						? {
+								...current,
+								subtasks: current.subtasks.map((item) =>
+									item.id === updated.id ? updated : item,
+								),
+							}
+						: current,
+			);
 		},
 	});
 }
@@ -443,8 +534,20 @@ export function useDeleteAgendaSubtask(eventId: string) {
 				`/agenda/${eventId}/subtasks/${subtaskId}`,
 				{ method: "DELETE" },
 			),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (_result, subtaskId) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", eventId],
+				(current) =>
+					current
+						? {
+								...current,
+								subtasks: current.subtasks.filter(
+									(item) => item.id !== subtaskId,
+								),
+							}
+						: current,
+			);
+			patchAgendaEventCount(client, eventId, "subtasks_count", -1);
 		},
 	});
 }
@@ -463,8 +566,15 @@ export function useCreateAgendaComment(eventId: string) {
 
 	return useMutation({
 		mutationFn: (content: string) => createAgendaComment(eventId, content),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (created) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", eventId],
+				(current) =>
+					current
+						? { ...current, comments: [...current.comments, created] }
+						: current,
+			);
+			patchAgendaEventCount(client, eventId, "comments_count", 1);
 		},
 	});
 }
@@ -479,8 +589,20 @@ export function useDeleteAgendaComment(eventId: string) {
 				`/agenda/${eventId}/comments/${commentId}`,
 				{ method: "DELETE" },
 			),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (_result, commentId) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", eventId],
+				(current) =>
+					current
+						? {
+								...current,
+								comments: current.comments.filter(
+									(item) => item.id !== commentId,
+								),
+							}
+						: current,
+			);
+			patchAgendaEventCount(client, eventId, "comments_count", -1);
 		},
 	});
 }
@@ -502,8 +624,15 @@ export function useUploadAgendaAttachment(eventId: string) {
 
 	return useMutation({
 		mutationFn: (file: File) => uploadAgendaAttachment(eventId, file),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (created) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", eventId],
+				(current) =>
+					current
+						? { ...current, attachments: [...current.attachments, created] }
+						: current,
+			);
+			patchAgendaEventCount(client, eventId, "attachments_count", 1);
 		},
 	});
 }
@@ -518,8 +647,20 @@ export function useDeleteAgendaAttachment(eventId: string) {
 				`/agenda/${eventId}/attachments/${attachmentId}`,
 				{ method: "DELETE" },
 			),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: ["agenda"] });
+		onSuccess: (_result, attachmentId) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				["agenda", "details", eventId],
+				(current) =>
+					current
+						? {
+								...current,
+								attachments: current.attachments.filter(
+									(item) => item.id !== attachmentId,
+								),
+							}
+						: current,
+			);
+			patchAgendaEventCount(client, eventId, "attachments_count", -1);
 		},
 	});
 }

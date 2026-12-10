@@ -299,4 +299,24 @@ describe("agenda compartilhada", () => {
 			1,
 		);
 	});
+
+	it("só carrega GET /agenda/people sob demanda quando o modal do evento é aberto", async () => {
+		const api = installApiMock();
+		renderRoute("/agenda?view=semana&date=2026-11-28");
+
+		expect(
+			await screen.findByText("Reunião com Solar Villa"),
+		).toBeInTheDocument();
+		expect(
+			api.calls.filter((call) => call.path === "/agenda/people"),
+		).toHaveLength(0);
+
+		fireEvent.click(screen.getByRole("button", { name: "+ Novo evento" }));
+
+		await waitFor(() => {
+			expect(
+				api.calls.filter((call) => call.path === "/agenda/people"),
+			).toHaveLength(1);
+		});
+	});
 });

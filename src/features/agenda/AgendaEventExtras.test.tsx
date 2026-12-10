@@ -193,11 +193,11 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 				);
 			});
 
-			// Excluir comentário
+			// Excluir o primeiro comentário (agora o recém-criado também permanece no cache)
 			fireEvent.click(
-				screen.getByRole("button", {
+				screen.getAllByRole("button", {
 					name: `Excluir comentário de ${SELLER_USER.name}`,
-				}),
+				})[0],
 			);
 			await waitFor(() => {
 				expect(api.calls).toContainEqual(
@@ -235,8 +235,8 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 				expect(upload?.body).toBeInstanceOf(FormData);
 			});
 
-			// Download e exclusão de anexo
-			fireEvent.click(screen.getByRole("button", { name: "Baixar" }));
+			// Download e exclusão do primeiro anexo
+			fireEvent.click(screen.getAllByRole("button", { name: "Baixar" })[0]);
 			await waitFor(() => {
 				expect(anchorClickSpy).toHaveBeenCalled();
 			});
@@ -369,5 +369,100 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 				call.path === "/agenda/evt-novo-99/attachments",
 		);
 		expect(anexoEnviado?.body).toBeInstanceOf(FormData);
+	});
+
+	it("atualiza subtarefa e comentário direto no cache sem refazer GET /agenda ou GET /agenda/:id/details e hidrata campos completos", async () => {
+		const api = installApiMock({
+			"GET /agenda/:id/details": () =>
+				envelope({
+					event: {
+						description: "Descrição completa hidratada",
+						location: "Sala Executiva 4",
+						video_url: "https://meet.google.com/xyz-1234-abc",
+					},
+					subtasks: [],
+					comments: [],
+					attachments: [],
+				}),
+			"POST /agenda/:id/subtasks": ({ body }) => ({
+				status: 201,
+				...envelope({
+					id: "sub-cache-1",
+					title: (body as { title: string }).title,
+					completed: false,
+					position: 0,
+					created_at: "2026-12-10T11:00:00.000Z",
+				}),
+			}),
+			"POST /agenda/:id/comments": ({ body }) => ({
+				status: 201,
+				...envelope({
+					id: "cmt-cache-1",
+					content: (body as { content: string }).content,
+					author_id: SELLER_USER.id,
+					author_name: SELLER_USER.name,
+					created_at: "2026-12-10T11:05:00.000Z",
+				}),
+			}),
+		});
+
+		const eventoResumido: AgendaEvent = {
+			...EVENTO_FUTURO,
+			id: "evt-resumido-1",
+			description: null,
+			location: undefined,
+			video_url: undefined,
+		};
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<AgendaEventDialog
+					open
+					event={eventoResumido}
+					date="2099-12-10"
+					onClose={() => {}}
+				/>
+			</QueryClientProvider>,
+		);
+
+		const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+
+		await waitFor(() => {
+			expect(within(dialog).getByLabelText("Endereço (opcional)")).toHaveValue(
+				"Sala Executiva 4",
+			);
+			expect(
+				within(dialog).getByLabelText("Link de vídeo (opcional)"),
+			).toHaveValue("https://meet.google.com/xyz-1234-abc");
+		});
+
+		const chamadasIniciaisDetails = api.calls.filter(
+			(call) => call.path === "/agenda/evt-resumido-1/details",
+		).length;
+		expect(chamadasIniciaisDetails).toBe(1);
+
+		fireEvent.change(within(dialog).getByLabelText("Nova subtarefa"), {
+			target: { value: "Enviar ata" },
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
+		expect(await within(dialog).findByText("Enviar ata")).toBeInTheDocument();
+
+		fireEvent.change(within(dialog).getByLabelText("Novo comentário"), {
+			target: { value: "Ata encaminhada." },
+		});
+		fireEvent.click(within(dialog).getByRole("button", { name: "Comentar" }));
+		expect(
+			await within(dialog).findByText("Ata encaminhada."),
+		).toBeInTheDocument();
+
+		expect(api.calls.filter((call) => call.path === "/agenda")).toHaveLength(0);
+		expect(
+			api.calls.filter(
+				(call) => call.path === "/agenda/evt-resumido-1/details",
+			),
+		).toHaveLength(1);
+		expect(
+			api.calls.filter((call) => call.path === "/agenda/people"),
+		).toHaveLength(1);
 	});
 });

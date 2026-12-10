@@ -4,6 +4,7 @@ import {
 	type ReactNode,
 	useEffect,
 	useId,
+	useRef,
 	useState,
 } from "react";
 import { Button } from "#/components/ui/Button";
@@ -19,6 +20,7 @@ import {
 import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
 	AGENDA_DESCRIPTION_MAX_LENGTH,
+	AGENDA_EVENTS_QUERY_KEY,
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	type AgendaEventInput,
@@ -36,6 +38,7 @@ import {
 	PRIORITY_LABELS,
 	timeInDay,
 	uploadAgendaAttachment,
+	useAgendaEventDetails,
 	useAgendaPeople,
 	useCreateAgendaEvent,
 	useDeleteAgendaEvent,
@@ -182,7 +185,8 @@ export function AgendaEventDialog({
 	const createEvent = useCreateAgendaEvent();
 	const updateEvent = useUpdateAgendaEvent();
 	const deleteEvent = useDeleteAgendaEvent();
-	const people = useAgendaPeople();
+	const people = useAgendaPeople(open);
+	const eventDetails = useAgendaEventDetails(event?.id, open && Boolean(event));
 	const { headerAction, completionError, completed } = useCompletionAction(
 		event,
 		open,
@@ -207,9 +211,12 @@ export function AgendaEventDialog({
 	const [formError, setFormError] = useState<string | null>(null);
 	const descriptionId = useId();
 	const participantsSelectId = useId();
+	const hydratedDetailsForRef = useRef<string | null>(null);
 
 	useEffect(() => {
 		if (!open) return;
+
+		hydratedDetailsForRef.current = null;
 
 		if (event) {
 			setTitle(event.title);
@@ -245,6 +252,16 @@ export function AgendaEventDialog({
 		setSavingExtras(false);
 		setFormError(null);
 	}, [open, event, tenantLeadId, date]);
+
+	useEffect(() => {
+		if (!open || !event || !eventDetails.data?.event) return;
+		if (hydratedDetailsForRef.current === event.id) return;
+
+		hydratedDetailsForRef.current = event.id;
+		setDescription(eventDetails.data.event.description ?? "");
+		setLocation(eventDetails.data.event.location ?? "");
+		setVideoUrl(eventDetails.data.event.video_url ?? "");
+	}, [open, event, eventDetails.data?.event]);
 
 	useEffect(() => {
 		if (!open || !people.data) return;
@@ -364,7 +381,9 @@ export function AgendaEventDialog({
 					for (const item of draftFiles) {
 						await uploadAgendaAttachment(created.id, item.file);
 					}
-					await queryClient.invalidateQueries({ queryKey: ["agenda"] });
+					await queryClient.invalidateQueries({
+						queryKey: AGENDA_EVENTS_QUERY_KEY,
+					});
 				} catch (extrasError) {
 					setFormError(
 						`O evento foi criado, mas nem todos os itens extras puderam ser salvos: ${errorMessage(extrasError)}`,
@@ -779,6 +798,7 @@ function AgendaEventDetails({
 	onClose: () => void;
 }) {
 	const updateEvent = useUpdateAgendaEvent();
+	const details = useAgendaEventDetails(event.id, open);
 	const { headerAction, completionError, completed } = useCompletionAction(
 		event,
 		open,
@@ -787,7 +807,16 @@ function AgendaEventDetails({
 	const [novoDia, setNovoDia] = useState("");
 	const [novoInicio, setNovoInicio] = useState("09:00");
 	const [erro, setErro] = useState<string | null>(null);
-	const videoLink = event.video_url ? safeHttpUrl(event.video_url) : null;
+	const description = details.data?.event
+		? details.data.event.description
+		: event.description;
+	const location = details.data?.event
+		? details.data.event.location
+		: event.location;
+	const rawVideoUrl = details.data?.event
+		? details.data.event.video_url
+		: event.video_url;
+	const videoLink = rawVideoUrl ? safeHttpUrl(rawVideoUrl) : null;
 
 	useEffect(() => {
 		if (!open) return;
@@ -868,23 +897,23 @@ function AgendaEventDetails({
 						</dd>
 					</div>
 
-					{event.description ? (
+					{description ? (
 						<div>
 							<dt className="text-[11px] font-bold text-ink-muted uppercase">
 								Descrição
 							</dt>
 							<dd className="mt-0.5 whitespace-pre-line break-words">
-								{event.description}
+								{description}
 							</dd>
 						</div>
 					) : null}
 
-					{event.location ? (
+					{location ? (
 						<div>
 							<dt className="text-[11px] font-bold text-ink-muted uppercase">
 								Endereço
 							</dt>
-							<dd className="mt-0.5">{event.location}</dd>
+							<dd className="mt-0.5">{location}</dd>
 						</div>
 					) : null}
 
