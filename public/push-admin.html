@@ -401,6 +401,16 @@
         elEstado.hidden = false;
       }
 
+      /** Mensagem com um link de ação (ex.: voltar ao login). */
+      function mostrarEstadoComLink(texto, tipo, linkTexto, destino) {
+        elEstado.textContent = texto + " ";
+        const link = criar("a", linkTexto);
+        link.href = destino;
+        elEstado.appendChild(link);
+        elEstado.className = "aviso " + (tipo || "alerta");
+        elEstado.hidden = false;
+      }
+
       function limparEstado() {
         elEstado.hidden = true;
         elEstado.textContent = "";
@@ -564,9 +574,13 @@
 
       function tratarErro(erro) {
         if (erro.status === 401) {
-          mostrarEstado(
-            "Sua sessão expirou. Entre no sistema e volte para esta página.",
+          // O cookie da sessão vale para o domínio onde a pessoa entrou: abrir
+          // esta página em outro endereço (ou sem sessão) devolve 401.
+          mostrarEstadoComLink(
+            "Sua sessão não vale para este endereço. Entre no sistema aqui e volte para esta página.",
             "erro",
+            "Entrar no sistema",
+            "/login",
           );
           return;
         }
