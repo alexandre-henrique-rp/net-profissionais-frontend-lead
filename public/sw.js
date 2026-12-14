@@ -52,6 +52,10 @@ self.addEventListener("push", (event) => {
     // Selo do Android: silhueta branca sobre transparente — o sistema
     // aplica a cor. Um ícone colorido aqui vira um quadrado branco.
     badge: "/icons/badge-96.png?v=1",
+    // Vibração no Android (o iPhone ignora). O som em si é do sistema: não
+    // existe som personalizado para aviso web — ele vem do canal de
+    // notificação que o Android cria para o site.
+    vibrate: [200, 100, 200],
     data: { url: destino },
   };
 
