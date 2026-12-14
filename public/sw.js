@@ -46,8 +46,11 @@ self.addEventListener("push", (event) => {
   const opcoes = {
     body: corpo,
     tag: (aviso && aviso.tag) || "netprofissional",
+    // Ícone grande: o logo com fundo transparente.
     icon: "/icons/icon-192.png",
-    badge: "/icons/icon-192.png",
+    // Selo do Android: silhueta branca sobre transparente — o sistema
+    // aplica a cor. Um ícone colorido aqui vira um quadrado branco.
+    badge: "/icons/badge-96.png",
     data: { url: destino },
   };
 
