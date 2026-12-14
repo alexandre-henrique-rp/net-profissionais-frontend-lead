@@ -15,6 +15,7 @@ import {
 } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ApiError, apiFetch } from "./api";
+import { hideManifest } from "./push";
 import { queryClient } from "./query-client";
 
 export type UserRole = "ADMIN" | "USUARIO";
@@ -142,6 +143,9 @@ export function useLogout() {
 		mutationFn: () =>
 			apiFetch<{ loggedOut: true }>("/auth/logout", { method: "POST" }),
 		onSettled: async () => {
+			// Sem sessão, o site deixa de ser instalável: o manifesto sai da
+			// página antes de voltar para o login.
+			hideManifest();
 			client.clear();
 			queryClient.clear();
 			await navigate({ to: "/login" });

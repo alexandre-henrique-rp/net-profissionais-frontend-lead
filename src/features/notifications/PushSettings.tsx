@@ -249,6 +249,11 @@ export function PushSettings() {
 						Instalar app
 					</Button>
 				</div>
+			) : !suporte.standalone && !suporte.needsHomeScreenInstall ? (
+				<p className="mt-3 text-[11px] text-ink-muted">
+					Se o navegador não oferecer o botão de instalar, use o menu dele: no
+					Android e no computador, “Instalar app”.
+				</p>
 			) : null}
 
 			{mensagem ? (

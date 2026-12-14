@@ -1,7 +1,7 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AppShell } from "#/components/layout/AppShell";
-import { initPush, syncPushSubscription } from "#/lib/push";
+import { initPush, showManifest, syncPushSubscription } from "#/lib/push";
 import { getSession } from "#/lib/session";
 
 export const Route = createFileRoute("/_app")({
@@ -17,9 +17,11 @@ export const Route = createFileRoute("/_app")({
 
 function AppLayout() {
 	useEffect(() => {
-		// Só depois do login: o service worker, a oferta de instalar o app e o
-		// registro do aparelho fazem sentido com a pessoa dentro da conta.
+		// Só depois do login: o service worker, o manifesto (que torna o site
+		// instalável) e o registro do aparelho fazem sentido com a pessoa
+		// dentro da conta.
 		initPush();
+		showManifest();
 		void syncPushSubscription();
 	}, []);
 

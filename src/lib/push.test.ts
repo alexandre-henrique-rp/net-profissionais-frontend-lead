@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	canInstallApp,
+	captureInstallPrompt,
 	describePushSupport,
+	hideManifest,
 	initPush,
 	preparePush,
 	resetPushState,
+	showManifest,
 	subscribePush,
 	syncPushSubscription,
 	unsubscribePush,
@@ -218,7 +221,7 @@ describe("início depois do login", () => {
 		ambiente({
 			serviceWorker: serviceWorkerFalso(registroFalso(inscricaoFalsa())),
 		});
-		initPush();
+		captureInstallPrompt();
 
 		expect(canInstallApp()).toBe(false);
 
@@ -226,5 +229,40 @@ describe("início depois do login", () => {
 		window.dispatchEvent(evento);
 
 		expect(canInstallApp()).toBe(true);
+	});
+
+	it("mantém a oferta de instalação depois do login @spec:AC-351", () => {
+		ambiente({
+			serviceWorker: serviceWorkerFalso(registroFalso(inscricaoFalsa())),
+		});
+
+		// A oferta chega na tela de login, antes de a pessoa entrar.
+		captureInstallPrompt();
+		window.dispatchEvent(
+			new Event("beforeinstallprompt", { cancelable: true }),
+		);
+
+		// Depois do login a casca chama `initPush()` — a oferta não pode sumir.
+		initPush();
+
+		expect(canInstallApp()).toBe(true);
+	});
+
+	it("só coloca o manifesto na página com sessão ativa @spec:AC-352", () => {
+		hideManifest();
+
+		expect(document.querySelector('link[rel="manifest"]')).toBeNull();
+
+		showManifest();
+		showManifest();
+
+		const links = document.querySelectorAll('link[rel="manifest"]');
+
+		expect(links).toHaveLength(1);
+		expect(links[0].getAttribute("href")).toBe("/manifest.webmanifest");
+
+		hideManifest();
+
+		expect(document.querySelector('link[rel="manifest"]')).toBeNull();
 	});
 });

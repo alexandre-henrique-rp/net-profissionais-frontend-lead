@@ -2,7 +2,13 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "@tanstack/react-router";
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
+import { captureInstallPrompt } from "./lib/push";
 import { getRouter, queryClient } from "./router";
+
+// O navegador oferece a instalação logo depois que a página carrega — na tela
+// de login, antes de a pessoa entrar. O ouvinte precisa existir aqui; o botão
+// de instalar só aparece na área autenticada.
+captureInstallPrompt();
 
 const router = getRouter();
 

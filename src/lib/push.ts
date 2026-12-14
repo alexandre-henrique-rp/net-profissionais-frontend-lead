@@ -19,6 +19,9 @@ import { apiFetch } from "./api";
 /** URL do service worker — sempre na raiz, para o escopo cobrir o app todo. */
 export const SERVICE_WORKER_URL = "/sw.js";
 
+/** URL do manifesto do app. */
+export const MANIFEST_URL = "/manifest.webmanifest";
+
 /** Plataforma do aparelho — só rótulo de tela. */
 export type PushPlatform = "android" | "ios" | "desktop" | "unknown";
 
@@ -68,6 +71,7 @@ interface PreparedPush {
 }
 
 let iniciado = false;
+let capturaIniciada = false;
 let eventoInstalacao: BeforeInstallPromptEvent | undefined;
 let preparado: PreparedPush | null = null;
 const ouvintes = new Set<() => void>();
@@ -90,6 +94,7 @@ export function subscribePushState(ouvinte: () => void): () => void {
 /** Zera o estado do módulo — só os testes usam. */
 export function resetPushState(): void {
 	iniciado = false;
+	capturaIniciada = false;
 	eventoInstalacao = undefined;
 	preparado = null;
 	ouvintes.clear();
@@ -146,15 +151,18 @@ export function describePushSupport(): PushSupport {
 }
 
 /**
- * Liga o push: registra o service worker e guarda o evento de instalação.
+ * Captura o pedido de instalação do navegador.
  *
- * Só é chamado pela rota autenticada — antes do login não há service worker nem
- * oferta de instalação.
+ * Precisa rodar **antes** de a página terminar de carregar: o Chrome dispara o
+ * `beforeinstallprompt` logo depois do `load`, e quem registra o ouvinte depois
+ * — por exemplo, só depois do login — perde o evento e fica sem botão de
+ * instalar. Capturar cedo não mostra nada na tela: o botão só aparece na área
+ * autenticada.
  */
-export function initPush(): void {
-	if (iniciado || typeof window === "undefined") return;
+export function captureInstallPrompt(): void {
+	if (capturaIniciada || typeof window === "undefined") return;
 
-	iniciado = true;
+	capturaIniciada = true;
 
 	window.addEventListener("beforeinstallprompt", (evento) => {
 		// Sem `preventDefault` o Chrome mostra o banner sozinho; aqui a pessoa
@@ -168,6 +176,18 @@ export function initPush(): void {
 		eventoInstalacao = undefined;
 		notificar();
 	});
+}
+
+/**
+ * Liga o push: registra o service worker.
+ *
+ * Só é chamado pela rota autenticada — antes do login não há service worker
+ * nem oferta de instalação.
+ */
+export function initPush(): void {
+	if (iniciado || typeof window === "undefined") return;
+
+	iniciado = true;
 
 	if ("serviceWorker" in navigator) {
 		void navigator.serviceWorker
@@ -179,6 +199,34 @@ export function initPush(): void {
 /** `true` quando o navegador ofereceu instalar o app e a pessoa ainda não decidiu. */
 export function canInstallApp(): boolean {
 	return eventoInstalacao !== undefined;
+}
+
+/**
+ * Coloca o manifesto do app na página.
+ *
+ * **Só com sessão ativa.** Sem manifesto o navegador não considera o site
+ * instalável, então quem não entrou na conta não consegue instalar — nem pelo
+ * menu do navegador. O servidor já injeta o link no `index.html` de quem está
+ * logado; isto aqui cobre o caminho em que a pessoa entra sem recarregar a
+ * página.
+ */
+export function showManifest(): void {
+	if (typeof document === "undefined") return;
+	if (document.querySelector('link[rel="manifest"]')) return;
+
+	const link = document.createElement("link");
+	link.rel = "manifest";
+	link.href = MANIFEST_URL;
+	document.head.appendChild(link);
+}
+
+/** Tira o manifesto da página — ao sair da conta. */
+export function hideManifest(): void {
+	if (typeof document === "undefined") return;
+
+	for (const link of document.querySelectorAll('link[rel="manifest"]')) {
+		link.remove();
+	}
 }
 
 /** Abre a pergunta de instalação do navegador. */

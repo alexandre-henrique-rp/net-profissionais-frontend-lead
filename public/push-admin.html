@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Avisos no aparelho — NetProfissionais</title>
+    <style>
+      :root {
+        --canvas: #f8fafc;
+        --surface: #ffffff;
+        --line: #e2e8f0;
+        --ink: #0f172a;
+        --ink-muted: #64748b;
+        --brand: #4f46e5;
+        --brand-strong: #4338ca;
+        --ok-bg: #ecfdf5;
+        --ok-ink: #047857;
+        --alerta-bg: #fffbeb;
+        --alerta-ink: #b45309;
+        --erro-bg: #fef2f2;
+        --erro-ink: #b91c1c;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --canvas: #0b0d12;
+          --surface: #121316;
+          --line: #262a33;
+          --ink: #e6e8ec;
+          --ink-muted: #9aa1ad;
+          --brand: #6366f1;
+          --brand-strong: #4f46e5;
+          --ok-bg: #06281f;
+          --ok-ink: #6ee7b7;
+          --alerta-bg: #2b2108;
+          --alerta-ink: #fcd34d;
+          --erro-bg: #2b0f12;
+          --erro-ink: #fca5a5;
+        }
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        padding: 24px 16px 64px;
+        background: var(--canvas);
+        color: var(--ink);
+        font-family: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+      }
+
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        display: grid;
+        gap: 24px;
+      }
+
+      header {
+        max-width: 960px;
+        margin: 0 auto 24px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 22px;
+      }
+
+      h2 {
+        margin: 0 0 12px;
+        font-size: 15px;
+      }
+
+      p {
+        margin: 4px 0;
+      }
+
+      .suave {
+        color: var(--ink-muted);
+      }
+
+      a {
+        color: var(--brand);
+      }
+
+      section {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 16px;
+      }
+
+      .cabecalho-linha {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 12px;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      th,
+      td {
+        text-align: left;
+        padding: 8px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+
+      th {
+        font-size: 11px;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--ink-muted);
+      }
+
+      .selo {
+        display: inline-block;
+        border-radius: 999px;
+        padding: 2px 8px;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .selo.ok {
+        background: var(--ok-bg);
+        color: var(--ok-ink);
+      }
+
+      .selo.nao {
+        background: var(--alerta-bg);
+        color: var(--alerta-ink);
+      }
+
+      .aparelho {
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+
+      form {
+        display: grid;
+        gap: 12px;
+      }
+
+      label {
+        display: grid;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+      }
+
+      input,
+      select,
+      textarea {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: var(--canvas);
+        color: var(--ink);
+        font: inherit;
+        font-weight: 600;
+      }
+
+      textarea {
+        min-height: 96px;
+        resize: vertical;
+      }
+
+      button {
+        justify-self: start;
+        padding: 10px 16px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--brand);
+        color: #fff;
+        font: inherit;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      button:hover {
+        background: var(--brand-strong);
+      }
+
+      button:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      button.secundario {
+        background: transparent;
+        color: var(--ink);
+        border: 1px solid var(--line);
+      }
+
+      .aviso {
+        border-radius: 8px;
+        padding: 10px 12px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .aviso.ok {
+        background: var(--ok-bg);
+        color: var(--ok-ink);
+      }
+
+      .aviso.alerta {
+        background: var(--alerta-bg);
+        color: var(--alerta-ink);
+      }
+
+      .aviso.erro {
+        background: var(--erro-bg);
+        color: var(--erro-ink);
+      }
+
+      .vazio {
+        color: var(--ink-muted);
+        font-size: 13px;
+      }
+
+      @media (max-width: 640px) {
+        table,
+        thead,
+        tbody,
+        tr,
+        td {
+          display: block;
+        }
+
+        thead {
+          display: none;
+        }
+
+        tr {
+          border-bottom: 1px solid var(--line);
+          padding: 8px 0;
+        }
+
+        td {
+          border: 0;
+          padding: 2px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Avisos no aparelho</h1>
+      <p class="suave">
+        Envio personalizado do Administrador: veja quem pode receber e mande um
+        aviso para uma pessoa.
+      </p>
+      <p><a href="/">Voltar ao sistema</a></p>
+    </header>
+
+    <main>
+      <div id="estado" class="aviso" role="status" aria-live="polite" hidden></div>
+
+      <section>
+        <div class="cabecalho-linha">
+          <h2>Quem pode receber</h2>
+          <button id="atualizar" class="secundario" type="button">
+            Atualizar lista
+          </button>
+        </div>
+        <div id="lista" class="vazio">Carregando…</div>
+      </section>
+
+      <section>
+        <h2>Enviar aviso</h2>
+        <form id="formulario">
+          <label for="destinatario">
+            Destinatário
+            <select id="destinatario" required></select>
+          </label>
+          <div id="aviso-destinatario" class="aviso alerta" hidden></div>
+
+          <label for="titulo">
+            Título
+            <input id="titulo" maxlength="120" required />
+          </label>
+
+          <label for="mensagem">
+            Mensagem
+            <textarea id="mensagem" maxlength="500" required></textarea>
+          </label>
+
+          <label for="link">
+            Link (opcional, caminho interno)
+            <input id="link" maxlength="200" placeholder="/notificacoes" />
+          </label>
+
+          <button id="enviar" type="submit">Enviar aviso</button>
+        </form>
+
+        <div id="resultado" style="margin-top: 16px"></div>
+      </section>
+    </main>
+
+    <script>
+      // A página é um arquivo estático: a sessão vem do cookie do sistema e a
+      // API responde na mesma origem (`/api/v1`, com proxy do container).
+      const API = "/api/v1";
+
+      const elEstado = document.getElementById("estado");
+      const elLista = document.getElementById("lista");
+      const elSelect = document.getElementById("destinatario");
+      const elAvisoDestinatario = document.getElementById("aviso-destinatario");
+      const elFormulario = document.getElementById("formulario");
+      const elEnviar = document.getElementById("enviar");
+      const elResultado = document.getElementById("resultado");
+
+      let destinatarios = [];
+
+      const ROTULO_PAPEL = {
+        ADMIN: "Administrador",
+        VENDEDOR: "Vendedor",
+        CAPTADOR: "Captador",
+      };
+
+      const ROTULO_PLATAFORMA = {
+        android: "Android",
+        ios: "iPhone/iPad",
+        desktop: "Computador",
+        unknown: "Aparelho",
+      };
+
+      async function chamar(caminho, opcoes = {}) {
+        const resposta = await fetch(API + caminho, {
+          method: opcoes.metodo || "GET",
+          credentials: "include",
+          headers: opcoes.corpo ? { "Content-Type": "application/json" } : undefined,
+          body: opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined,
+        });
+
+        const texto = await resposta.text();
+        let corpo = null;
+
+        try {
+          corpo = texto ? JSON.parse(texto) : null;
+        } catch {
+          corpo = null;
+        }
+
+        if (!resposta.ok) {
+          const erro = (corpo && corpo.error) || {};
+          const excecao = new Error(
+            erro.message || "Falha na requisição (" + resposta.status + ").",
+          );
+          excecao.status = resposta.status;
+          excecao.code = erro.code;
+          throw excecao;
+        }
+
+        return corpo && "data" in corpo ? corpo.data : corpo;
+      }
+
+      function mostrarEstado(texto, tipo) {
+        elEstado.textContent = texto;
+        elEstado.className = "aviso " + (tipo || "alerta");
+        elEstado.hidden = false;
+      }
+
+      function limparEstado() {
+        elEstado.hidden = true;
+        elEstado.textContent = "";
+      }
+
+      function criar(tag, texto, classe) {
+        const elemento = document.createElement(tag);
+        if (texto !== undefined) elemento.textContent = texto;
+        if (classe) elemento.className = classe;
+        return elemento;
+      }
+
+      function textoDaEntrega(entrega) {
+        if (!entrega) return "sem envio ainda";
+
+        if (entrega.status === "SENT") {
+          return "entregue (" + entrega.endpoint_host + ")";
+        }
+
+        const status = entrega.http_status ? "status " + entrega.http_status : "sem status";
+        const motivo = entrega.error_message ? " — " + entrega.error_message : "";
+
+        return "falhou (" + status + ")" + motivo;
+      }
+
+      function desenharLista() {
+        elLista.textContent = "";
+
+        if (destinatarios.length === 0) {
+          elLista.className = "vazio";
+          elLista.textContent = "Nenhuma pessoa ativa na corporação.";
+          return;
+        }
+
+        const tabela = document.createElement("table");
+        const cabecalho = document.createElement("thead");
+        const linhaCabecalho = document.createElement("tr");
+
+        for (const titulo of ["Pessoa", "Papel", "Aparelhos", "Pode receber?"]) {
+          linhaCabecalho.appendChild(criar("th", titulo));
+        }
+
+        cabecalho.appendChild(linhaCabecalho);
+        tabela.appendChild(cabecalho);
+
+        const corpo = document.createElement("tbody");
+
+        for (const pessoa of destinatarios) {
+          const linha = document.createElement("tr");
+
+          const celulaNome = document.createElement("td");
+          celulaNome.appendChild(criar("strong", pessoa.name));
+          celulaNome.appendChild(criar("div", pessoa.email, "aparelho"));
+          linha.appendChild(celulaNome);
+
+          linha.appendChild(
+            criar("td", ROTULO_PAPEL[pessoa.operational_role] || pessoa.operational_role),
+          );
+
+          const celulaAparelhos = document.createElement("td");
+
+          if (pessoa.devices.length === 0) {
+            celulaAparelhos.appendChild(criar("span", "nenhum", "aparelho"));
+          } else {
+            for (const aparelho of pessoa.devices) {
+              const linhaAparelho = criar(
+                "div",
+                (ROTULO_PLATAFORMA[aparelho.platform] || "Aparelho") +
+                  " · " +
+                  textoDaEntrega(aparelho.last_delivery),
+                "aparelho",
+              );
+              celulaAparelhos.appendChild(linhaAparelho);
+            }
+          }
+
+          linha.appendChild(celulaAparelhos);
+
+          const celulaPode = document.createElement("td");
+          celulaPode.appendChild(
+            criar(
+              "span",
+              pessoa.can_receive ? "sim" : "não",
+              "selo " + (pessoa.can_receive ? "ok" : "nao"),
+            ),
+          );
+          linha.appendChild(celulaPode);
+
+          corpo.appendChild(linha);
+        }
+
+        tabela.appendChild(corpo);
+        elLista.className = "";
+        elLista.appendChild(tabela);
+      }
+
+      function desenharSelect() {
+        const selecionado = elSelect.value;
+        elSelect.textContent = "";
+
+        for (const pessoa of destinatarios) {
+          const opcao = criar(
+            "option",
+            pessoa.name +
+              (pessoa.can_receive
+                ? " — " + pessoa.devices.length + " aparelho(s)"
+                : " — sem aparelho"),
+          );
+          opcao.value = pessoa.user_id;
+          elSelect.appendChild(opcao);
+        }
+
+        if (selecionado) elSelect.value = selecionado;
+
+        atualizarAvisoDestinatario();
+      }
+
+      function atualizarAvisoDestinatario() {
+        const pessoa = destinatarios.find((item) => item.user_id === elSelect.value);
+
+        if (pessoa && !pessoa.can_receive) {
+          elAvisoDestinatario.textContent =
+            "Esta pessoa não tem aparelho registrado — o envio será recusado.";
+          elAvisoDestinatario.hidden = false;
+        } else {
+          elAvisoDestinatario.hidden = true;
+        }
+      }
+
+      function desenharResultado(resposta) {
+        elResultado.textContent = "";
+
+        elResultado.appendChild(
+          criar(
+            "div",
+            "Notificação criada no sino e aviso enviado para " +
+              resposta.deliveries.length +
+              " aparelho(s).",
+            "aviso ok",
+          ),
+        );
+
+        for (const entrega of resposta.deliveries) {
+          const linha = criar(
+            "p",
+            entrega.endpoint_host +
+              " · " +
+              (entrega.status === "SENT"
+                ? "entregue"
+                : "falhou (" +
+                  (entrega.http_status || "sem status") +
+                  ")" +
+                  (entrega.error_message ? " — " + entrega.error_message : "")),
+            "aparelho",
+          );
+          elResultado.appendChild(linha);
+        }
+      }
+
+      function tratarErro(erro) {
+        if (erro.status === 401) {
+          mostrarEstado(
+            "Sua sessão expirou. Entre no sistema e volte para esta página.",
+            "erro",
+          );
+          return;
+        }
+
+        if (erro.status === 403) {
+          mostrarEstado("Só o Administrador pode usar esta página.", "erro");
+          return;
+        }
+
+        mostrarEstado(erro.message || "Não foi possível concluir.", "erro");
+      }
+
+      async function carregar() {
+        limparEstado();
+        elLista.className = "vazio";
+        elLista.textContent = "Carregando…";
+
+        try {
+          destinatarios = await chamar("/push-admin/recipients");
+          desenharLista();
+          desenharSelect();
+        } catch (erro) {
+          elLista.textContent = "";
+          tratarErro(erro);
+        }
+      }
+
+      elSelect.addEventListener("change", atualizarAvisoDestinatario);
+      document.getElementById("atualizar").addEventListener("click", carregar);
+
+      elFormulario.addEventListener("submit", async (evento) => {
+        evento.preventDefault();
+        elEnviar.disabled = true;
+        elResultado.textContent = "";
+        limparEstado();
+
+        try {
+          const resposta = await chamar("/push-admin/send", {
+            metodo: "POST",
+            corpo: {
+              user_id: elSelect.value,
+              title: document.getElementById("titulo").value.trim(),
+              body: document.getElementById("mensagem").value.trim(),
+              link: document.getElementById("link").value.trim() || undefined,
+            },
+          });
+
+          desenharResultado(resposta);
+          elFormulario.reset();
+          atualizarAvisoDestinatario();
+          await carregar();
+        } catch (erro) {
+          if (erro.status === 422) {
+            elResultado.appendChild(criar("div", erro.message, "aviso alerta"));
+          } else {
+            tratarErro(erro);
+          }
+        } finally {
+          elEnviar.disabled = false;
+        }
+      });
+
+      carregar();
+    </script>
+  </body>
+</html>

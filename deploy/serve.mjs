@@ -3,7 +3,7 @@
 // Rotas que não casam com arquivo existente caem no index.html
 // (roteamento client-side do TanStack Router).
 
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 
@@ -88,7 +88,37 @@ const types = {
 	'.woff2': 'font/woff2',
 };
 
-createServer((req, res) => {
+/** Link do manifesto do app — só entra no HTML de quem está logado. */
+const MANIFEST_LINK = '<link rel="manifest" href="/manifest.webmanifest" />';
+
+/**
+ * A pessoa tem sessão válida?
+ *
+ * Sem sessão, o `index.html` sai **sem** o manifesto: sem manifesto o
+ * navegador não oferece instalação, então quem não entrou na conta não
+ * consegue instalar o app. A checagem é feita na API e **falha fechada**: se a
+ * API não responder, o manifesto não entra.
+ */
+async function sessaoAtiva(req) {
+	const cookie = req.headers.cookie ?? '';
+
+	if (!cookie.includes('np_session=')) {
+		return false;
+	}
+
+	try {
+		const resposta = await fetch(`${upstreams[0].origin}/api/v1/auth/me`, {
+			headers: { cookie },
+			signal: AbortSignal.timeout(2000),
+		});
+
+		return resposta.ok;
+	} catch {
+		return false;
+	}
+}
+
+createServer(async (req, res) => {
 	const pathname = decodeURIComponent((req.url ?? '/').split('?')[0]);
 
 	if (pathname === '/api' || pathname.startsWith('/api/')) {
@@ -118,6 +148,17 @@ createServer((req, res) => {
 		headers['Service-Worker-Allowed'] = '/';
 	} else if (file.endsWith(`${sep}manifest.webmanifest`)) {
 		headers['Cache-Control'] = 'no-cache';
+	}
+
+	if (file.endsWith('index.html')) {
+		// O manifesto é o que torna o site instalável: ele só entra no HTML de
+		// quem tem sessão válida.
+		const html = readFileSync(file, 'utf8');
+		const comSessao = await sessaoAtiva(req);
+
+		res.writeHead(200, headers);
+		res.end(comSessao ? html.replace('</head>', `  ${MANIFEST_LINK}\n  </head>`) : html);
+		return;
 	}
 
 	res.writeHead(200, headers);
