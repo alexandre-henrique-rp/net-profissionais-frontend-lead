@@ -4,7 +4,7 @@ import { InstallAppBanner } from "#/components/layout/InstallAppBanner";
 import { captureInstallPrompt, resetPushState } from "#/lib/push";
 
 beforeEach(() => {
-	localStorage.clear();
+	sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -33,13 +33,20 @@ describe("faixa de instalação do app", () => {
 		).toBeInTheDocument();
 	});
 
-	it("some quando a pessoa dispensa e não volta @spec:AC-351", () => {
-		const { container } = render(<InstallAppBanner />);
+	it("some quando a pessoa dispensa e volta na próxima sessão @spec:AC-351", () => {
+		const { container, unmount } = render(<InstallAppBanner />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Agora não" }));
 
 		expect(container).toBeEmptyDOMElement();
-		expect(localStorage.getItem("np-install-banner-dismissed")).toBe("1");
+		expect(sessionStorage.getItem("np-install-banner-dismissed")).toBe("1");
+
+		// Nova sessão: a dispensa não vale mais.
+		sessionStorage.clear();
+		unmount();
+		render(<InstallAppBanner />);
+
+		expect(screen.getByText(/menu do navegador/)).toBeInTheDocument();
 	});
 
 	it("não aparece no app já instalado @spec:AC-351", () => {

@@ -7,12 +7,19 @@ import {
 } from "../../lib/push";
 import { Button } from "../ui/Button";
 
-/** A pessoa já disse que não quer ver a faixa de novo. */
+/** A pessoa já disse que não quer ver a faixa nesta sessão. */
 const CHAVE_DISPENSA = "np-install-banner-dismissed";
 
+/**
+ * A dispensa vale só para a sessão atual.
+ *
+ * Guardar para sempre faria a faixa sumir de vez depois de um toque acidental
+ * — e a pessoa ficaria sem caminho para instalar. Com `sessionStorage`, a
+ * faixa volta no próximo acesso.
+ */
 function dispensadoAntes(): boolean {
 	try {
-		return localStorage.getItem(CHAVE_DISPENSA) === "1";
+		return sessionStorage.getItem(CHAVE_DISPENSA) === "1";
 	} catch {
 		return false;
 	}
@@ -46,9 +53,9 @@ export function InstallAppBanner() {
 		setDispensado(true);
 
 		try {
-			localStorage.setItem(CHAVE_DISPENSA, "1");
+			sessionStorage.setItem(CHAVE_DISPENSA, "1");
 		} catch {
-			// Sem armazenamento local a faixa volta na próxima sessão — tudo bem.
+			// Sem armazenamento de sessão a faixa volta ao recarregar — tudo bem.
 		}
 	}
 
