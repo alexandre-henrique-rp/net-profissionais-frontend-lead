@@ -38,7 +38,7 @@ const EVENTO_FUTURO: AgendaEvent = {
 };
 
 describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
-	it("carrega e interage com subtarefas, comentários e anexos em evento existente", async () => {
+	it("carrega e interage com subtarefas, comentários e anexos em evento existente @spec:AC-343", async () => {
 		const origCreateObjectURL = URL.createObjectURL;
 		const origRevokeObjectURL = URL.revokeObjectURL;
 		const createUrlMock = vi.fn(() => "blob:mock-url");
@@ -259,7 +259,7 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 		}
 	});
 
-	it("envia subtarefa, comentário inicial e arquivo preparados ao criar novo evento", async () => {
+	it("envia subtarefa, comentário inicial e arquivo preparados ao criar novo evento @spec:AC-344", async () => {
 		const api = installApiMock({
 			"POST /agenda": () => ({
 				status: 201,
@@ -371,7 +371,7 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 		expect(anexoEnviado?.body).toBeInstanceOf(FormData);
 	});
 
-	it("atualiza subtarefa e comentário direto no cache sem refazer GET /agenda ou GET /agenda/:id/details e hidrata campos completos", async () => {
+	it("atualiza subtarefa e comentário direto no cache sem refazer GET /agenda ou GET /agenda/:id/details e hidrata campos completos @spec:AC-345", async () => {
 		const api = installApiMock({
 			"GET /agenda/:id/details": () =>
 				envelope({

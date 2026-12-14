@@ -9,7 +9,10 @@ import {
 	useMarkNotificationRead,
 	useNotifications,
 } from "#/features/notifications/api";
+import { BroadcastDialog } from "#/features/notifications/BroadcastDialog";
+import { PushSettings } from "#/features/notifications/PushSettings";
 import { useRealtimeStatus } from "#/lib/realtime";
+import { useSession } from "#/lib/session";
 
 export const Route = createFileRoute("/_app/notificacoes")({
 	component: NotificationsPage,
@@ -38,13 +41,16 @@ function tempoRelativo(iso: string): string {
  */
 function NotificationsPage() {
 	const navigate = useNavigate();
+	const sessao = useSession();
 	const [somenteNaoLidas, setSomenteNaoLidas] = useState(false);
+	const [comunicadoAberto, setComunicadoAberto] = useState(false);
 	const notificacoes = useNotifications(somenteNaoLidas);
 	const marcarLida = useMarkNotificationRead();
 	const marcarTodas = useMarkAllNotificationsRead();
 	const statusTempoReal = useRealtimeStatus();
 
 	const lista = notificacoes.data?.items ?? [];
+	const administrador = sessao.operationalRole === "ADMIN";
 
 	return (
 		<div className="flex min-h-full flex-col">
@@ -85,6 +91,15 @@ function NotificationsPage() {
 						>
 							Marcar todas como lidas
 						</Button>
+						{administrador ? (
+							<Button
+								size="sm"
+								variant="brand"
+								onClick={() => setComunicadoAberto(true)}
+							>
+								Comunicado para o time
+							</Button>
+						) : null}
 					</div>
 				}
 			/>
@@ -184,6 +199,15 @@ function NotificationsPage() {
 						</li>
 					))}
 				</ul>
+			) : null}
+
+			<PushSettings />
+
+			{administrador ? (
+				<BroadcastDialog
+					open={comunicadoAberto}
+					onClose={() => setComunicadoAberto(false)}
+				/>
 			) : null}
 		</div>
 	);

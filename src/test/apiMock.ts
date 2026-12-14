@@ -227,6 +227,35 @@ export const LEAD_TASKS = [
 	},
 ];
 
+/** Aparelhos com aviso no aparelho (Web Push). */
+export const PUSH_DEVICES = [
+	{
+		id: "push-1",
+		endpoint: "https://fcm.googleapis.com/fcm/send/abc123",
+		platform: "android",
+		user_agent: "Mozilla/5.0 (Linux; Android 14)",
+		created_at: "2026-12-14T10:00:00.000Z",
+		last_delivery: {
+			status: "SENT",
+			http_status: 201,
+			error_message: null,
+			endpoint_host: "fcm.googleapis.com",
+			created_at: "2026-12-14T11:00:00.000Z",
+		},
+	},
+];
+
+/** Resultado de `POST /push/test`, por aparelho. */
+export const PUSH_TEST_RESULTS = [
+	{
+		subscription_id: "push-1",
+		endpoint_host: "fcm.googleapis.com",
+		status: "SENT",
+		http_status: 201,
+		error_message: null,
+	},
+];
+
 export function meResponse(user: typeof ADMIN_USER = ADMIN_USER): {
 	user: typeof ADMIN_USER;
 	tenant: typeof TENANT;
@@ -826,6 +855,17 @@ export function defaultHandlers(): Record<string, MockHandler> {
 		"POST /notifications/:id/read": () =>
 			envelope({ ...NOTIFICATIONS[0], read_at: new Date().toISOString() }),
 		"POST /notifications/read-all": () => envelope({ updated: 3 }),
+		"POST /notifications/broadcast": () => envelope({ created: 3 }),
+
+		"GET /push/vapid-public-key": () =>
+			envelope({ public_key: "chave-publica-de-teste", enabled: true }),
+		"GET /push/subscriptions": () => envelope(PUSH_DEVICES),
+		"POST /push/subscriptions": () => ({
+			status: 201,
+			...envelope(PUSH_DEVICES[0]),
+		}),
+		"DELETE /push/subscriptions/:id": () => envelope({ removed: true }),
+		"POST /push/test": () => envelope(PUSH_TEST_RESULTS),
 		"GET /leads/:id/tasks": () => envelope(LEAD_TASKS),
 		"POST /leads/:id/tasks": () => ({
 			status: 201,

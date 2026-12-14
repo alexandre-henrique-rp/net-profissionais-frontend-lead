@@ -1,0 +1,368 @@
+/**
+ * Cliente de aviso no aparelho (Web Push).
+ *
+ * Três regras que o navegador cobra e que este arquivo respeita:
+ *
+ * 1. **Gesto**: `pushManager.subscribe()` só funciona dentro do clique. Qualquer
+ *    `await` antes dele gasta a ativação e o iOS rejeita com `NotAllowedError`.
+ *    Por isso `preparePush()` carrega chave e service worker antes, e
+ *    `subscribePush()` chama o `subscribe()` na primeira linha.
+ * 2. **Sem service worker não há push**: o registro acontece na rota
+ *    autenticada (`initPush()`), nunca na tela de login.
+ * 3. **O iOS descarta o service worker** de site pouco usado e a assinatura vai
+ *    junto: `syncPushSubscription()` registra de novo a assinatura que o
+ *    navegador ainda tem, sem pedir nada à pessoa.
+ */
+
+import { apiFetch } from "./api";
+
+/** URL do service worker — sempre na raiz, para o escopo cobrir o app todo. */
+export const SERVICE_WORKER_URL = "/sw.js";
+
+/** Plataforma do aparelho — só rótulo de tela. */
+export type PushPlatform = "android" | "ios" | "desktop" | "unknown";
+
+/** O que o navegador oferece hoje para o aviso no aparelho. */
+export interface PushSupport {
+	secureContext: boolean;
+	serviceWorker: boolean;
+	pushManager: boolean;
+	notification: boolean;
+	/** `granted` | `denied` | `default` | `unsupported`. */
+	permission: string;
+	standalone: boolean;
+	ios: boolean;
+	/** Falta adicionar o site à Tela de Início (sem isso o iOS não tem push). */
+	needsHomeScreenInstall: boolean;
+	supported: boolean;
+}
+
+/** Aparelho registrado no servidor. */
+export interface PushDevice {
+	id: string;
+	endpoint: string;
+	platform: string;
+	user_agent: string | null;
+	created_at: string;
+	last_delivery: PushDelivery | null;
+}
+
+/** Última entrega registrada para o aparelho. */
+export interface PushDelivery {
+	status: string;
+	http_status: number | null;
+	error_message: string | null;
+	endpoint_host: string;
+	created_at: string;
+}
+
+/** Evento de instalação do Chrome/Edge — não existe na tipagem do DOM. */
+interface BeforeInstallPromptEvent extends Event {
+	prompt(): Promise<void>;
+	userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+interface PreparedPush {
+	publicKey: string;
+	registration: ServiceWorkerRegistration;
+}
+
+let iniciado = false;
+let eventoInstalacao: BeforeInstallPromptEvent | undefined;
+let preparado: PreparedPush | null = null;
+const ouvintes = new Set<() => void>();
+
+function notificar(): void {
+	for (const ouvinte of ouvintes) {
+		ouvinte();
+	}
+}
+
+/** Assina as mudanças de estado (evento de instalação, assinatura). */
+export function subscribePushState(ouvinte: () => void): () => void {
+	ouvintes.add(ouvinte);
+
+	return () => {
+		ouvintes.delete(ouvinte);
+	};
+}
+
+/** Zera o estado do módulo — só os testes usam. */
+export function resetPushState(): void {
+	iniciado = false;
+	eventoInstalacao = undefined;
+	preparado = null;
+	ouvintes.clear();
+}
+
+/** Plataforma do aparelho, para a lista mostrar "Android", "iOS", "Computador". */
+export function detectPushPlatform(): PushPlatform {
+	if (typeof navigator === "undefined") return "unknown";
+
+	const agente = navigator.userAgent ?? "";
+	const ios =
+		/iphone|ipad|ipod/i.test(agente) ||
+		(/macintosh/i.test(agente) && (navigator.maxTouchPoints ?? 0) > 1);
+
+	if (ios) return "ios";
+	if (/android/i.test(agente)) return "android";
+
+	return "desktop";
+}
+
+/** O que falta para o aviso funcionar neste navegador. */
+export function describePushSupport(): PushSupport {
+	const nav = typeof navigator === "undefined" ? undefined : navigator;
+	const win = typeof window === "undefined" ? undefined : window;
+
+	const ios = detectPushPlatform() === "ios";
+	const standalone =
+		Boolean(win?.matchMedia?.("(display-mode: standalone)")?.matches) ||
+		(nav as { standalone?: boolean } | undefined)?.standalone === true;
+
+	const serviceWorker = Boolean(nav && "serviceWorker" in nav);
+	const pushManager = Boolean(win && "PushManager" in win);
+	const notification = typeof Notification !== "undefined";
+	const permission = notification ? Notification.permission : "unsupported";
+	const secureContext = Boolean(win?.isSecureContext);
+	const needsHomeScreenInstall = ios && !standalone;
+
+	return {
+		secureContext,
+		serviceWorker,
+		pushManager,
+		notification,
+		permission,
+		standalone,
+		ios,
+		needsHomeScreenInstall,
+		supported:
+			secureContext &&
+			serviceWorker &&
+			pushManager &&
+			notification &&
+			!needsHomeScreenInstall,
+	};
+}
+
+/**
+ * Liga o push: registra o service worker e guarda o evento de instalação.
+ *
+ * Só é chamado pela rota autenticada — antes do login não há service worker nem
+ * oferta de instalação.
+ */
+export function initPush(): void {
+	if (iniciado || typeof window === "undefined") return;
+
+	iniciado = true;
+
+	window.addEventListener("beforeinstallprompt", (evento) => {
+		// Sem `preventDefault` o Chrome mostra o banner sozinho; aqui a pessoa
+		// decide quando instalar, pelo botão da tela.
+		evento.preventDefault();
+		eventoInstalacao = evento as BeforeInstallPromptEvent;
+		notificar();
+	});
+
+	window.addEventListener("appinstalled", () => {
+		eventoInstalacao = undefined;
+		notificar();
+	});
+
+	if ("serviceWorker" in navigator) {
+		void navigator.serviceWorker
+			.register(SERVICE_WORKER_URL, { scope: "/" })
+			.catch(() => undefined);
+	}
+}
+
+/** `true` quando o navegador ofereceu instalar o app e a pessoa ainda não decidiu. */
+export function canInstallApp(): boolean {
+	return eventoInstalacao !== undefined;
+}
+
+/** Abre a pergunta de instalação do navegador. */
+export async function promptInstallApp(): Promise<
+	"accepted" | "dismissed" | "unavailable"
+> {
+	if (!eventoInstalacao) return "unavailable";
+
+	const evento = eventoInstalacao;
+	eventoInstalacao = undefined;
+
+	await evento.prompt();
+	const escolha = await evento.userChoice;
+
+	notificar();
+
+	return escolha.outcome;
+}
+
+/**
+ * Carrega a chave pública e deixa o service worker pronto **antes** do clique.
+ *
+ * Roda na montagem da tela: se a pessoa tocar em "Ativar" logo em seguida, o
+ * gesto ainda vale.
+ */
+export async function preparePush(): Promise<boolean> {
+	if (!describePushSupport().supported) {
+		preparado = null;
+		return false;
+	}
+
+	try {
+		const [chave, registration] = await Promise.all([
+			apiFetch<{ public_key: string | null; enabled: boolean }>(
+				"/push/vapid-public-key",
+			),
+			navigator.serviceWorker.register(SERVICE_WORKER_URL, { scope: "/" }),
+		]);
+
+		if (!chave.enabled || !chave.public_key) {
+			preparado = null;
+			return false;
+		}
+
+		// O WebKit só assina com um worker **ativo**.
+		const pronto = await navigator.serviceWorker.ready;
+
+		preparado = {
+			publicKey: chave.public_key,
+			registration: pronto ?? registration,
+		};
+		notificar();
+
+		return true;
+	} catch {
+		preparado = null;
+		return false;
+	}
+}
+
+/** Chave pública em bytes — o que o `subscribe()` espera. */
+function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
+	const preenchimento = "=".repeat((4 - (base64.length % 4)) % 4);
+	const normalizado = (base64 + preenchimento)
+		.replace(/-/g, "+")
+		.replace(/_/g, "/");
+	const bruto = atob(normalizado);
+	const saida = new Uint8Array(bruto.length);
+
+	for (let indice = 0; indice < bruto.length; indice += 1) {
+		saida[indice] = bruto.charCodeAt(indice);
+	}
+
+	return saida;
+}
+
+/** Corpo que o backend espera em `POST /push/subscriptions`. */
+function corpoDaAssinatura(inscricao: PushSubscriptionJSON) {
+	return {
+		endpoint: inscricao.endpoint,
+		keys: {
+			p256dh: inscricao.keys?.p256dh ?? "",
+			auth: inscricao.keys?.auth ?? "",
+		},
+		platform: detectPushPlatform(),
+	};
+}
+
+/**
+ * Assina o aparelho e registra no servidor.
+ *
+ * **Chamar dentro do clique.** A primeira coisa que faz é o `subscribe()` — sem
+ * `await` antes, para não gastar a ativação do gesto.
+ */
+export async function subscribePush(): Promise<PushSubscriptionJSON> {
+	if (!preparado) {
+		throw new Error("preparePush() precisa rodar antes do clique.");
+	}
+
+	const { publicKey, registration } = preparado;
+
+	const inscricao = await registration.pushManager.subscribe({
+		userVisibleOnly: true,
+		applicationServerKey: urlBase64ToUint8Array(publicKey),
+	});
+
+	const json = inscricao.toJSON();
+
+	await apiFetch("/push/subscriptions", {
+		method: "POST",
+		body: corpoDaAssinatura(json),
+	});
+
+	notificar();
+
+	return json;
+}
+
+/** Endpoint da assinatura deste navegador, ou `null`. */
+export async function currentPushEndpoint(): Promise<string | null> {
+	if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+		return null;
+	}
+
+	const registration = await navigator.serviceWorker.getRegistration();
+	const inscricao = await registration?.pushManager.getSubscription();
+
+	return inscricao?.endpoint ?? null;
+}
+
+/** Cancela a assinatura no navegador e remove o aparelho do servidor. */
+export async function unsubscribePush(): Promise<void> {
+	if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
+		return;
+	}
+
+	const registration = await navigator.serviceWorker.getRegistration();
+	const inscricao = await registration?.pushManager.getSubscription();
+	const endpoint = inscricao?.endpoint;
+
+	if (inscricao) {
+		await inscricao.unsubscribe();
+	}
+
+	if (!endpoint) {
+		notificar();
+		return;
+	}
+
+	const aparelhos = await apiFetch<PushDevice[]>("/push/subscriptions");
+	const aparelho = aparelhos.find((item) => item.endpoint === endpoint);
+
+	if (aparelho) {
+		await apiFetch(`/push/subscriptions/${aparelho.id}`, { method: "DELETE" });
+	}
+
+	notificar();
+}
+
+/**
+ * Registra de novo a assinatura que o navegador ainda tem.
+ *
+ * Roda na abertura do app: o servidor pode não conhecer mais aquele aparelho
+ * (o iOS descarta o service worker e a assinatura junto), e a pessoa não
+ * precisa fazer nada.
+ */
+export async function syncPushSubscription(): Promise<void> {
+	const suporte = describePushSupport();
+
+	if (!suporte.supported || suporte.permission !== "granted") {
+		return;
+	}
+
+	try {
+		const registration = await navigator.serviceWorker.getRegistration();
+		const inscricao = await registration?.pushManager.getSubscription();
+
+		if (!inscricao) return;
+
+		await apiFetch("/push/subscriptions", {
+			method: "POST",
+			body: corpoDaAssinatura(inscricao.toJSON()),
+		});
+	} catch {
+		// Sincronizar é opportunista: uma falha aqui não pode derrubar a tela.
+	}
+}

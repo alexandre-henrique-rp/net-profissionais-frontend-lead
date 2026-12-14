@@ -8,6 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "#/lib/api";
+import type { PushDevice } from "#/lib/push";
 
 // ---------------------------------------------------------------------------
 // Contrato
@@ -145,6 +146,70 @@ export function useCompleteLeadTask(leadId: string | null | undefined) {
 			void client.invalidateQueries({
 				queryKey: leadTasksQueryKey(leadId ?? ""),
 			});
+		},
+	});
+}
+
+/** Resultado de `POST /push/test`, por aparelho. */
+export interface PushTestResult {
+	subscription_id: string;
+	endpoint_host: string;
+	status: string;
+	http_status: number | null;
+	error_message: string | null;
+}
+
+/** Chave de cache dos aparelhos com aviso no aparelho. */
+export function pushDevicesQueryKey() {
+	return ["push-devices"] as const;
+}
+
+/** `GET /push/vapid-public-key` — se o servidor consegue enviar aviso. */
+export function usePushServerStatus() {
+	return useQuery({
+		queryKey: ["push-server-status"] as const,
+		queryFn: () =>
+			apiFetch<{ public_key: string | null; enabled: boolean }>(
+				"/push/vapid-public-key",
+			),
+		// A chave não muda em tempo de execução: não precisa reverificar.
+		staleTime: Number.POSITIVE_INFINITY,
+	});
+}
+
+/** `GET /push/subscriptions` — os aparelhos da pessoa, com a última entrega. */
+export function usePushDevices() {
+	return useQuery({
+		queryKey: pushDevicesQueryKey(),
+		queryFn: () => apiFetch<PushDevice[]>("/push/subscriptions"),
+	});
+}
+
+/** `POST /push/test` — envia um aviso de teste e devolve o resultado. */
+export function useSendPushTest() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: () =>
+			apiFetch<PushTestResult[]>("/push/test", { method: "POST" }),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: pushDevicesQueryKey() });
+		},
+	});
+}
+
+/** `POST /notifications/broadcast` — o comunicado do Administrador. */
+export function useBroadcastNotification() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: { title: string; body: string }) =>
+			apiFetch<{ created: number }>("/notifications/broadcast", {
+				method: "POST",
+				body: input,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: notificationsQueryKey() });
 		},
 	});
 }

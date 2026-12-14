@@ -1,0 +1,95 @@
+/*
+ * Service worker do aviso no aparelho — NetProfissionais.
+ *
+ * Escopo: raiz do site (`/sw.js`, `Service-Worker-Allowed: /`).
+ *
+ * Só cuida de push: **não** intercepta `fetch` nem guarda cache — a aplicação
+ * continua buscando tudo na rede, e o service worker existe porque o navegador
+ * exige um worker ativo para entregar o aviso (e porque o iOS 18.4+ usa o
+ * mesmo arquivo como caminho alternativo do push declarativo).
+ */
+
+self.addEventListener("install", () => {
+  // Assume o controle na primeira instalação, sem esperar todas as abas.
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(self.clients.claim());
+});
+
+/**
+ * Aviso recebido.
+ *
+ * O backend envia sempre o formato **declarativo** (`web_push: 8030`): o
+ * iOS 18.4+ mostra o aviso sozinho e este handler nem chega a rodar. Nos outros
+ * navegadores a mesma mensagem cai aqui, e o `notification` é lido do payload.
+ *
+ * `showNotification` é obrigatório em **todo** push: sem ele o Safari
+ * entende que o site abusou do recurso e revoga a permissão.
+ */
+self.addEventListener("push", (event) => {
+  let dados = null;
+
+  try {
+    dados = event.data ? event.data.json() : null;
+  } catch {
+    dados = null;
+  }
+
+  const aviso = dados && typeof dados === "object" ? dados.notification : null;
+  const titulo = (aviso && aviso.title) || (dados && dados.title) || "NetProfissionais";
+  const corpo = (aviso && aviso.body) || (dados && dados.body) || "";
+  const destino =
+    (aviso && aviso.navigate) || (dados && dados.url) || "/notificacoes";
+
+  const opcoes = {
+    body: corpo,
+    tag: (aviso && aviso.tag) || "netprofissional",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/icon-192.png",
+    data: { url: destino },
+  };
+
+  event.waitUntil(self.registration.showNotification(titulo, opcoes));
+});
+
+/**
+ * Clique no aviso: fecha o balão e leva para o destino.
+ *
+ * Se já existe uma aba do app aberta, ela é focada e navega; senão, uma nova
+ * janela é aberta.
+ */
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  const destino =
+    (event.notification.data && event.notification.data.url) || "/notificacoes";
+
+  event.waitUntil(
+    (async () => {
+      const clientes = await self.clients.matchAll({
+        type: "window",
+        includeUncontrolled: true,
+      });
+
+      for (const cliente of clientes) {
+        if (new URL(cliente.url).origin !== self.location.origin) {
+          continue;
+        }
+
+        await cliente.focus();
+
+        try {
+          await cliente.navigate(destino);
+        } catch {
+          // Aba sem permissão de navegação: o foco já é o melhor que dá.
+        }
+
+        return;
+      }
+
+      await self.clients.openWindow(destino);
+    })(),
+  );
+});

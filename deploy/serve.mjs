@@ -82,6 +82,7 @@ const types = {
 	'.svg': 'image/svg+xml',
 	'.ttf': 'font/ttf',
 	'.txt': 'text/plain; charset=utf-8',
+	'.webmanifest': 'application/manifest+json',
 	'.webp': 'image/webp',
 	'.woff': 'font/woff',
 	'.woff2': 'font/woff2',
@@ -109,6 +110,13 @@ createServer((req, res) => {
 	if (file.startsWith(assetsDir + sep)) {
 		headers['Cache-Control'] = 'public, max-age=31536000, immutable';
 	} else if (file.endsWith('index.html')) {
+		headers['Cache-Control'] = 'no-cache';
+	} else if (file.endsWith(`${sep}sw.js`)) {
+		// O service worker nunca pode ficar preso em cache: um worker velho
+		// continuaria tratando o push depois de uma atualização.
+		headers['Cache-Control'] = 'no-cache';
+		headers['Service-Worker-Allowed'] = '/';
+	} else if (file.endsWith(`${sep}manifest.webmanifest`)) {
 		headers['Cache-Control'] = 'no-cache';
 	}
 
