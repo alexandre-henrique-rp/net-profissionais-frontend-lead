@@ -10,6 +10,7 @@ import {
 	useNotifications,
 	useUnreadCount,
 } from "#/features/notifications/api";
+import { syncAppBadge } from "#/lib/push";
 import { subscribeRealtime, useRealtimeStatus } from "#/lib/realtime";
 import { Button } from "../ui/Button";
 
@@ -67,6 +68,12 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
 
 	const naoLidas = contador.data ?? 0;
 	const badge = unreadCountBadge(naoLidas);
+
+	// O selo do ícone do app instalado acompanha o contador do sino: é o mesmo
+	// número, sincronizado sempre que a pessoa lê ou chega notificação nova.
+	useEffect(() => {
+		void syncAppBadge(naoLidas);
+	}, [naoLidas]);
 
 	// O evento de tempo real invalida a lista — o sino atualiza sozinho.
 	useEffect(() => {

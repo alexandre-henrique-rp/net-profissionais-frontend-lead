@@ -9,6 +9,7 @@ import {
 	resetPushState,
 	showManifest,
 	subscribePush,
+	syncAppBadge,
 	syncPushSubscription,
 	unsubscribePush,
 } from "#/lib/push";
@@ -223,6 +224,26 @@ describe("sincronização na abertura do app", () => {
 				(item) => item.method === "POST" && item.path === "/push/subscriptions",
 			),
 		).toBe(true);
+	});
+});
+
+describe("selo do ícone do app", () => {
+	it("marca o número de não lidas e limpa quando zera @spec:AC-356", async () => {
+		const setAppBadge = vi.fn().mockResolvedValue(undefined);
+		const clearAppBadge = vi.fn().mockResolvedValue(undefined);
+		vi.stubGlobal("navigator", { setAppBadge, clearAppBadge });
+
+		await syncAppBadge(3);
+		expect(setAppBadge).toHaveBeenCalledWith(3);
+
+		await syncAppBadge(0);
+		expect(clearAppBadge).toHaveBeenCalled();
+	});
+
+	it("não faz nada quando o navegador não tem a API @spec:AC-356", async () => {
+		vi.stubGlobal("navigator", {});
+
+		await expect(syncAppBadge(2)).resolves.toBeUndefined();
 	});
 });
 

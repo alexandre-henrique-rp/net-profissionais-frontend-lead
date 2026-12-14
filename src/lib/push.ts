@@ -368,6 +368,30 @@ export async function subscribePush(): Promise<PushSubscriptionJSON> {
 	return json;
 }
 
+/**
+ * Sincroniza o selo do ícone do app com a quantidade de não lidas.
+ *
+ * `navigator.setAppBadge()` só desenha em app instalado: iPhone e iPad (web app
+ * na Tela de Início, com a permissão de notificação), Windows e macOS. No
+ * Android o método existe e resolve, mas quem desenha o selo é o próprio
+ * sistema, enquanto houver notificação não lida na bandeja.
+ */
+export async function syncAppBadge(count: number): Promise<void> {
+	if (typeof navigator === "undefined" || !("setAppBadge" in navigator)) {
+		return;
+	}
+
+	try {
+		if (count > 0) {
+			await navigator.setAppBadge(count);
+		} else {
+			await navigator.clearAppBadge();
+		}
+	} catch {
+		// O selo é um extra: uma falha aqui não pode derrubar a tela.
+	}
+}
+
 /** Endpoint da assinatura deste navegador, ou `null`. */
 export async function currentPushEndpoint(): Promise<string | null> {
 	if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {

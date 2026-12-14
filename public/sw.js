@@ -28,6 +28,28 @@ self.addEventListener("activate", (event) => {
  * `showNotification` é obrigatório em **todo** push: sem ele o Safari
  * entende que o site abusou do recurso e revoga a permissão.
  */
+/**
+ * Aplica o selo do ícone do app com a quantidade de não lidas.
+ *
+ * O valor vem do servidor (absoluto, nunca incremento): push pode chegar fora
+ * de ordem ou duplicado. Uma falha do selo não pode derrubar o aviso.
+ */
+async function aplicarSelo(valor) {
+  try {
+    if (!("setAppBadge" in self.navigator)) return;
+
+    const quantidade = Number(valor);
+
+    if (Number.isFinite(quantidade) && quantidade > 0) {
+      await self.navigator.setAppBadge(quantidade);
+    } else {
+      await self.navigator.clearAppBadge();
+    }
+  } catch {
+    // Sem selo, mas com aviso entregue.
+  }
+}
+
 self.addEventListener("push", (event) => {
   let dados = null;
 
@@ -59,7 +81,14 @@ self.addEventListener("push", (event) => {
     data: { url: destino },
   };
 
-  event.waitUntil(self.registration.showNotification(titulo, opcoes));
+  event.waitUntil(
+    (async () => {
+      // Aviso primeiro, selo depois: o WebKit registra o valor do selo no
+      // evento e o aplica sozinho — mas só se a notificação for mostrada.
+      await self.registration.showNotification(titulo, opcoes);
+      await aplicarSelo(dados && dados.app_badge);
+    })(),
+  );
 });
 
 /**
