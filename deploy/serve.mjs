@@ -148,6 +148,8 @@ createServer(async (req, res) => {
 		headers['Service-Worker-Allowed'] = '/';
 	} else if (file.endsWith(`${sep}manifest.webmanifest`)) {
 		headers['Cache-Control'] = 'no-cache';
+	} else if (file.endsWith(`${sep}push-admin.html`)) {
+		headers['Cache-Control'] = 'no-cache';
 	}
 
 	if (file.endsWith('index.html')) {
@@ -158,6 +160,19 @@ createServer(async (req, res) => {
 
 		res.writeHead(200, headers);
 		res.end(comSessao ? html.replace('</head>', `  ${MANIFEST_LINK}\n  </head>`) : html);
+		return;
+	}
+
+	if (file.endsWith(`${sep}push-admin.html`)) {
+		// A página de envio usa a base da API configurada no servidor. Sem
+		// nada configurado, a página cai no mesmo domínio (`/api/v1`).
+		const base = (process.env.PUBLIC_API_BASE_URL || process.env.VITE_API_URL || '')
+			.replace(/\/+$/, '');
+		const html = readFileSync(file, 'utf8');
+		const script = `<script>window.__NP_API_BASE__=${JSON.stringify(base)};</script>`;
+
+		res.writeHead(200, headers);
+		res.end(html.replace('</head>', `  ${script}\n  </head>`));
 		return;
 	}
 

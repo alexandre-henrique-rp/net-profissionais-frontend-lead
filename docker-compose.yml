@@ -15,6 +15,10 @@ services:
     restart: unless-stopped
     environment:
       API_UPSTREAMS: ${API_UPSTREAMS:-http://api:3000}
+      # Base pública da API usada pela página `/push-admin.html` (injetada em
+      # tempo de execução). Sem valor, a página usa o mesmo domínio.
+      PUBLIC_API_BASE_URL: ${PUBLIC_API_BASE_URL:-}
+      VITE_API_URL: ${VITE_API_URL:-}
     ports:
       - "${PORTA:-3001}:3001"
     networks:

@@ -262,24 +262,14 @@
     <header>
       <h1>Avisos no aparelho</h1>
       <p class="suave">
-        Envio personalizado do Administrador: veja quem pode receber e mande um
-        aviso para uma pessoa.
+        Envio personalizado do Administrador: escolha a pessoa, escreva o aviso
+        e confira quem pode receber.
       </p>
       <p><a href="/">Voltar ao sistema</a></p>
     </header>
 
     <main>
       <div id="estado" class="aviso" role="status" aria-live="polite" hidden></div>
-
-      <section>
-        <div class="cabecalho-linha">
-          <h2>Quem pode receber</h2>
-          <button id="atualizar" class="secundario" type="button">
-            Atualizar lista
-          </button>
-        </div>
-        <div id="lista" class="vazio">Carregando…</div>
-      </section>
 
       <section>
         <h2>Enviar aviso</h2>
@@ -310,12 +300,27 @@
 
         <div id="resultado" style="margin-top: 16px"></div>
       </section>
+
+      <section>
+        <div class="cabecalho-linha">
+          <h2>Quem pode receber</h2>
+          <button id="atualizar" class="secundario" type="button">
+            Atualizar lista
+          </button>
+        </div>
+        <div id="lista" class="vazio">Carregando…</div>
+      </section>
     </main>
 
     <script>
-      // A página é um arquivo estático: a sessão vem do cookie do sistema e a
-      // API responde na mesma origem (`/api/v1`, com proxy do container).
-      const API = "/api/v1";
+      // A base da API vem do servidor: o `serve.mjs` injeta
+      // `window.__NP_API_BASE__` nesta página a partir de `PUBLIC_API_BASE_URL`
+      // (ou `VITE_API_URL`). Sem isso, cai no mesmo domínio (`/api/v1`, o proxy
+      // do container) — e se a base injetada falhar (CORS, sessão), a página
+      // tenta o proxy antes de desistir.
+      const API_INJETADA = (window.__NP_API_BASE__ || "").replace(/\/+$/, "");
+      const API_PROXY = "/api/v1";
+      let baseAtual = API_INJETADA || API_PROXY;
 
       const elEstado = document.getElementById("estado");
       const elLista = document.getElementById("lista");
@@ -340,13 +345,33 @@
         unknown: "Aparelho",
       };
 
-      async function chamar(caminho, opcoes = {}) {
-        const resposta = await fetch(API + caminho, {
+      function requisitar(caminho, opcoes) {
+        return fetch(baseAtual + caminho, {
           method: opcoes.metodo || "GET",
           credentials: "include",
           headers: opcoes.corpo ? { "Content-Type": "application/json" } : undefined,
           body: opcoes.corpo ? JSON.stringify(opcoes.corpo) : undefined,
         });
+      }
+
+      async function chamar(caminho, opcoes = {}) {
+        let resposta;
+
+        try {
+          resposta = await requisitar(caminho, opcoes);
+        } catch (erro) {
+          // Falha de rede ou de CORS na base injetada: o mesmo domínio resolve.
+          if (baseAtual === API_PROXY) throw erro;
+
+          baseAtual = API_PROXY;
+          resposta = await requisitar(caminho, opcoes);
+        }
+
+        // Sem sessão na base injetada (cookie de outro domínio): tenta o proxy.
+        if (resposta.status === 401 && baseAtual !== API_PROXY) {
+          baseAtual = API_PROXY;
+          resposta = await requisitar(caminho, opcoes);
+        }
 
         const texto = await resposta.text();
         let corpo = null;
@@ -441,14 +466,15 @@
             celulaAparelhos.appendChild(criar("span", "nenhum", "aparelho"));
           } else {
             for (const aparelho of pessoa.devices) {
-              const linhaAparelho = criar(
-                "div",
-                (ROTULO_PLATAFORMA[aparelho.platform] || "Aparelho") +
-                  " · " +
-                  textoDaEntrega(aparelho.last_delivery),
-                "aparelho",
+              celulaAparelhos.appendChild(
+                criar(
+                  "div",
+                  (ROTULO_PLATAFORMA[aparelho.platform] || "Aparelho") +
+                    " · " +
+                    textoDaEntrega(aparelho.last_delivery),
+                  "aparelho",
+                ),
               );
-              celulaAparelhos.appendChild(linhaAparelho);
             }
           }
 
@@ -519,19 +545,20 @@
         );
 
         for (const entrega of resposta.deliveries) {
-          const linha = criar(
-            "p",
-            entrega.endpoint_host +
-              " · " +
-              (entrega.status === "SENT"
-                ? "entregue"
-                : "falhou (" +
-                  (entrega.http_status || "sem status") +
-                  ")" +
-                  (entrega.error_message ? " — " + entrega.error_message : "")),
-            "aparelho",
+          elResultado.appendChild(
+            criar(
+              "p",
+              entrega.endpoint_host +
+                " · " +
+                (entrega.status === "SENT"
+                  ? "entregue"
+                  : "falhou (" +
+                    (entrega.http_status || "sem status") +
+                    ")" +
+                    (entrega.error_message ? " — " + entrega.error_message : "")),
+              "aparelho",
+            ),
           );
-          elResultado.appendChild(linha);
         }
       }
 
