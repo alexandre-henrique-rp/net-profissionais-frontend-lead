@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import {
 	canInstallApp,
+	currentPushEndpoint,
 	describePushSupport,
+	preparePush,
 	promptInstallApp,
+	subscribePush,
 	subscribePushState,
 } from "../../lib/push";
 import { Button } from "../ui/Button";
@@ -14,8 +17,8 @@ const CHAVE_DISPENSA = "np-install-banner-dismissed";
  * A dispensa vale só para a sessão atual.
  *
  * Guardar para sempre faria a faixa sumir de vez depois de um toque acidental
- * — e a pessoa ficaria sem caminho para instalar. Com `sessionStorage`, a
- * faixa volta no próximo acesso.
+ * — e a pessoa ficaria sem caminho para instalar ou ativar os avisos. Com
+ * `sessionStorage`, a faixa volta no próximo acesso.
  */
 function dispensadoAntes(): boolean {
 	try {
@@ -26,26 +29,62 @@ function dispensadoAntes(): boolean {
 }
 
 /**
- * Faixa de instalação do app, no topo de qualquer tela autenticada.
+ * Faixa de instalação do app e de ativação dos avisos, no topo de qualquer
+ * tela autenticada.
  *
  * Só existe dentro da área logada — e o manifesto (que torna o site
  * instalável) também só entra na página com sessão, então quem não entrou na
  * conta não tem nem esta faixa nem o "Instalar app" do menu do navegador.
  *
- * Quando o navegador oferece a instalação (`beforeinstallprompt`), o botão
- * instala direto; quando não oferece (iPhone, ou navegador que só instala pelo
- * menu), a faixa explica o caminho.
+ * Duas ações, cada uma só quando faz sentido:
+ * - **Ativar avisos**: o navegador suporta push e este aparelho ainda não tem
+ *   assinatura. O clique é o gesto que a permissão exige.
+ * - **Instalar app**: o navegador ofereceu a instalação; quando não ofereceu
+ *   (iPhone, ou navegador que só instala pelo menu), a faixa explica o caminho.
  */
 export function InstallAppBanner() {
 	const [suporte] = useState(() => describePushSupport());
 	const [disponivel, setDisponivel] = useState(() => canInstallApp());
+	const [endpoint, setEndpoint] = useState<string | null>(null);
+	const [carregando, setCarregando] = useState(true);
+	const [preparado, setPreparado] = useState(false);
+	const [ocupado, setOcupado] = useState(false);
+	const [mensagem, setMensagem] = useState<string | null>(null);
 	const [dispensado, setDispensado] = useState(dispensadoAntes);
 
 	useEffect(() => {
-		return subscribePushState(() => setDisponivel(canInstallApp()));
+		let ativo = true;
+
+		// Chave e service worker ficam prontos antes do clique: o `subscribe()`
+		// precisa do gesto vivo.
+		void preparePush().then((ok) => {
+			if (ativo) setPreparado(ok);
+		});
+
+		void currentPushEndpoint().then((atual) => {
+			if (!ativo) return;
+			setEndpoint(atual);
+			setCarregando(false);
+		});
+
+		const cancelar = subscribePushState(() => {
+			setDisponivel(canInstallApp());
+			void currentPushEndpoint().then((atual) => {
+				if (ativo) setEndpoint(atual);
+			});
+		});
+
+		return () => {
+			ativo = false;
+			cancelar();
+		};
 	}, []);
 
-	if (suporte.standalone || dispensado) {
+	const precisaAtivarAvisos =
+		suporte.supported && !carregando && endpoint === null;
+	const precisaInstalar = !suporte.standalone;
+
+	if (dispensado || (!precisaAtivarAvisos && !precisaInstalar)) {
 		return null;
 	}
 
@@ -56,6 +95,28 @@ export function InstallAppBanner() {
 			sessionStorage.setItem(CHAVE_DISPENSA, "1");
 		} catch {
 			// Sem armazenamento de sessão a faixa volta ao recarregar — tudo bem.
+		}
+	}
+
+	async function ativarAvisos(): Promise<void> {
+		setOcupado(true);
+		setMensagem(null);
+
+		try {
+			// Primeira coisa do clique: o `subscribe()` precisa do gesto vivo.
+			await subscribePush();
+			setEndpoint(await currentPushEndpoint());
+			setMensagem(
+				"Aparelho registrado. Os avisos chegam mesmo com o app fechado.",
+			);
+		} catch (erro) {
+			setMensagem(
+				erro instanceof Error
+					? `Não foi possível ativar: ${erro.name ? `${erro.name} — ` : ""}${erro.message}`
+					: "Não foi possível ativar os avisos neste aparelho.",
+			);
+		} finally {
+			setOcupado(false);
 		}
 	}
 
@@ -71,26 +132,61 @@ export function InstallAppBanner() {
 
 	return (
 		<section
-			aria-label="Instalar aplicativo"
-			className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface px-3 py-2"
+			aria-label="Instalar aplicativo e ativar avisos"
+			className="mb-3 grid gap-2 rounded-xl border border-line bg-surface px-3 py-2"
 		>
-			<p className="text-xs text-ink-muted">
-				{disponivel
-					? "Instale o sistema na tela inicial: abre sem a barra do navegador e recebe os avisos."
-					: suporte.ios
-						? "Para instalar no iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”."
-						: "Para instalar: abra o menu do navegador e escolha “Instalar app”."}
-			</p>
-			<div className="flex flex-wrap gap-2">
-				{disponivel ? (
-					<Button size="sm" variant="brand" onClick={() => void instalar()}>
-						Instalar app
+			{precisaAtivarAvisos ? (
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<p className="text-xs text-ink-muted">
+						{preparado
+							? "Ative os avisos neste aparelho para ser avisado de reunião e tarefa mesmo com o app fechado."
+							: "Não foi possível preparar o registro de avisos neste navegador. Recarregue a página e tente de novo."}
+					</p>
+					<Button
+						size="sm"
+						variant="brand"
+						disabled={ocupado || !preparado}
+						onClick={() => void ativarAvisos()}
+					>
+						Ativar avisos
 					</Button>
-				) : null}
-				<Button size="sm" variant="ghost" onClick={dispensar}>
-					Agora não
-				</Button>
-			</div>
+				</div>
+			) : null}
+
+			{precisaInstalar ? (
+				<div className="flex flex-wrap items-center justify-between gap-3">
+					<p className="text-xs text-ink-muted">
+						{disponivel
+							? "Instale o sistema na tela inicial: abre sem a barra do navegador e recebe os avisos."
+							: suporte.ios
+								? "Para instalar no iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”."
+								: "Para instalar: abra o menu do navegador e escolha “Instalar app”."}
+					</p>
+					<div className="flex flex-wrap gap-2">
+						{disponivel ? (
+							<Button
+								size="sm"
+								variant="outline"
+								onClick={() => void instalar()}
+							>
+								Instalar app
+							</Button>
+						) : null}
+						<Button size="sm" variant="ghost" onClick={dispensar}>
+							Agora não
+						</Button>
+					</div>
+				</div>
+			) : null}
+
+			{mensagem ? (
+				<output
+					aria-live="polite"
+					className="block text-xs font-semibold text-ink"
+				>
+					{mensagem}
+				</output>
+			) : null}
 		</section>
 	);
 }

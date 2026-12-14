@@ -1,7 +1,59 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallAppBanner } from "#/components/layout/InstallAppBanner";
 import { captureInstallPrompt, resetPushState } from "#/lib/push";
+import { installApiMock } from "#/test/apiMock";
+
+const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123";
+
+/** Assinatura como o navegador entrega. */
+function inscricaoFalsa() {
+	return {
+		endpoint: ENDPOINT,
+		toJSON: () => ({
+			endpoint: ENDPOINT,
+			keys: { p256dh: "p256dh", auth: "auth" },
+		}),
+		unsubscribe: vi.fn().mockResolvedValue(true),
+	};
+}
+
+/** Service worker com um aparelho ainda **sem** assinatura. */
+function serviceWorkerFalso() {
+	const inscricao = inscricaoFalsa();
+	let assinado = false;
+
+	const registration = {
+		pushManager: {
+			subscribe: vi.fn(async () => {
+				assinado = true;
+				return inscricao;
+			}),
+			getSubscription: vi.fn(async () => (assinado ? inscricao : null)),
+		},
+	};
+
+	return {
+		register: vi.fn().mockResolvedValue(registration),
+		ready: Promise.resolve(registration),
+		getRegistration: vi.fn().mockResolvedValue(registration),
+	};
+}
+
+/** Navegador com push disponível (o que o jsdom não traz). */
+function navegadorComPush() {
+	Object.defineProperty(window, "isSecureContext", {
+		value: true,
+		configurable: true,
+	});
+	vi.stubGlobal("PushManager", class PushManager {});
+	vi.stubGlobal("Notification", { permission: "default" });
+	vi.stubGlobal("matchMedia", () => ({ matches: false }));
+	Object.defineProperty(navigator, "serviceWorker", {
+		value: serviceWorkerFalso(),
+		configurable: true,
+	});
+}
 
 beforeEach(() => {
 	sessionStorage.clear();
@@ -9,6 +61,7 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllGlobals();
+	Reflect.deleteProperty(navigator, "serviceWorker");
 	resetPushState();
 });
 
@@ -57,5 +110,41 @@ describe("faixa de instalação do app", () => {
 		const { container } = render(<InstallAppBanner />);
 
 		expect(container).toBeEmptyDOMElement();
+	});
+});
+
+describe("atalho para ativar os avisos", () => {
+	it("oferece ativar quando o aparelho ainda não tem assinatura @spec:AC-353", async () => {
+		navegadorComPush();
+		installApiMock();
+
+		render(<InstallAppBanner />);
+
+		expect(
+			await screen.findByRole("button", { name: "Ativar avisos" }),
+		).toBeInTheDocument();
+	});
+
+	it("registra o aparelho ao tocar em ativar avisos @spec:AC-353", async () => {
+		navegadorComPush();
+		const api = installApiMock();
+
+		render(<InstallAppBanner />);
+
+		const botao = await screen.findByRole("button", { name: "Ativar avisos" });
+
+		await waitFor(() => expect(botao).toBeEnabled());
+		fireEvent.click(botao);
+
+		await waitFor(() => {
+			expect(
+				api.calls.some(
+					(item) =>
+						item.method === "POST" && item.path === "/push/subscriptions",
+				),
+			).toBe(true);
+		});
+
+		expect(await screen.findByText(/Aparelho registrado/)).toBeInTheDocument();
 	});
 });
