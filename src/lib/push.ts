@@ -287,6 +287,19 @@ export async function preparePush(): Promise<boolean> {
 	}
 }
 
+/** Tempo máximo de espera pelo service worker ativo. */
+const PRONTO_TIMEOUT_MS = 8_000;
+
+/** Espera com prazo: devolve `null` se estourar, em vez de travar a tela. */
+function comTimeout<T>(promessa: Promise<T>, ms: number): Promise<T | null> {
+	return Promise.race([
+		promessa,
+		new Promise<null>((resolve) => {
+			setTimeout(() => resolve(null), ms);
+		}),
+	]);
+}
+
 /** Chave pública em bytes — o que o `subscribe()` espera. */
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
 	const preenchimento = "=".repeat((4 - (base64.length % 4)) % 4);
@@ -387,30 +400,68 @@ export async function unsubscribePush(): Promise<void> {
 }
 
 /**
- * Registra de novo a assinatura que o navegador ainda tem.
+ * Registra o aparelho sozinho na abertura do app.
  *
- * Roda na abertura do app: o servidor pode não conhecer mais aquele aparelho
- * (o iOS descarta o service worker e a assinatura junto), e a pessoa não
- * precisa fazer nada.
+ * Dois casos, e só um deles pode ser automático:
+ *
+ * - **Permissão já concedida** (a pessoa autorizou antes): o navegador não
+ *   exige gesto, então o app assina e registra o aparelho sem perguntar nada.
+ * - **Assinatura que o servidor não conhece mais** (o iOS descarta o service
+ *   worker de site pouco usado e a assinatura vai junto): o app registra de
+ *   novo a que o navegador ainda tem.
+ *
+ * Com a permissão em `default` não há o que fazer: o navegador exige um gesto
+ * para perguntar, e o gesto é o botão "Ativar avisos" da faixa do topo.
  */
 export async function syncPushSubscription(): Promise<void> {
 	const suporte = describePushSupport();
 
+	// Sem permissão concedida não há assinatura possível — e o navegador exige
+	// um gesto para perguntar, que é o botão "Ativar avisos".
 	if (!suporte.supported || suporte.permission !== "granted") {
 		return;
 	}
 
 	try {
-		const registration = await navigator.serviceWorker.getRegistration();
-		const inscricao = await registration?.pushManager.getSubscription();
+		const registration = await comTimeout(
+			navigator.serviceWorker.ready,
+			PRONTO_TIMEOUT_MS,
+		);
 
-		if (!inscricao) return;
+		if (!registration) {
+			return;
+		}
+
+		let inscricao = await registration.pushManager.getSubscription();
+
+		if (!inscricao && suporte.permission === "granted") {
+			const chave = await apiFetch<{
+				public_key: string | null;
+				enabled: boolean;
+			}>("/push/vapid-public-key");
+
+			if (!chave.enabled || !chave.public_key) {
+				return;
+			}
+
+			// Permissão já concedida: o `subscribe()` não precisa de gesto.
+			inscricao = await registration.pushManager.subscribe({
+				userVisibleOnly: true,
+				applicationServerKey: urlBase64ToUint8Array(chave.public_key),
+			});
+		}
+
+		if (!inscricao) {
+			return;
+		}
 
 		await apiFetch("/push/subscriptions", {
 			method: "POST",
 			body: corpoDaAssinatura(inscricao.toJSON()),
 		});
+
+		notificar();
 	} catch {
-		// Sincronizar é opportunista: uma falha aqui não pode derrubar a tela.
+		// Sincronizar é oportunista: uma falha aqui não pode derrubar a tela.
 	}
 }

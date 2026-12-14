@@ -198,6 +198,32 @@ describe("sincronização na abertura do app", () => {
 			false,
 		);
 	});
+
+	it("assina sozinho quando a permissão já foi concedida @spec:AC-354", async () => {
+		const inscricao = inscricaoFalsa();
+		const registration = {
+			pushManager: {
+				subscribe: vi.fn().mockResolvedValue(inscricao),
+				getSubscription: vi.fn().mockResolvedValue(null),
+			},
+		};
+		ambiente({
+			permission: "granted",
+			serviceWorker: serviceWorkerFalso(registration),
+		});
+		const api = installApiMock();
+
+		await syncPushSubscription();
+
+		expect(registration.pushManager.subscribe).toHaveBeenCalledWith(
+			expect.objectContaining({ userVisibleOnly: true }),
+		);
+		expect(
+			api.calls.some(
+				(item) => item.method === "POST" && item.path === "/push/subscriptions",
+			),
+		).toBe(true);
+	});
 });
 
 describe("início depois do login", () => {
