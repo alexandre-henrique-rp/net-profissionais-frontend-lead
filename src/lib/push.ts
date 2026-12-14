@@ -333,6 +333,10 @@ function corpoDaAssinatura(inscricao: PushSubscriptionJSON) {
  *
  * **Chamar dentro do clique.** A primeira coisa que faz é o `subscribe()` — sem
  * `await` antes, para não gastar a ativação do gesto.
+ *
+ * Se já existe assinatura no navegador, ela é descartada antes: o serviço de
+ * push pode ter revogado aquele endpoint (404/410) e o `subscribe()` devolveria
+ * o mesmo endpoint morto.
  */
 export async function subscribePush(): Promise<PushSubscriptionJSON> {
 	if (!preparado) {
@@ -340,6 +344,12 @@ export async function subscribePush(): Promise<PushSubscriptionJSON> {
 	}
 
 	const { publicKey, registration } = preparado;
+
+	const anterior = await registration.pushManager.getSubscription();
+
+	if (anterior) {
+		await anterior.unsubscribe();
+	}
 
 	const inscricao = await registration.pushManager.subscribe({
 		userVisibleOnly: true,

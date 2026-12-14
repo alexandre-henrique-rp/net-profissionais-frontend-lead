@@ -1,7 +1,9 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { AppShell } from "#/components/layout/AppShell";
+import { pushDevicesQueryKey } from "#/features/notifications/api";
 import { initPush, showManifest, syncPushSubscription } from "#/lib/push";
+import { queryClient } from "#/lib/query-client";
 import { getSession } from "#/lib/session";
 
 export const Route = createFileRoute("/_app")({
@@ -22,7 +24,11 @@ function AppLayout() {
 		// dentro da conta.
 		initPush();
 		showManifest();
-		void syncPushSubscription();
+		void syncPushSubscription().then(() => {
+			// O aparelho pode ter sido registrado agora: a faixa do topo precisa
+			// saber que o servidor já o conhece.
+			void queryClient.invalidateQueries({ queryKey: pushDevicesQueryKey() });
+		});
 	}, []);
 
 	return (

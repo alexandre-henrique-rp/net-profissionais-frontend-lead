@@ -144,15 +144,27 @@ export function PushSettings() {
 		try {
 			const resultados = await testar.mutateAsync();
 			const falhas = resultados.filter((item) => item.status !== "SENT");
-
-			setMensagem(
-				falhas.length === 0
-					? "Aviso de teste enviado. Confira o aparelho."
-					: `Falha no envio: ${
-							falhas[0].error_message ??
-							`status ${falhas[0].http_status ?? "desconhecido"}`
-						}`,
+			const revogado = falhas.some(
+				(item) => item.http_status === 404 || item.http_status === 410,
 			);
+
+			if (revogado) {
+				// O servidor já descartou o aparelho: a seção passa a oferecer
+				// "Ativar neste aparelho", que assina com um endpoint novo.
+				await recarregarAparelhos();
+				setMensagem(
+					"Este aparelho perdeu a assinatura do serviço de push. Toque em “Ativar neste aparelho” para renovar.",
+				);
+			} else {
+				setMensagem(
+					falhas.length === 0
+						? "Aviso de teste enviado. Confira o aparelho."
+						: `Falha no envio: ${
+								falhas[0].error_message ??
+								`status ${falhas[0].http_status ?? "desconhecido"}`
+							}`,
+				);
+			}
 		} catch (erro) {
 			setMensagem(mensagemDeErro(erro));
 		} finally {
@@ -172,7 +184,14 @@ export function PushSettings() {
 
 	const semChaveNoServidor =
 		servidor.isSuccess && servidor.data.enabled === false;
-	const esteAparelhoRegistrado = endpointAtual !== null;
+	// O aparelho só conta como registrado quando o **servidor** conhece o
+	// endpoint deste navegador: se o serviço de push revogou a assinatura
+	// (404/410), o servidor descarta o aparelho e a seção volta a oferecer a
+	// ativação — que assina de novo, com endpoint novo.
+	const esteAparelhoRegistrado =
+		endpointAtual !== null &&
+		(aparelhos.data?.some((aparelho) => aparelho.endpoint === endpointAtual) ??
+			false);
 
 	return (
 		<Card className="mt-6 p-4">

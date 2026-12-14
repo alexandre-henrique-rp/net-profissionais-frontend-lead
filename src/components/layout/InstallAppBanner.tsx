@@ -1,4 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import {
+	pushDevicesQueryKey,
+	usePushDevices,
+} from "../../features/notifications/api";
 import {
 	canInstallApp,
 	currentPushEndpoint,
@@ -43,6 +48,8 @@ function dispensadoAntes(): boolean {
  *   (iPhone, ou navegador que só instala pelo menu), a faixa explica o caminho.
  */
 export function InstallAppBanner() {
+	const client = useQueryClient();
+	const aparelhos = usePushDevices();
 	const [suporte] = useState(() => describePushSupport());
 	const [disponivel, setDisponivel] = useState(() => canInstallApp());
 	const [endpoint, setEndpoint] = useState<string | null>(null);
@@ -80,8 +87,16 @@ export function InstallAppBanner() {
 		};
 	}, []);
 
+	// O aparelho conta como registrado quando o **servidor** conhece o endpoint
+	// deste navegador. Se o serviço de push revogou a assinatura (404/410), o
+	// servidor descarta o aparelho e a faixa volta a oferecer a ativação.
+	const registradoNoServidor =
+		endpoint !== null &&
+		(aparelhos.data?.some((aparelho) => aparelho.endpoint === endpoint) ??
+			false);
+
 	const precisaAtivarAvisos =
-		suporte.supported && !carregando && endpoint === null;
+		suporte.supported && !carregando && !registradoNoServidor;
 	const precisaInstalar = !suporte.standalone;
 
 	if (dispensado || (!precisaAtivarAvisos && !precisaInstalar)) {
@@ -105,6 +120,7 @@ export function InstallAppBanner() {
 		try {
 			// Primeira coisa do clique: o `subscribe()` precisa do gesto vivo.
 			await subscribePush();
+			await client.invalidateQueries({ queryKey: pushDevicesQueryKey() });
 			setEndpoint(await currentPushEndpoint());
 			setMensagem(
 				"Aparelho registrado. Os avisos chegam mesmo com o app fechado.",

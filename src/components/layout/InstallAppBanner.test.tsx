@@ -1,17 +1,20 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallAppBanner } from "#/components/layout/InstallAppBanner";
 import { captureInstallPrompt, resetPushState } from "#/lib/push";
-import { installApiMock } from "#/test/apiMock";
+import { queryClient } from "#/lib/query-client";
+import { envelope, installApiMock } from "#/test/apiMock";
 
 const ENDPOINT = "https://fcm.googleapis.com/fcm/send/abc123";
+const OUTRO_ENDPOINT = "https://fcm.googleapis.com/fcm/send/outro";
 
 /** Assinatura como o navegador entrega. */
-function inscricaoFalsa() {
+function inscricaoFalsa(endpoint = ENDPOINT) {
 	return {
-		endpoint: ENDPOINT,
+		endpoint,
 		toJSON: () => ({
-			endpoint: ENDPOINT,
+			endpoint,
 			keys: { p256dh: "p256dh", auth: "auth" },
 		}),
 		unsubscribe: vi.fn().mockResolvedValue(true),
@@ -19,9 +22,9 @@ function inscricaoFalsa() {
 }
 
 /** Service worker com um aparelho ainda **sem** assinatura. */
-function serviceWorkerFalso() {
+function serviceWorkerFalso(jaAssinado = false) {
 	const inscricao = inscricaoFalsa();
-	let assinado = false;
+	let assinado = jaAssinado;
 
 	const registration = {
 		pushManager: {
@@ -41,7 +44,7 @@ function serviceWorkerFalso() {
 }
 
 /** Navegador com push disponível (o que o jsdom não traz). */
-function navegadorComPush() {
+function navegadorComPush(jaAssinado = false) {
 	Object.defineProperty(window, "isSecureContext", {
 		value: true,
 		configurable: true,
@@ -50,9 +53,17 @@ function navegadorComPush() {
 	vi.stubGlobal("Notification", { permission: "default" });
 	vi.stubGlobal("matchMedia", () => ({ matches: false }));
 	Object.defineProperty(navigator, "serviceWorker", {
-		value: serviceWorkerFalso(),
+		value: serviceWorkerFalso(jaAssinado),
 		configurable: true,
 	});
+}
+
+function renderizar() {
+	return render(
+		<QueryClientProvider client={queryClient}>
+			<InstallAppBanner />
+		</QueryClientProvider>,
+	);
 }
 
 beforeEach(() => {
@@ -66,30 +77,30 @@ afterEach(() => {
 });
 
 describe("faixa de instalação do app", () => {
-	it("explica o caminho manual quando o navegador não oferece o botão @spec:AC-351", () => {
-		render(<InstallAppBanner />);
+	it("explica o caminho manual quando o navegador não oferece o botão @spec:AC-351", async () => {
+		renderizar();
 
-		expect(screen.getByText(/menu do navegador/)).toBeInTheDocument();
+		expect(await screen.findByText(/menu do navegador/)).toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Instalar app" })).toBeNull();
 	});
 
-	it("oferece a instalação quando o navegador dispara o evento @spec:AC-351", () => {
+	it("oferece a instalação quando o navegador dispara o evento @spec:AC-351", async () => {
 		captureInstallPrompt();
 		window.dispatchEvent(
 			new Event("beforeinstallprompt", { cancelable: true }),
 		);
 
-		render(<InstallAppBanner />);
+		renderizar();
 
 		expect(
-			screen.getByRole("button", { name: "Instalar app" }),
+			await screen.findByRole("button", { name: "Instalar app" }),
 		).toBeInTheDocument();
 	});
 
-	it("some quando a pessoa dispensa e volta na próxima sessão @spec:AC-351", () => {
-		const { container, unmount } = render(<InstallAppBanner />);
+	it("some quando a pessoa dispensa e volta na próxima sessão @spec:AC-351", async () => {
+		const { container, unmount } = renderizar();
 
-		fireEvent.click(screen.getByRole("button", { name: "Agora não" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Agora não" }));
 
 		expect(container).toBeEmptyDOMElement();
 		expect(sessionStorage.getItem("np-install-banner-dismissed")).toBe("1");
@@ -97,28 +108,28 @@ describe("faixa de instalação do app", () => {
 		// Nova sessão: a dispensa não vale mais.
 		sessionStorage.clear();
 		unmount();
-		render(<InstallAppBanner />);
+		renderizar();
 
-		expect(screen.getByText(/menu do navegador/)).toBeInTheDocument();
+		expect(await screen.findByText(/menu do navegador/)).toBeInTheDocument();
 	});
 
-	it("não aparece no app já instalado @spec:AC-351", () => {
+	it("não aparece no app já instalado @spec:AC-351", async () => {
 		vi.stubGlobal("matchMedia", (query: string) => ({
 			matches: query.includes("standalone"),
 		}));
 
-		const { container } = render(<InstallAppBanner />);
+		const { container } = renderizar();
 
-		expect(container).toBeEmptyDOMElement();
+		await waitFor(() => expect(container).toBeEmptyDOMElement());
 	});
 });
 
 describe("atalho para ativar os avisos", () => {
 	it("oferece ativar quando o aparelho ainda não tem assinatura @spec:AC-353", async () => {
-		navegadorComPush();
+		navegadorComPush(false);
 		installApiMock();
 
-		render(<InstallAppBanner />);
+		renderizar();
 
 		expect(
 			await screen.findByRole("button", { name: "Ativar avisos" }),
@@ -126,10 +137,10 @@ describe("atalho para ativar os avisos", () => {
 	});
 
 	it("registra o aparelho ao tocar em ativar avisos @spec:AC-353", async () => {
-		navegadorComPush();
+		navegadorComPush(false);
 		const api = installApiMock();
 
-		render(<InstallAppBanner />);
+		renderizar();
 
 		const botao = await screen.findByRole("button", { name: "Ativar avisos" });
 
@@ -146,5 +157,28 @@ describe("atalho para ativar os avisos", () => {
 		});
 
 		expect(await screen.findByText(/Aparelho registrado/)).toBeInTheDocument();
+	});
+
+	it("oferece ativar de novo quando o servidor descartou o aparelho @spec:AC-355", async () => {
+		navegadorComPush(true);
+		installApiMock({
+			"GET /push/subscriptions": () =>
+				envelope([
+					{
+						id: "push-1",
+						endpoint: OUTRO_ENDPOINT,
+						platform: "android",
+						user_agent: null,
+						created_at: "2026-12-14T10:00:00.000Z",
+						last_delivery: null,
+					},
+				]),
+		});
+
+		renderizar();
+
+		expect(
+			await screen.findByRole("button", { name: "Ativar avisos" }),
+		).toBeInTheDocument();
 	});
 });
