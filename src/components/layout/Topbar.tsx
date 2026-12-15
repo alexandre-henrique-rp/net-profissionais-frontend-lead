@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { dayKey } from "../../features/agenda/api";
 import { LeadFormDialog } from "../../features/leads/LeadFormDialog";
 import type { PoolLeadItem } from "../../features/leads-pool/data";
+import {
+	SEARCH_DEBOUNCE_MS,
+	SEARCH_MIN_CHARS,
+	type SearchAgendaEvent,
+	type SearchTask,
+	useSearch,
+} from "../../features/search/api";
 import { ROLE_LABELS, type Session } from "../../lib/session";
 import { useColorScheme } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
@@ -8,6 +17,49 @@ import { NotificationBell } from "./NotificationBell";
 
 export interface TopbarProps {
 	session: Session;
+}
+
+/** Título do grupo no dropdown da busca. */
+function GrupoBusca({
+	titulo,
+	children,
+}: {
+	titulo: string;
+	children: ReactNode;
+}) {
+	return (
+		<fieldset className="flex min-w-0 flex-col border-0 p-0">
+			<legend className="px-3 pt-2 pb-1 text-[11px] font-bold uppercase tracking-wide text-ink-muted">
+				{titulo}
+			</legend>
+			{children}
+		</fieldset>
+	);
+}
+
+/** Item clicável do dropdown. */
+function ItemBusca({
+	rotulo,
+	detalhe,
+	onClick,
+}: {
+	rotulo: string;
+	detalhe: string;
+	onClick: () => void;
+}) {
+	return (
+		<button
+			type="button"
+			role="option"
+			onClick={onClick}
+			className="flex flex-col gap-0.5 px-3 py-2 text-left transition-colors hover:bg-canvas focus-visible:outline-2 focus-visible:outline-primary-500"
+		>
+			<span className="truncate text-xs font-semibold text-ink-strong">
+				{rotulo}
+			</span>
+			<span className="truncate text-[11px] text-ink-muted">{detalhe}</span>
+		</button>
+	);
 }
 
 /**
@@ -33,11 +85,52 @@ export interface TopbarProps {
  *     - Papel "● Administrador Geral" (#10b981, font-semibold, text-[11px])
  */
 export function Topbar({ session }: TopbarProps) {
+	const navigate = useNavigate();
 	const searchRef = useRef<HTMLInputElement>(null);
+	const searchBoxRef = useRef<HTMLDivElement>(null);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const [notice, setNotice] = useState("");
+	const [termo, setTermo] = useState("");
+	const [termoBuscado, setTermoBuscado] = useState("");
+	const [buscaAberta, setBuscaAberta] = useState(false);
 	const { scheme, toggle } = useColorScheme();
+	const busca = useSearch(termoBuscado);
+	const termoLimpo = termo.trim();
+	const abaixoDoMinimo =
+		termoLimpo.length > 0 && termoLimpo.length < SEARCH_MIN_CHARS;
+	const semResultados =
+		busca.data !== undefined &&
+		busca.data.leads.length === 0 &&
+		busca.data.agenda.length === 0 &&
+		busca.data.tarefas.length === 0;
+
+	// Só consulta depois que a digitação para — e nunca com menos de 2 caracteres.
+	useEffect(() => {
+		if (termoLimpo.length < SEARCH_MIN_CHARS) {
+			setTermoBuscado("");
+			return;
+		}
+
+		const id = window.setTimeout(
+			() => setTermoBuscado(termoLimpo),
+			SEARCH_DEBOUNCE_MS,
+		);
+
+		return () => window.clearTimeout(id);
+	}, [termoLimpo]);
+
+	useEffect(() => {
+		function foraDoCampo(event: MouseEvent) {
+			if (!searchBoxRef.current?.contains(event.target as Node)) {
+				setBuscaAberta(false);
+			}
+		}
+
+		document.addEventListener("mousedown", foraDoCampo);
+
+		return () => document.removeEventListener("mousedown", foraDoCampo);
+	}, []);
 
 	useEffect(() => {
 		function handleShortcut(event: KeyboardEvent) {
@@ -62,6 +155,32 @@ export function Topbar({ session }: TopbarProps) {
 		setNotice(
 			`${lead.lead.companyName ?? lead.lead.tradeName ?? "Lead"} foi incluído no Pool de Leads.`,
 		);
+	}
+
+	function fecharBusca() {
+		setBuscaAberta(false);
+	}
+
+	function irParaLead(id: string) {
+		fecharBusca();
+		void navigate({ to: "/pipeline", search: { view: "kanban", lead: id } });
+	}
+
+	function irParaEvento(evento: SearchAgendaEvent) {
+		fecharBusca();
+		void navigate({
+			to: "/agenda",
+			search: { view: "semana", date: dayKey(evento.starts_at) },
+		});
+	}
+
+	function irParaTarefa(tarefa: SearchTask) {
+		fecharBusca();
+		void navigate({
+			to: "/tarefas/$pageId",
+			params: { pageId: tarefa.page_id },
+			search: { view: "quadro", task: tarefa.id },
+		});
 	}
 
 	return (
@@ -135,13 +254,119 @@ export function Topbar({ session }: TopbarProps) {
 							: "hidden"
 					} md:flex md:border-t-0 md:bg-transparent md:px-2 md:py-0`}
 				>
-					<input
-						ref={searchRef}
-						type="search"
-						aria-label="Buscar lead por nome, razão social, CNPJ, WhatsApp"
-						placeholder="🔍 Buscar lead por nome, razão social, CNPJ, WhatsApp... [Ctrl+K]"
-						className="h-9 w-full min-w-0 rounded-[6px] border border-line bg-canvas px-3.5 text-xs text-ink-strong outline-none placeholder:text-ink-muted focus:border-primary-500 focus:bg-surface md:max-w-[470px]"
-					/>
+					<div ref={searchBoxRef} className="relative min-w-0 flex-1">
+						<input
+							ref={searchRef}
+							type="search"
+							value={termo}
+							onChange={(event) => {
+								setTermo(event.target.value);
+								setBuscaAberta(true);
+							}}
+							onFocus={() => setBuscaAberta(true)}
+							onKeyDown={(event) => {
+								if (event.key === "Escape") {
+									setBuscaAberta(false);
+								}
+							}}
+							aria-label="Buscar lead por nome, razão social, CNPJ, WhatsApp"
+							placeholder="🔍 Buscar lead por nome, razão social, CNPJ, WhatsApp... [Ctrl+K]"
+							className="h-9 w-full min-w-0 rounded-[6px] border border-line bg-canvas px-3.5 text-xs text-ink-strong outline-none placeholder:text-ink-muted focus:border-primary-500 focus:bg-surface md:max-w-[470px]"
+						/>
+
+						{buscaAberta && termoLimpo.length > 0 ? (
+							<div
+								id="busca-global-resultados"
+								role="listbox"
+								aria-label="Resultados da busca"
+								className="absolute left-0 right-0 top-full z-40 mt-1 flex max-h-96 flex-col overflow-auto rounded-[6px] border border-line bg-surface shadow-md"
+							>
+								{abaixoDoMinimo ? (
+									<p className="px-3 py-3 text-xs text-ink-muted">
+										Digite ao menos {SEARCH_MIN_CHARS} caracteres.
+									</p>
+								) : null}
+
+								{!abaixoDoMinimo && busca.isLoading ? (
+									<output className="px-3 py-3 text-xs text-ink-muted">
+										Buscando…
+									</output>
+								) : null}
+
+								{!abaixoDoMinimo && busca.isError ? (
+									<div className="flex flex-col gap-2 px-3 py-3">
+										<p role="alert" className="text-xs text-ink-strong">
+											Não foi possível buscar agora.
+										</p>
+										<button
+											type="button"
+											onClick={() => void busca.refetch()}
+											className="self-start text-xs font-semibold text-brand-600"
+										>
+											Tentar novamente
+										</button>
+									</div>
+								) : null}
+
+								{!abaixoDoMinimo && busca.isSuccess && semResultados ? (
+									<p className="px-3 py-3 text-xs text-ink-muted">
+										Nenhum resultado para &ldquo;{termoBuscado}&rdquo;.
+									</p>
+								) : null}
+
+								{!abaixoDoMinimo && busca.isSuccess && !semResultados ? (
+									<>
+										{busca.data.leads.length > 0 ? (
+											<GrupoBusca titulo="Leads">
+												{busca.data.leads.map((lead) => (
+													<ItemBusca
+														key={lead.id}
+														rotulo={
+															lead.company_name ??
+															lead.trade_name ??
+															lead.contact_name ??
+															"Lead"
+														}
+														detalhe={[lead.stage_name, lead.assigned_user_name]
+															.filter(Boolean)
+															.join(" · ")}
+														onClick={() => irParaLead(lead.id)}
+													/>
+												))}
+											</GrupoBusca>
+										) : null}
+
+										{busca.data.agenda.length > 0 ? (
+											<GrupoBusca titulo="Agenda">
+												{busca.data.agenda.map((evento) => (
+													<ItemBusca
+														key={evento.id}
+														rotulo={evento.title}
+														detalhe={`${dayKey(evento.starts_at)} · ${evento.owner_name}`}
+														onClick={() => irParaEvento(evento)}
+													/>
+												))}
+											</GrupoBusca>
+										) : null}
+
+										{busca.data.tarefas.length > 0 ? (
+											<GrupoBusca titulo="Tarefas">
+												{busca.data.tarefas.map((tarefa) => (
+													<ItemBusca
+														key={tarefa.id}
+														rotulo={tarefa.title}
+														detalhe={tarefa.page_name}
+														onClick={() => irParaTarefa(tarefa)}
+													/>
+												))}
+											</GrupoBusca>
+										) : null}
+									</>
+								) : null}
+							</div>
+						) : null}
+					</div>
+
 					<button
 						type="button"
 						aria-label="Fechar busca"

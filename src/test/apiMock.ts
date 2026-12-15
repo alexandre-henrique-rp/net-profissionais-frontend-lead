@@ -987,6 +987,37 @@ export const TASK_DETAIL = {
 	],
 };
 
+/** Resultado da busca geral (`GET /search`). */
+export const SEARCH_RESULT = {
+	leads: [
+		{
+			id: "tenant-lead-1",
+			company_name: "Solar Tech Engenharia",
+			trade_name: "Solar Tech",
+			contact_name: "Marcelo Dias",
+			stage_name: "2. Qualificação",
+			assigned_user_name: "Ana Vendedora",
+		},
+	],
+	agenda: [
+		{
+			id: "evt-1",
+			title: "Reunião com Solar Villa",
+			starts_at: "2026-11-28T17:00:00.000Z",
+			owner_name: "Ana Vendedora",
+		},
+	],
+	tarefas: [
+		{
+			id: "task-1",
+			title: "Enviar proposta",
+			page_id: "task-page-1",
+			page_name: "Implantação",
+			due_at: "2026-12-20T12:00:00.000Z",
+		},
+	],
+};
+
 /** Etiquetas da página de tarefas. */
 export const TASK_LABELS = [
 	{
@@ -1100,6 +1131,7 @@ export function defaultHandlers(): Record<string, MockHandler> {
 			envelope({ ...AGENDA_EVENTS[0], completed_at: null }),
 		"POST /agenda": () => ({ status: 201, ...envelope(AGENDA_EVENTS[0]) }),
 		"GET /leads/pipeline": () => envelope(PIPELINE),
+		"GET /search": () => envelope(SEARCH_RESULT),
 		"PATCH /leads/:id/stage": () =>
 			envelope({ ...CARD_SOLAR, stage_id: STAGES[1].id, version: 4 }),
 		"PUT /leads/:id/commercial-terms": () =>
