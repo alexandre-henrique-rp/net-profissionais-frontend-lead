@@ -824,6 +824,119 @@ export const TASK_PAGES = [
 	},
 ];
 
+/** Quadro da página de tarefas (Módulo 08): 3 colunas, 3 tarefas. */
+export const TASK_BOARD = {
+	page: {
+		id: "task-page-1",
+		name: "Implantação",
+		description: "Tarefas do projeto de implantação",
+	},
+	columns: [
+		{
+			id: "task-col-1",
+			name: "A fazer",
+			position: 0,
+			color_hex: null,
+			is_done: false,
+			tasks: [
+				{
+					id: "task-1",
+					column_id: "task-col-1",
+					title: "Enviar proposta",
+					description: "Apresentação da proposta comercial para o cliente",
+					priority: "ALTA",
+					due_at: "2026-12-20T12:00:00.000Z",
+					completed_at: null,
+					position: 0,
+					assignee: { id: "user-seller", name: "Ana Vendedora" },
+					participants: [{ id: "user-admin", name: "Carlos Dias" }],
+					labels: [{ id: "label-1", name: "Urgente", color_hex: "#ef4444" }],
+					subtasks_total: 3,
+					subtasks_done: 1,
+					comments_total: 2,
+				},
+				{
+					id: "task-2",
+					column_id: "task-col-1",
+					title: "Agendar visita técnica",
+					description: null,
+					priority: "NORMAL",
+					due_at: null,
+					completed_at: null,
+					position: 1,
+					assignee: null,
+					participants: [],
+					labels: [],
+					subtasks_total: 0,
+					subtasks_done: 0,
+					comments_total: 0,
+				},
+			],
+		},
+		{
+			id: "task-col-2",
+			name: "Fazendo",
+			position: 1,
+			color_hex: "#4f46e5",
+			is_done: false,
+			tasks: [],
+		},
+		{
+			id: "task-col-3",
+			name: "Concluído",
+			position: 2,
+			color_hex: "#10b981",
+			is_done: true,
+			tasks: [
+				{
+					id: "task-3",
+					column_id: "task-col-3",
+					title: "Contrato assinado",
+					description: null,
+					priority: "BAIXA",
+					due_at: null,
+					completed_at: "2026-12-14T18:00:00.000Z",
+					position: 0,
+					assignee: null,
+					participants: [],
+					labels: [],
+					subtasks_total: 0,
+					subtasks_done: 0,
+					comments_total: 0,
+				},
+			],
+		},
+	],
+};
+
+/** Membros da página de tarefas. */
+export const TASK_PAGE_MEMBERS = [
+	{
+		user_id: "user-seller",
+		name: "Ana Vendedora",
+		email: "ana@netprofissional.com.br",
+		added_at: "2026-12-15T10:00:00.000Z",
+	},
+];
+
+/** Quem tem acesso ao módulo Tarefas. */
+export const TASK_ACCESS_LIST = [
+	{
+		user_id: "user-seller",
+		name: "Ana Vendedora",
+		email: "ana@netprofissional.com.br",
+		granted_by: { id: "user-admin", name: "Alexandre Henrique" },
+		created_at: "2026-12-15T10:00:00.000Z",
+	},
+	{
+		user_id: "user-captador",
+		name: "Mariana Costa",
+		email: "mariana@netprofissional.com.br",
+		granted_by: { id: "user-admin", name: "Alexandre Henrique" },
+		created_at: "2026-12-15T10:05:00.000Z",
+	},
+];
+
 export const CNPJ_LOOKUP = {
 	companyName: "Empresa de demonstração",
 	tradeName: "Demonstração",
@@ -999,6 +1112,68 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				name: (body as { name?: string } | undefined)?.name ?? "Nova página",
 			}),
 		}),
+		"GET /tasks/pages/:id/board": () => envelope(TASK_BOARD),
+		"POST /tasks/pages/:id/columns": ({ body }) => ({
+			status: 201,
+			...envelope({
+				id: "task-col-4",
+				page_id: "task-page-1",
+				name: (body as { name?: string } | undefined)?.name ?? "Nova lista",
+				position: 3,
+				color_hex: null,
+				is_done: false,
+			}),
+		}),
+		"PATCH /tasks/columns/:id": ({ params, body }) => {
+			const payload = (body ?? {}) as {
+				name?: string;
+				position?: number;
+				is_done?: boolean;
+			};
+
+			return envelope({
+				id: params.id,
+				page_id: "task-page-1",
+				name: payload.name ?? "Coluna",
+				position: payload.position ?? 0,
+				color_hex: null,
+				is_done: payload.is_done ?? false,
+			});
+		},
+		"DELETE /tasks/columns/:id": ({ params }) =>
+			envelope({ deleted: true, id: params.id, moved: 0 }),
+		"POST /tasks/pages/:id/tasks": ({ body }) => {
+			const payload = (body ?? {}) as { column_id?: string; title?: string };
+
+			return {
+				status: 201,
+				...envelope({
+					...TASK_BOARD.columns[0].tasks[0],
+					id: "task-nova",
+					column_id: payload.column_id ?? "task-col-1",
+					title: payload.title ?? "Nova tarefa",
+				}),
+			};
+		},
+		"PATCH /tasks/:id": ({ params }) =>
+			envelope({
+				id: params.id,
+				column_id: "task-col-2",
+				position: 0,
+				completed_at: null,
+			}),
+		"GET /tasks/pages/:id/members": () => envelope(TASK_PAGE_MEMBERS),
+		"POST /tasks/pages/:id/members": () => ({
+			status: 201,
+			...envelope(TASK_PAGE_MEMBERS),
+		}),
+		"DELETE /tasks/pages/:id/members/:userId": ({ params }) =>
+			envelope({
+				deleted: true,
+				page_id: "task-page-1",
+				user_id: params.userId,
+			}),
+		"GET /tasks/access": () => envelope(TASK_ACCESS_LIST),
 		"GET /integrations/aisa/config": () =>
 			envelope({
 				hasAisaApiKey: true,

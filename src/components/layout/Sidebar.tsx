@@ -170,6 +170,7 @@ function TarefasMenu({
 								<Link
 									to="/tarefas/$pageId"
 									params={{ pageId: page.id }}
+									search={{ view: "quadro" }}
 									onClick={onNavigate}
 									aria-current={pageActive ? "page" : undefined}
 									className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors lg:min-h-9 ${

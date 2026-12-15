@@ -18,6 +18,7 @@ export const Route = createFileRoute("/_app/tarefas/")({
 			throw redirect({
 				to: "/tarefas/$pageId",
 				params: { pageId: paginas[0].id },
+				search: { view: "quadro" },
 			});
 		}
 	},

@@ -1,0 +1,713 @@
+import {
+	DndContext,
+	type DragEndEvent,
+	KeyboardSensor,
+	PointerSensor,
+	useDroppable,
+	useSensor,
+	useSensors,
+} from "@dnd-kit/core";
+import {
+	SortableContext,
+	sortableKeyboardCoordinates,
+	useSortable,
+	verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
+import type { CSSProperties, FormEvent } from "react";
+import { useMemo, useState } from "react";
+import { Avatar } from "#/components/ui/Avatar";
+import { Button } from "#/components/ui/Button";
+import { Card } from "#/components/ui/Card";
+import { Dialog } from "#/components/ui/Dialog";
+import { TextInput } from "#/components/ui/Field";
+import { ProgressBar } from "#/components/ui/ProgressBar";
+import { ApiError } from "#/lib/api";
+import {
+	useCreateTask,
+	useCreateTaskColumn,
+	useDeleteTaskColumn,
+	useMoveTask,
+	useUpdateTaskColumn,
+} from "./api";
+import {
+	envolvidos,
+	formatarDataCurta,
+	PRIORITY_CLASS,
+	PRIORITY_LABEL,
+	type TaskBoardCard,
+	type TaskBoardColumn,
+	type TaskBoard as TaskBoardData,
+	tarefasVisiveis,
+	totalConcluidas,
+} from "./data";
+
+export interface TaskBoardProps {
+	pageId: string;
+	board: TaskBoardData;
+	/** Busca interna: filtra as tarefas já carregadas. */
+	busca: string;
+}
+
+function mensagemDeErro(erro: unknown, padrao: string): string {
+	return erro instanceof ApiError ? erro.message : padrao;
+}
+
+/**
+ * Quadro da página: colunas com rolagem própria, criação rápida pelo `+` do
+ * cabeçalho, card arrastável e o menu da coluna (renomear, subir, descer,
+ * excluir). A coluna de concluído recolhe as tarefas prontas atrás do rodapé.
+ */
+export function TaskBoard({ pageId, board, busca }: TaskBoardProps) {
+	const createTask = useCreateTask(pageId);
+	const moveTask = useMoveTask(pageId);
+	const createColumn = useCreateTaskColumn(pageId);
+	const updateColumn = useUpdateTaskColumn(pageId);
+	const deleteColumn = useDeleteTaskColumn(pageId);
+
+	const [criandoEm, setCriandoEm] = useState<string | null>(null);
+	const [menuAberto, setMenuAberto] = useState<string | null>(null);
+	const [novaColuna, setNovaColuna] = useState(false);
+	const [excluindo, setExcluindo] = useState<TaskBoardColumn | null>(null);
+	const [destino, setDestino] = useState("");
+	const [falha, setFalha] = useState("");
+
+	const colunas = board.columns;
+	const sensors = useSensors(
+		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(KeyboardSensor, {
+			coordinateGetter: sortableKeyboardCoordinates,
+		}),
+	);
+
+	function mover(cardId: string, colunaId: string, posicao: number) {
+		setFalha("");
+		moveTask.mutate(
+			{ id: cardId, column_id: colunaId, position: posicao },
+			{
+				onError: (erro: unknown) =>
+					setFalha(mensagemDeErro(erro, "Não foi possível mover a tarefa.")),
+			},
+		);
+	}
+
+	function handleDragEnd(event: DragEndEvent) {
+		const { active, over } = event;
+
+		if (!over) return;
+
+		const cardId = String(active.id);
+		const alvoId = String(over.id);
+		const card = colunas
+			.flatMap((coluna) => coluna.tasks)
+			.find((tarefa) => tarefa.id === cardId);
+
+		if (!card) return;
+
+		const colunaDestino =
+			colunas.find((coluna) => coluna.id === alvoId) ??
+			colunas.find((coluna) =>
+				coluna.tasks.some((tarefa) => tarefa.id === alvoId),
+			);
+
+		if (!colunaDestino) return;
+
+		const semCard = colunaDestino.tasks.filter(
+			(tarefa) => tarefa.id !== cardId,
+		);
+		const indice = colunaDestino.tasks.findIndex(
+			(tarefa) => tarefa.id === alvoId,
+		);
+		const posicao =
+			alvoId === colunaDestino.id
+				? semCard.length
+				: Math.min(indice < 0 ? semCard.length : indice, semCard.length);
+
+		if (colunaDestino.id === card.column_id && posicao === card.position)
+			return;
+
+		mover(cardId, colunaDestino.id, posicao);
+	}
+
+	function criarTarefa(colunaId: string, titulo: string) {
+		setFalha("");
+		createTask.mutate(
+			{ column_id: colunaId, title: titulo },
+			{
+				onError: (erro: unknown) =>
+					setFalha(mensagemDeErro(erro, "Não foi possível criar a tarefa.")),
+			},
+		);
+	}
+
+	function renomearColuna(colunaId: string, nome: string) {
+		setFalha("");
+		updateColumn.mutate(
+			{ id: colunaId, name: nome },
+			{
+				onError: (erro: unknown) =>
+					setFalha(mensagemDeErro(erro, "Não foi possível renomear a coluna.")),
+			},
+		);
+	}
+
+	function moverColuna(coluna: TaskBoardColumn, direcao: -1 | 1) {
+		const atual = colunas.findIndex((item) => item.id === coluna.id);
+		const alvo = atual + direcao;
+
+		if (alvo < 0 || alvo >= colunas.length) return;
+
+		setFalha("");
+		updateColumn.mutate(
+			{ id: coluna.id, position: alvo },
+			{
+				onError: (erro: unknown) =>
+					setFalha(
+						mensagemDeErro(erro, "Não foi possível reordenar a coluna."),
+					),
+			},
+		);
+	}
+
+	function pedirExclusao(coluna: TaskBoardColumn) {
+		setMenuAberto(null);
+		setDestino("");
+
+		if (coluna.tasks.length === 0) {
+			excluirColuna(coluna.id);
+			return;
+		}
+
+		setExcluindo(coluna);
+	}
+
+	function excluirColuna(colunaId: string, moveTo?: string) {
+		setFalha("");
+		deleteColumn.mutate(
+			{ id: colunaId, moveTo },
+			{
+				onSuccess: () => setExcluindo(null),
+				onError: (erro: unknown) =>
+					setFalha(mensagemDeErro(erro, "Não foi possível excluir a coluna.")),
+			},
+		);
+	}
+
+	function criarColuna(nome: string) {
+		setFalha("");
+		createColumn.mutate(
+			{ name: nome },
+			{
+				onSuccess: () => setNovaColuna(false),
+				onError: (erro: unknown) =>
+					setFalha(mensagemDeErro(erro, "Não foi possível criar a coluna.")),
+			},
+		);
+	}
+
+	return (
+		<div className="flex min-h-0 flex-1 flex-col gap-2">
+			{falha ? (
+				<p role="alert" className="text-xs font-semibold text-brand-600">
+					{falha}
+				</p>
+			) : null}
+
+			<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+				<div className="flex min-h-0 flex-1 gap-3 overflow-x-auto overscroll-x-contain pb-2">
+					{colunas.map((coluna) => (
+						<TaskColumnView
+							key={coluna.id}
+							coluna={coluna}
+							colunas={colunas}
+							busca={busca}
+							criando={criandoEm === coluna.id}
+							menuAberto={menuAberto === coluna.id}
+							onAbrirCriacao={() => setCriandoEm(coluna.id)}
+							onFecharCriacao={() => setCriandoEm(null)}
+							onCriarTarefa={(titulo) => criarTarefa(coluna.id, titulo)}
+							onAlternarMenu={() =>
+								setMenuAberto(menuAberto === coluna.id ? null : coluna.id)
+							}
+							onRenomear={(nome) => renomearColuna(coluna.id, nome)}
+							onMoverColuna={(direcao) => moverColuna(coluna, direcao)}
+							onExcluir={() => pedirExclusao(coluna)}
+							onMoverCard={mover}
+						/>
+					))}
+
+					<div className="w-[min(85vw,300px)] shrink-0 sm:w-[280px]">
+						{novaColuna ? (
+							<NovaColunaForm
+								onCriar={criarColuna}
+								onCancelar={() => setNovaColuna(false)}
+							/>
+						) : (
+							<button
+								type="button"
+								onClick={() => setNovaColuna(true)}
+								className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-dashed border-line-strong px-3 text-[13px] font-semibold text-ink-muted transition-colors hover:border-accent-200 hover:text-accent-500"
+							>
+								<span aria-hidden>+</span>
+								<span>Nova lista de tarefas</span>
+							</button>
+						)}
+					</div>
+				</div>
+			</DndContext>
+
+			<Dialog
+				open={excluindo !== null}
+				title="Excluir coluna"
+				description={
+					excluindo
+						? `A coluna "${excluindo.name}" tem ${excluindo.tasks.length} ${
+								excluindo.tasks.length === 1 ? "tarefa" : "tarefas"
+							}. Escolha para onde elas vão.`
+						: undefined
+				}
+				onClose={() => setExcluindo(null)}
+			>
+				<div className="flex flex-col gap-4">
+					<label className="block">
+						<span className="mb-1.5 block text-[12px] font-bold text-ink-strong">
+							Coluna de destino
+						</span>
+						<select
+							aria-label="Coluna de destino"
+							value={destino}
+							onChange={(event) => setDestino(event.target.value)}
+							className="h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong"
+						>
+							<option value="">Escolha uma coluna…</option>
+							{colunas
+								.filter((coluna) => coluna.id !== excluindo?.id)
+								.map((coluna) => (
+									<option key={coluna.id} value={coluna.id}>
+										{coluna.name}
+									</option>
+								))}
+						</select>
+					</label>
+
+					<div className="flex justify-end gap-2">
+						<Button variant="outline" onClick={() => setExcluindo(null)}>
+							Cancelar
+						</Button>
+						<Button
+							disabled={destino === "" || deleteColumn.isPending}
+							onClick={() => excluindo && excluirColuna(excluindo.id, destino)}
+						>
+							Mover e excluir
+						</Button>
+					</div>
+				</div>
+			</Dialog>
+		</div>
+	);
+}
+
+interface TaskColumnViewProps {
+	coluna: TaskBoardColumn;
+	colunas: TaskBoardColumn[];
+	busca: string;
+	criando: boolean;
+	menuAberto: boolean;
+	onAbrirCriacao: () => void;
+	onFecharCriacao: () => void;
+	onCriarTarefa: (titulo: string) => void;
+	onAlternarMenu: () => void;
+	onRenomear: (nome: string) => void;
+	onMoverColuna: (direcao: -1 | 1) => void;
+	onExcluir: () => void;
+	onMoverCard: (cardId: string, colunaId: string, posicao: number) => void;
+}
+
+function TaskColumnView({
+	coluna,
+	colunas,
+	busca,
+	criando,
+	menuAberto,
+	onAbrirCriacao,
+	onFecharCriacao,
+	onCriarTarefa,
+	onAlternarMenu,
+	onRenomear,
+	onMoverColuna,
+	onExcluir,
+	onMoverCard,
+}: TaskColumnViewProps) {
+	const { setNodeRef, isOver } = useDroppable({ id: coluna.id });
+	const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
+	const [renomeando, setRenomeando] = useState<string | null>(null);
+
+	const visiveis = tarefasVisiveis(coluna, busca, mostrarConcluidas);
+	const concluidas = totalConcluidas(coluna);
+	const ids = useMemo(() => visiveis.map((tarefa) => tarefa.id), [visiveis]);
+	const indice = colunas.findIndex((item) => item.id === coluna.id);
+
+	function confirmarRenomeacao(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+
+		const nome = (renomeando ?? "").trim();
+
+		if (nome !== "" && nome !== coluna.name) onRenomear(nome);
+
+		setRenomeando(null);
+	}
+
+	return (
+		<section
+			aria-label={coluna.name}
+			className="flex h-full min-h-0 w-[min(85vw,300px)] shrink-0 flex-col rounded-xl border border-line bg-ink-soft/40 sm:w-[280px]"
+		>
+			<header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5">
+				{renomeando === null ? (
+					<h2 className="truncate text-[12px] font-black tracking-wider text-ink-strong uppercase">
+						{coluna.name}
+					</h2>
+				) : (
+					<form onSubmit={confirmarRenomeacao} className="min-w-0 flex-1">
+						<TextInput
+							autoFocus
+							value={renomeando}
+							onChange={(event) => setRenomeando(event.target.value)}
+							onKeyDown={(event) => {
+								if (event.key === "Escape") setRenomeando(null);
+							}}
+							aria-label={`Novo nome da coluna ${coluna.name}`}
+							maxLength={60}
+							className="h-8 px-2 text-[12px]"
+						/>
+					</form>
+				)}
+
+				<span className="rounded-full bg-line px-2 py-0.5 text-[11px] font-bold text-ink">
+					{coluna.tasks.length}
+				</span>
+
+				<button
+					type="button"
+					aria-label={`Criar tarefa em ${coluna.name}`}
+					onClick={onAbrirCriacao}
+					className="ml-auto flex size-8 items-center justify-center rounded-md text-base font-bold text-ink transition-colors hover:bg-canvas hover:text-ink-strong"
+				>
+					+
+				</button>
+				<button
+					type="button"
+					aria-label={`Opções da coluna ${coluna.name}`}
+					aria-expanded={menuAberto}
+					onClick={onAlternarMenu}
+					className="flex size-8 items-center justify-center rounded-md text-base font-bold text-ink transition-colors hover:bg-canvas hover:text-ink-strong"
+				>
+					⋮
+				</button>
+			</header>
+
+			{menuAberto ? (
+				<div className="flex shrink-0 flex-col gap-1 border-b border-line bg-surface px-2 py-2">
+					<button
+						type="button"
+						onClick={() => {
+							setRenomeando(coluna.name);
+							onAlternarMenu();
+						}}
+						className="rounded-md px-2 py-1.5 text-left text-[12px] font-semibold text-ink hover:bg-canvas"
+					>
+						Renomear
+					</button>
+					<button
+						type="button"
+						disabled={indice <= 0}
+						onClick={() => onMoverColuna(-1)}
+						className="rounded-md px-2 py-1.5 text-left text-[12px] font-semibold text-ink hover:bg-canvas disabled:opacity-40"
+					>
+						Subir
+					</button>
+					<button
+						type="button"
+						disabled={indice >= colunas.length - 1}
+						onClick={() => onMoverColuna(1)}
+						className="rounded-md px-2 py-1.5 text-left text-[12px] font-semibold text-ink hover:bg-canvas disabled:opacity-40"
+					>
+						Descer
+					</button>
+					<button
+						type="button"
+						onClick={onExcluir}
+						className="rounded-md px-2 py-1.5 text-left text-[12px] font-semibold text-brand-600 hover:bg-canvas"
+					>
+						Excluir
+					</button>
+				</div>
+			) : null}
+
+			{criando ? (
+				<CriacaoRapida onCriar={onCriarTarefa} onCancelar={onFecharCriacao} />
+			) : null}
+
+			<div
+				ref={setNodeRef}
+				className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 transition-colors ${
+					isOver ? "bg-accent-50/60" : ""
+				}`}
+			>
+				<SortableContext items={ids} strategy={verticalListSortingStrategy}>
+					{visiveis.map((tarefa) => (
+						<TaskCardView
+							key={tarefa.id}
+							tarefa={tarefa}
+							colunas={colunas}
+							onMover={onMoverCard}
+						/>
+					))}
+				</SortableContext>
+
+				{visiveis.length === 0 ? (
+					<p className="rounded-md border border-dashed border-line-strong p-4 text-center text-xs text-ink-muted">
+						Nenhuma tarefa nesta coluna.
+					</p>
+				) : null}
+			</div>
+
+			<footer className="flex shrink-0 items-center justify-between gap-2 border-t border-line px-3 py-2 text-[11px] text-ink-muted">
+				<span>
+					{coluna.tasks.length}{" "}
+					{coluna.tasks.length === 1 ? "tarefa" : "tarefas"}
+				</span>
+				{concluidas > 0 ? (
+					<button
+						type="button"
+						onClick={() => setMostrarConcluidas((valor) => !valor)}
+						className="font-semibold text-accent-500 hover:underline"
+					>
+						{mostrarConcluidas
+							? "Ocultar tarefas concluídas"
+							: `Ver ${concluidas} ${
+									concluidas === 1 ? "tarefa concluída" : "tarefas concluídas"
+								}`}
+					</button>
+				) : null}
+			</footer>
+		</section>
+	);
+}
+
+function CriacaoRapida({
+	onCriar,
+	onCancelar,
+}: {
+	onCriar: (titulo: string) => void;
+	onCancelar: () => void;
+}) {
+	const [titulo, setTitulo] = useState("");
+
+	function submit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+
+		const limpo = titulo.trim();
+
+		if (limpo === "") return;
+
+		onCriar(limpo);
+		setTitulo("");
+	}
+
+	return (
+		<form onSubmit={submit} className="shrink-0 border-b border-line px-3 py-2">
+			<TextInput
+				autoFocus
+				value={titulo}
+				onChange={(event) => setTitulo(event.target.value)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") onCancelar();
+				}}
+				aria-label="Título da tarefa"
+				placeholder="Título da tarefa"
+				maxLength={200}
+			/>
+		</form>
+	);
+}
+
+function NovaColunaForm({
+	onCriar,
+	onCancelar,
+}: {
+	onCriar: (nome: string) => void;
+	onCancelar: () => void;
+}) {
+	const [nome, setNome] = useState("");
+
+	function submit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+
+		const limpo = nome.trim();
+
+		if (limpo === "") return;
+
+		onCriar(limpo);
+	}
+
+	return (
+		<form
+			onSubmit={submit}
+			className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3"
+		>
+			<TextInput
+				autoFocus
+				value={nome}
+				onChange={(event) => setNome(event.target.value)}
+				onKeyDown={(event) => {
+					if (event.key === "Escape") onCancelar();
+				}}
+				aria-label="Nome da lista de tarefas"
+				placeholder="Nome da lista"
+				maxLength={60}
+			/>
+			<div className="flex gap-2">
+				<Button type="submit">Criar lista</Button>
+				<Button variant="outline" onClick={onCancelar}>
+					Cancelar
+				</Button>
+			</div>
+		</form>
+	);
+}
+
+function TaskCardView({
+	tarefa,
+	colunas,
+	onMover,
+}: {
+	tarefa: TaskBoardCard;
+	colunas: TaskBoardColumn[];
+	onMover: (cardId: string, colunaId: string, posicao: number) => void;
+}) {
+	const { attributes, listeners, setNodeRef, transform, isDragging } =
+		useSortable({ id: tarefa.id });
+	const style: CSSProperties = transform
+		? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+		: {};
+	const pessoas = envolvidos(tarefa);
+	const vencimento = formatarDataCurta(tarefa.due_at);
+
+	return (
+		<div
+			ref={setNodeRef}
+			style={style}
+			{...listeners}
+			{...attributes}
+			className="mb-2 last:mb-0"
+		>
+			<Card
+				className={`p-3 shadow-xs transition-all hover:shadow-sm ${
+					isDragging ? "opacity-50 ring-2 ring-accent-500" : ""
+				}`}
+			>
+				<p className="text-[13px] font-bold leading-tight text-ink-strong">
+					{tarefa.title}
+				</p>
+
+				{tarefa.description ? (
+					<p className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
+						{tarefa.description}
+					</p>
+				) : null}
+
+				{tarefa.labels.length > 0 ? (
+					<div className="mt-2 flex flex-wrap gap-1">
+						{tarefa.labels.map((etiqueta) => (
+							<span
+								key={etiqueta.id}
+								className="rounded-sm px-1.5 py-0.5 text-[10px] font-bold"
+								style={{
+									backgroundColor: `${etiqueta.color_hex}22`,
+									color: etiqueta.color_hex,
+								}}
+							>
+								{etiqueta.name}
+							</span>
+						))}
+					</div>
+				) : null}
+
+				{tarefa.subtasks_total > 0 ? (
+					<div className="mt-2">
+						<ProgressBar
+							value={tarefa.subtasks_done}
+							max={tarefa.subtasks_total}
+							label={`${tarefa.subtasks_done} de ${tarefa.subtasks_total} subtarefas concluídas`}
+						/>
+						<p className="mt-1 text-[10px] font-semibold text-ink-muted">
+							{tarefa.subtasks_done}/{tarefa.subtasks_total} subtarefas
+						</p>
+					</div>
+				) : null}
+
+				<div className="mt-2.5 flex items-center gap-2 border-t border-line/60 pt-2 text-[11px] text-ink-muted">
+					<span className={`font-semibold ${PRIORITY_CLASS[tarefa.priority]}`}>
+						⚑ {PRIORITY_LABEL[tarefa.priority]}
+					</span>
+					{vencimento ? <span>📅 {vencimento}</span> : null}
+					<span className="ml-auto flex items-center gap-2">
+						{tarefa.subtasks_total > 0 ? (
+							<span>
+								☑ {tarefa.subtasks_done}/{tarefa.subtasks_total}
+							</span>
+						) : null}
+						{tarefa.comments_total > 0 ? (
+							<span>💬 {tarefa.comments_total}</span>
+						) : null}
+					</span>
+				</div>
+
+				{pessoas.length > 0 ? (
+					<div className="mt-2 flex items-center gap-1">
+						{pessoas.slice(0, 3).map((pessoa) => (
+							<span key={pessoa.id} title={pessoa.name}>
+								<Avatar name={pessoa.name} size="sm" />
+							</span>
+						))}
+						{pessoas.length > 3 ? (
+							<span className="text-[10px] font-bold text-ink-muted">
+								+{pessoas.length - 3}
+							</span>
+						) : null}
+					</div>
+				) : null}
+
+				<label className="mt-2 block">
+					<span className="sr-only">
+						Mover {tarefa.title} para outra coluna
+					</span>
+					<select
+						aria-label={`Mover ${tarefa.title} para outra coluna`}
+						value=""
+						onPointerDown={(event) => event.stopPropagation()}
+						onChange={(event) => {
+							const colunaId = event.target.value;
+
+							if (!colunaId) return;
+
+							const alvo = colunas.find((coluna) => coluna.id === colunaId);
+
+							onMover(tarefa.id, colunaId, alvo ? alvo.tasks.length : 0);
+						}}
+						className="h-10 w-full rounded-md border border-line-strong bg-canvas px-2 text-[11px] font-semibold text-ink sm:h-8"
+					>
+						<option value="">Mover para…</option>
+						{colunas
+							.filter((coluna) => coluna.id !== tarefa.column_id)
+							.map((coluna) => (
+								<option key={coluna.id} value={coluna.id}>
+									{coluna.name}
+								</option>
+							))}
+					</select>
+				</label>
+			</Card>
+		</div>
+	);
+}
