@@ -17,6 +17,8 @@ export interface TaskListViewProps {
 	board: TaskBoardData;
 	/** Busca interna: filtra as tarefas já carregadas. */
 	busca: string;
+	/** Abre o painel da tarefa. */
+	onOpenTask?: (taskId: string) => void;
 }
 
 const COLUNAS = "grid-cols-[minmax(0,1fr)_140px_110px_100px]";
@@ -27,7 +29,12 @@ const COLUNAS = "grid-cols-[minmax(0,1fr)_140px_110px_100px]";
  * Cada grupo tem nome, responsável, vencimento e prioridade, e o "Adicionar
  * tarefa" no fim — como na referência do cliente.
  */
-export function TaskListView({ pageId, board, busca }: TaskListViewProps) {
+export function TaskListView({
+	pageId,
+	board,
+	busca,
+	onOpenTask,
+}: TaskListViewProps) {
 	const createTask = useCreateTask(pageId);
 	const [recolhidos, setRecolhidos] = useState<Record<string, boolean>>({});
 	const [adicionandoEm, setAdicionandoEm] = useState<string | null>(null);
@@ -121,9 +128,14 @@ export function TaskListView({ pageId, board, busca }: TaskListViewProps) {
 													aria-hidden
 													className="size-4 shrink-0 rounded-full border border-line-strong"
 												/>
-												<span className="truncate font-semibold text-ink-strong">
+												<button
+													type="button"
+													onClick={() => onOpenTask?.(tarefa.id)}
+													aria-label={`Abrir ${tarefa.title}`}
+													className="truncate text-left font-semibold text-ink-strong hover:underline"
+												>
 													{tarefa.title}
-												</span>
+												</button>
 											</span>
 											<span className="truncate text-ink-muted">
 												{tarefa.assignee?.name ?? "Sem responsável"}

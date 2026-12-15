@@ -937,6 +937,46 @@ export const TASK_ACCESS_LIST = [
 	},
 ];
 
+/** Tarefa completa do painel (Módulo 08). */
+export const TASK_DETAIL = {
+	id: "task-1",
+	page_id: "task-page-1",
+	column_id: "task-col-1",
+	title: "Enviar proposta",
+	description: "Apresentação da proposta comercial para o cliente",
+	priority: "ALTA",
+	due_at: "2026-12-20T12:00:00.000Z",
+	completed_at: null,
+	position: 0,
+	created_at: "2026-12-15T10:00:00.000Z",
+	created_by: { id: "user-seller", name: "Ana Vendedora" },
+	assignee: { id: "user-seller", name: "Ana Vendedora" },
+	participants: [{ id: "user-admin", name: "Carlos Dias" }],
+	labels: [{ id: "label-1", name: "Urgente", color_hex: "#ef4444" }],
+	subtasks: [
+		{ id: "sub-1", title: "Revisar valores", completed: true, position: 0 },
+		{ id: "sub-2", title: "Anexar cronograma", completed: false, position: 1 },
+	],
+	subtasks_total: 2,
+	subtasks_done: 1,
+};
+
+/** Etiquetas da página de tarefas. */
+export const TASK_LABELS = [
+	{
+		id: "label-1",
+		page_id: "task-page-1",
+		name: "Urgente",
+		color_hex: "#ef4444",
+	},
+	{
+		id: "label-2",
+		page_id: "task-page-1",
+		name: "Revisão",
+		color_hex: "#2563eb",
+	},
+];
+
 export const CNPJ_LOOKUP = {
 	companyName: "Empresa de demonstração",
 	tradeName: "Demonstração",
@@ -1155,13 +1195,75 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				}),
 			};
 		},
-		"PATCH /tasks/:id": ({ params }) =>
+		"PATCH /tasks/:id": ({ params, body }) =>
 			envelope({
 				id: params.id,
 				column_id: "task-col-2",
 				position: 0,
 				completed_at: null,
+				...(body as Record<string, unknown> | undefined),
 			}),
+		"GET /tasks/:id": () => envelope(TASK_DETAIL),
+		"DELETE /tasks/:id": ({ params }) =>
+			envelope({ deleted: true, id: params.id }),
+		"POST /tasks/:id/participants": () => ({
+			status: 201,
+			...envelope(TASK_DETAIL.participants),
+		}),
+		"DELETE /tasks/:id/participants/:userId": ({ params }) =>
+			envelope({
+				deleted: true,
+				task_id: "task-1",
+				user_id: params.userId,
+			}),
+		"POST /tasks/:id/subtasks": ({ body }) => ({
+			status: 201,
+			...envelope({
+				id: "sub-3",
+				task_id: "task-1",
+				title: (body as { title?: string } | undefined)?.title ?? "Nova",
+				completed: false,
+				position: 2,
+			}),
+		}),
+		"PATCH /tasks/:id/subtasks/reorder": () => envelope(TASK_DETAIL.subtasks),
+		"PATCH /tasks/:id/subtasks/:subtaskId": ({ params, body }) =>
+			envelope({
+				...TASK_DETAIL.subtasks[0],
+				id: params.subtaskId,
+				...(body as Record<string, unknown> | undefined),
+			}),
+		"DELETE /tasks/:id/subtasks/:subtaskId": ({ params }) =>
+			envelope({ deleted: true, id: params.subtaskId }),
+		"GET /tasks/pages/:id/labels": () => envelope(TASK_LABELS),
+		"POST /tasks/pages/:id/labels": ({ body }) => ({
+			status: 201,
+			...envelope({
+				id: "label-3",
+				page_id: "task-page-1",
+				...(body as Record<string, unknown> | undefined),
+			}),
+		}),
+		"DELETE /tasks/labels/:id": ({ params }) =>
+			envelope({ deleted: true, id: params.id }),
+		"POST /tasks/:id/labels": () => ({
+			status: 201,
+			...envelope(TASK_DETAIL.labels),
+		}),
+		"DELETE /tasks/:id/labels/:labelId": ({ params }) =>
+			envelope({
+				deleted: true,
+				task_id: "task-1",
+				label_id: params.labelId,
+			}),
+		"PATCH /tasks/pages/:id": ({ params, body }) =>
+			envelope({
+				...TASK_PAGES[0],
+				id: params.id,
+				...(body as Record<string, unknown> | undefined),
+			}),
+		"DELETE /tasks/pages/:id": ({ params }) =>
+			envelope({ deleted: true, id: params.id }),
 		"GET /tasks/pages/:id/members": () => envelope(TASK_PAGE_MEMBERS),
 		"POST /tasks/pages/:id/members": () => ({
 			status: 201,

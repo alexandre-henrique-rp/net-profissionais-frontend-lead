@@ -23,7 +23,10 @@ import {
 	type TaskBoard,
 	type TaskBoardCard,
 	type TaskColumn,
+	type TaskLabelItem,
 	type TaskPageMember,
+	type TaskPerson,
+	type TaskPriority,
 } from "./data";
 
 /** Resposta de `GET /tasks/access/me`. */
@@ -282,5 +285,292 @@ export function useTaskAccessList(enabled = true) {
 		queryFn: () => apiFetch<TaskAccessItem[]>("/tasks/access"),
 		enabled,
 		retry: false,
+	});
+}
+
+// ------------------------------------------------------------------- painel
+
+/** Subtarefa como o painel a exibe. */
+export interface TaskDetailSubtask {
+	id: string;
+	title: string;
+	completed: boolean;
+	position: number;
+}
+
+/** Tarefa completa: o que o painel mostra. */
+export interface TaskDetail {
+	id: string;
+	page_id: string;
+	column_id: string;
+	title: string;
+	description: string | null;
+	priority: TaskPriority;
+	due_at: string | null;
+	completed_at: string | null;
+	position: number;
+	created_at: string;
+	created_by: { id: string; name: string } | null;
+	assignee: TaskPerson | null;
+	participants: TaskPerson[];
+	labels: TaskLabelItem[];
+	subtasks: TaskDetailSubtask[];
+	subtasks_total: number;
+	subtasks_done: number;
+}
+
+export const taskDetailQueryKey = (taskId: string) =>
+	["tasks", "detail", taskId] as const;
+
+/** `GET /tasks/:id` — a tarefa aberta no painel. */
+export function useTaskDetail(taskId: string | null) {
+	return useQuery({
+		queryKey: taskDetailQueryKey(taskId ?? "nenhuma"),
+		queryFn: () => apiFetch<TaskDetail>(`/tasks/${taskId}`),
+		enabled: taskId !== null,
+		retry: false,
+	});
+}
+
+/** Campos editáveis no painel. */
+export interface UpdateTaskInput {
+	title?: string;
+	description?: string | null;
+	assignee_id?: string | null;
+	due_at?: string | null;
+	priority?: TaskPriority;
+}
+
+/** `PATCH /tasks/:id` — salva um campo e recarrega painel e quadro. */
+export function useUpdateTask(pageId: string, taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: UpdateTaskInput) =>
+			apiFetch<TaskDetail>(`/tasks/${taskId}`, {
+				method: "PATCH",
+				body: input,
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: taskDetailQueryKey(taskId) });
+			void client.invalidateQueries({ queryKey: taskBoardQueryKey(pageId) });
+		},
+	});
+}
+
+/** `DELETE /tasks/:id` — só quem criou ou o Administrador. */
+export function useDeleteTask(pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (taskId: string) =>
+			apiFetch<{ deleted: true; id: string }>(`/tasks/${taskId}`, {
+				method: "DELETE",
+			}),
+		onSuccess: () => invalidateBoard(client, pageId),
+	});
+}
+
+function invalidateDetail(
+	client: ReturnType<typeof useQueryClient>,
+	taskId: string,
+	pageId?: string,
+) {
+	void client.invalidateQueries({ queryKey: taskDetailQueryKey(taskId) });
+	if (pageId)
+		void client.invalidateQueries({ queryKey: taskBoardQueryKey(pageId) });
+}
+
+/** `POST /tasks/:id/participants`. */
+export function useAddTaskParticipant(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (userId: string) =>
+			apiFetch<TaskPerson[]>(`/tasks/${taskId}/participants`, {
+				method: "POST",
+				body: { user_id: userId },
+			}),
+		onSuccess: () => invalidateDetail(client, taskId),
+	});
+}
+
+/** `DELETE /tasks/:id/participants/:userId`. */
+export function useRemoveTaskParticipant(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (userId: string) =>
+			apiFetch<{ deleted: true; task_id: string; user_id: string }>(
+				`/tasks/${taskId}/participants/${userId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => invalidateDetail(client, taskId),
+	});
+}
+
+/** `POST /tasks/:id/subtasks`. */
+export function useCreateTaskSubtask(taskId: string, pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (title: string) =>
+			apiFetch<TaskDetailSubtask>(`/tasks/${taskId}/subtasks`, {
+				method: "POST",
+				body: { title },
+			}),
+		onSuccess: () => invalidateDetail(client, taskId, pageId),
+	});
+}
+
+/** `PATCH /tasks/:id/subtasks/:subtaskId`. */
+export function useUpdateTaskSubtask(taskId: string, pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: {
+			id: string;
+			title?: string;
+			completed?: boolean;
+		}) => {
+			const { id, ...body } = input;
+
+			return apiFetch<TaskDetailSubtask>(`/tasks/${taskId}/subtasks/${id}`, {
+				method: "PATCH",
+				body,
+			});
+		},
+		onSuccess: () => invalidateDetail(client, taskId, pageId),
+	});
+}
+
+/** `PATCH /tasks/:id/subtasks/reorder` — um pedido por arrasto. */
+export function useReorderTaskSubtasks(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (orderedIds: string[]) =>
+			apiFetch<TaskDetailSubtask[]>(`/tasks/${taskId}/subtasks/reorder`, {
+				method: "PATCH",
+				body: { ordered_ids: orderedIds },
+			}),
+		onSuccess: () => invalidateDetail(client, taskId),
+	});
+}
+
+/** `DELETE /tasks/:id/subtasks/:subtaskId`. */
+export function useDeleteTaskSubtask(taskId: string, pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (subtaskId: string) =>
+			apiFetch<{ deleted: true; id: string }>(
+				`/tasks/${taskId}/subtasks/${subtaskId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => invalidateDetail(client, taskId, pageId),
+	});
+}
+
+export const taskPageLabelsQueryKey = (pageId: string) =>
+	["tasks", "pages", pageId, "labels"] as const;
+
+/** `GET /tasks/pages/:id/labels` — etiquetas da página. */
+export function useTaskPageLabels(pageId: string, enabled = true) {
+	return useQuery({
+		queryKey: taskPageLabelsQueryKey(pageId),
+		queryFn: () => apiFetch<TaskLabelItem[]>(`/tasks/pages/${pageId}/labels`),
+		enabled,
+		retry: false,
+	});
+}
+
+/** `POST /tasks/pages/:id/labels`. */
+export function useCreateTaskPageLabel(pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: { name: string; color_hex: string }) =>
+			apiFetch<TaskLabelItem>(`/tasks/pages/${pageId}/labels`, {
+				method: "POST",
+				body: input,
+			}),
+		onSuccess: () =>
+			client.invalidateQueries({ queryKey: taskPageLabelsQueryKey(pageId) }),
+	});
+}
+
+/** `DELETE /tasks/labels/:id` — os vínculos com as tarefas vão junto. */
+export function useDeleteTaskPageLabel(pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (labelId: string) =>
+			apiFetch<{ deleted: true; id: string }>(`/tasks/labels/${labelId}`, {
+				method: "DELETE",
+			}),
+		onSuccess: () => {
+			void client.invalidateQueries({
+				queryKey: taskPageLabelsQueryKey(pageId),
+			});
+			void client.invalidateQueries({ queryKey: taskBoardQueryKey(pageId) });
+		},
+	});
+}
+
+/** `POST /tasks/:id/labels`. */
+export function useLinkTaskLabel(taskId: string, pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (labelId: string) =>
+			apiFetch<TaskLabelItem[]>(`/tasks/${taskId}/labels`, {
+				method: "POST",
+				body: { label_id: labelId },
+			}),
+		onSuccess: () => invalidateDetail(client, taskId, pageId),
+	});
+}
+
+/** `DELETE /tasks/:id/labels/:labelId`. */
+export function useUnlinkTaskLabel(taskId: string, pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (labelId: string) =>
+			apiFetch<{ deleted: true; task_id: string; label_id: string }>(
+				`/tasks/${taskId}/labels/${labelId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => invalidateDetail(client, taskId, pageId),
+	});
+}
+
+// ------------------------------------------------------- páginas (sidebar)
+
+/** `PATCH /tasks/pages/:id` — renomear a página (Administrador). */
+export function useUpdateTaskPage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: { id: string; name: string }) =>
+			apiFetch<TaskPage>(`/tasks/pages/${input.id}`, {
+				method: "PATCH",
+				body: { name: input.name },
+			}),
+		onSuccess: () => client.invalidateQueries({ queryKey: taskPagesQueryKey }),
+	});
+}
+
+/** `DELETE /tasks/pages/:id` — colunas, tarefas, membros e etiquetas vão junto. */
+export function useDeleteTaskPage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (id: string) =>
+			apiFetch<{ deleted: true; id: string }>(`/tasks/pages/${id}`, {
+				method: "DELETE",
+			}),
+		onSuccess: () => client.invalidateQueries({ queryKey: taskPagesQueryKey }),
 	});
 }

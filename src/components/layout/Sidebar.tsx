@@ -4,7 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import { poolQueryOptions } from "../../features/leads-pool/api";
 import { DEFAULT_POOL_FILTERS } from "../../features/leads-pool/data";
 import { pipelineQueryOptions } from "../../features/pipeline/api";
-import { useTaskAccess, useTaskPages } from "../../features/tasks/api";
+import {
+	type TaskPage,
+	useDeleteTaskPage,
+	useTaskAccess,
+	useTaskPages,
+} from "../../features/tasks/api";
 import { TaskPageDialog } from "../../features/tasks/TaskPageDialog";
 import { usersQueryOptions } from "../../features/users/api";
 import { NAVIGATION, type NavItem } from "../../lib/navigation";
@@ -15,6 +20,8 @@ import {
 	useLogout,
 } from "../../lib/session";
 import { Avatar } from "../ui/Avatar";
+import { Button } from "../ui/Button";
+import { Dialog } from "../ui/Dialog";
 
 export interface SidebarProps {
 	session: Session;
@@ -113,8 +120,12 @@ function TarefasMenu({
 }: TarefasMenuProps) {
 	const [open, setOpen] = useState(() => pathname.startsWith("/tarefas"));
 	const [dialogOpen, setDialogOpen] = useState(false);
+	const [menuPagina, setMenuPagina] = useState<string | null>(null);
+	const [renomeando, setRenomeando] = useState<TaskPage | null>(null);
+	const [excluindo, setExcluindo] = useState<TaskPage | null>(null);
 	const listId = useId();
 	const pages = useTaskPages(hasAccess);
+	const deletePage = useDeleteTaskPage();
 	const active = pathname.startsWith("/tarefas");
 	const isAdmin = session.operationalRole === "ADMIN";
 
@@ -164,23 +175,63 @@ function TarefasMenu({
 
 					{(pages.data ?? []).map((page) => {
 						const pageActive = pathname === `/tarefas/${page.id}`;
+						const menuAberto = menuPagina === page.id;
 
 						return (
-							<li key={page.id}>
-								<Link
-									to="/tarefas/$pageId"
-									params={{ pageId: page.id }}
-									search={{ view: "quadro" }}
-									onClick={onNavigate}
-									aria-current={pageActive ? "page" : undefined}
-									className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors lg:min-h-9 ${
-										pageActive
-											? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
-											: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
-									}`}
-								>
-									<span className="truncate">{page.name}</span>
-								</Link>
+							<li key={page.id} className="flex flex-col gap-1">
+								<div className="flex items-center gap-1">
+									<Link
+										to="/tarefas/$pageId"
+										params={{ pageId: page.id }}
+										search={{ view: "quadro" }}
+										onClick={onNavigate}
+										aria-current={pageActive ? "page" : undefined}
+										className={`flex min-h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors lg:min-h-9 ${
+											pageActive
+												? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
+												: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
+										}`}
+									>
+										<span className="truncate">{page.name}</span>
+									</Link>
+
+									{isAdmin ? (
+										<button
+											type="button"
+											aria-label={`Opções da página ${page.name}`}
+											aria-expanded={menuAberto}
+											onClick={() => setMenuPagina(menuAberto ? null : page.id)}
+											className="flex size-8 shrink-0 items-center justify-center rounded-md text-sm font-bold text-ink transition-colors hover:bg-canvas hover:text-ink-strong"
+										>
+											⋮
+										</button>
+									) : null}
+								</div>
+
+								{menuAberto ? (
+									<div className="flex flex-col gap-1 pl-3">
+										<button
+											type="button"
+											onClick={() => {
+												setMenuPagina(null);
+												setRenomeando(page);
+											}}
+											className="rounded-md px-2 py-1.5 text-left text-[12px] font-semibold text-ink hover:bg-canvas"
+										>
+											Renomear
+										</button>
+										<button
+											type="button"
+											onClick={() => {
+												setMenuPagina(null);
+												setExcluindo(page);
+											}}
+											className="rounded-md px-2 py-1.5 text-left text-[12px] font-semibold text-brand-600 hover:bg-canvas"
+										>
+											Excluir
+										</button>
+									</div>
+								) : null}
 							</li>
 						);
 					})}
@@ -199,6 +250,42 @@ function TarefasMenu({
 			) : null}
 
 			<TaskPageDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+
+			<TaskPageDialog
+				open={renomeando !== null}
+				mode="rename"
+				page={renomeando}
+				onClose={() => setRenomeando(null)}
+			/>
+
+			<Dialog
+				open={excluindo !== null}
+				title="Excluir página"
+				description={
+					excluindo
+						? `A página "${excluindo.name}" sai do menu, com as colunas, as tarefas, os membros e as etiquetas dela.`
+						: undefined
+				}
+				onClose={() => setExcluindo(null)}
+			>
+				<div className="flex justify-end gap-2">
+					<Button variant="outline" onClick={() => setExcluindo(null)}>
+						Cancelar
+					</Button>
+					<Button
+						disabled={deletePage.isPending}
+						onClick={() => {
+							if (!excluindo) return;
+
+							deletePage.mutate(excluindo.id, {
+								onSuccess: () => setExcluindo(null),
+							});
+						}}
+					>
+						Excluir página
+					</Button>
+				</div>
+			</Dialog>
 		</li>
 	);
 }

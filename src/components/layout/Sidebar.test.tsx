@@ -481,4 +481,74 @@ describe("menu Tarefa (módulo Tarefas)", () => {
 			await within(sidebar).findByRole("link", { name: "Implantação" }),
 		).toBeInTheDocument();
 	});
+
+	it("@spec:AC-388 o Administrador renomeia e exclui a página pelo menu", async () => {
+		const api = installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(TASK_PAGES),
+		});
+		definirSessao(SESSAO_ADMIN);
+
+		renderRoute("/dashboard");
+
+		fireEvent.click(await screen.findByRole("button", { name: /Tarefa/ }));
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: "Opções da página Implantação",
+			}),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
+
+		const campo = await screen.findByLabelText("Nome da página");
+		fireEvent.change(campo, { target: { value: "Implantação 2027" } });
+		fireEvent.click(screen.getByRole("button", { name: "Salvar nome" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/pages/task-page-1" &&
+						(chamada.body as { name?: string }).name === "Implantação 2027",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Opções da página Implantação" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Excluir página" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/pages/task-page-1",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-388 quem não é Administrador não vê o menu da página", async () => {
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(TASK_PAGES),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		fireEvent.click(await screen.findByRole("button", { name: /Tarefa/ }));
+
+		expect(
+			await screen.findByRole("link", { name: "Implantação" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Opções da página Implantação" }),
+		).not.toBeInTheDocument();
+	});
 });

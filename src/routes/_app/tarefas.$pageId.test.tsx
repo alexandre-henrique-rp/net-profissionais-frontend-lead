@@ -390,4 +390,288 @@ describe("quadro de tarefas", () => {
 			screen.queryByRole("button", { name: "Membros" }),
 		).not.toBeInTheDocument();
 	});
+
+	it("@spec:AC-387 o cabeçalho da coluna é a alça de arrasto", async () => {
+		comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1");
+
+		const coluna = await screen.findByRole("region", { name: "A fazer" });
+		const cabecalho = coluna.querySelector("header");
+
+		expect(cabecalho).toHaveAttribute("aria-roledescription", "sortable");
+		expect(cabecalho).toHaveAttribute("tabindex", "0");
+	});
+});
+
+describe("painel da tarefa", () => {
+	async function abrirPainel(
+		sessao: typeof sessaoAtual.value = SESSAO_VENDEDOR,
+		overrides: Record<string, MockHandler> = {},
+	) {
+		definirSessao(sessao);
+
+		const api = comAcesso(overrides);
+
+		renderRoute("/tarefas/task-page-1");
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Abrir Enviar proposta" }),
+		);
+
+		const dialogo = await screen.findByRole("dialog");
+
+		// O painel abre antes de a tarefa chegar: espera os campos.
+		await within(dialogo).findByLabelText("Título");
+
+		return { api, dialogo };
+	}
+
+	it("@spec:AC-381 a tarefa completa chega com subtarefas, etiquetas e progresso", async () => {
+		const { dialogo } = await abrirPainel();
+
+		expect(
+			within(dialogo).getByRole("heading", { name: "Enviar proposta" }),
+		).toBeInTheDocument();
+		expect(
+			within(dialogo).getByText(/Criada por Ana Vendedora/),
+		).toBeInTheDocument();
+		expect(within(dialogo).getByLabelText("Título")).toHaveValue(
+			"Enviar proposta",
+		);
+		expect(within(dialogo).getByLabelText("Descrição")).toHaveValue(
+			"Apresentação da proposta comercial para o cliente",
+		);
+		expect(within(dialogo).getByText("Revisar valores")).toBeInTheDocument();
+		expect(within(dialogo).getByText("Anexar cronograma")).toBeInTheDocument();
+		expect(
+			within(dialogo).getByRole("progressbar", {
+				name: "1 de 2 subtarefas concluídas",
+			}),
+		).toBeInTheDocument();
+		expect(within(dialogo).getByLabelText("Etiqueta Urgente")).toBeChecked();
+	});
+
+	it("@spec:AC-382 edita título, prioridade e responsável", async () => {
+		const { api, dialogo } = await abrirPainel();
+
+		const titulo = within(dialogo).getByLabelText("Título");
+		fireEvent.change(titulo, { target: { value: "Enviar proposta revisada" } });
+		fireEvent.blur(titulo);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1" &&
+						(chamada.body as { title?: string }).title ===
+							"Enviar proposta revisada",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.change(within(dialogo).getByLabelText("Prioridade"), {
+			target: { value: "URGENTE" },
+		});
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						(chamada.body as { priority?: string }).priority === "URGENTE",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.change(within(dialogo).getByLabelText("Responsável"), {
+			target: { value: "" },
+		});
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						(chamada.body as { assignee_id?: string | null }).assignee_id ===
+							null,
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-383 cria, conclui, reordena e exclui subtarefa", async () => {
+		const { api, dialogo } = await abrirPainel();
+
+		const nova = within(dialogo).getByLabelText("Nova subtarefa");
+		fireEvent.change(nova, { target: { value: "Ligar para o cliente" } });
+		fireEvent.submit(nova.closest("form") as HTMLFormElement);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/task-1/subtasks",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(
+			within(dialogo).getByLabelText("Concluir Anexar cronograma"),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1/subtasks/sub-2" &&
+						(chamada.body as { completed?: boolean }).completed === true,
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(within(dialogo).getByLabelText("Descer Revisar valores"));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1/subtasks/reorder" &&
+						JSON.stringify(
+							(chamada.body as { ordered_ids?: string[] }).ordered_ids,
+						) === JSON.stringify(["sub-2", "sub-1"]),
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(
+			within(dialogo).getByLabelText("Excluir Anexar cronograma"),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/task-1/subtasks/sub-2",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-384 cria etiqueta na página, vincula, desvincula e exclui", async () => {
+		const { api, dialogo } = await abrirPainel();
+
+		fireEvent.change(within(dialogo).getByLabelText("Nova etiqueta"), {
+			target: { value: "Crítico" },
+		});
+		fireEvent.click(
+			within(dialogo).getByRole("button", { name: "Criar etiqueta" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/pages/task-page-1/labels",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(within(dialogo).getByLabelText("Etiqueta Revisão"));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/task-1/labels" &&
+						(chamada.body as { label_id?: string }).label_id === "label-2",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(within(dialogo).getByLabelText("Etiqueta Urgente"));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/task-1/labels/label-1",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(within(dialogo).getByLabelText("Excluir etiqueta Revisão"));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/labels/label-2",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-385 adiciona e remove participante e exclui a tarefa", async () => {
+		const { api, dialogo } = await abrirPainel(SESSAO_ADMIN);
+
+		fireEvent.change(within(dialogo).getByLabelText("Adicionar participante"), {
+			target: { value: "user-seller" },
+		});
+		fireEvent.click(within(dialogo).getByRole("button", { name: "Adicionar" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/task-1/participants",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(
+			within(dialogo).getByLabelText("Remover Carlos Dias da tarefa"),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/task-1/participants/user-admin",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(
+			within(dialogo).getByRole("button", { name: "Excluir tarefa" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" && chamada.path === "/tasks/task-1",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-386 o painel é gaveta no desktop e folha de baixo no celular", async () => {
+		const { dialogo } = await abrirPainel();
+
+		expect(dialogo.className).toContain("rounded-t-2xl");
+		expect(dialogo.className).toContain("sm:h-dvh");
+		expect(dialogo.className).toContain("sm:max-w-[520px]");
+	});
 });

@@ -3,11 +3,11 @@ import {
 	type DragEndEvent,
 	KeyboardSensor,
 	PointerSensor,
-	useDroppable,
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
 import {
+	horizontalListSortingStrategy,
 	SortableContext,
 	sortableKeyboardCoordinates,
 	useSortable,
@@ -46,6 +46,8 @@ export interface TaskBoardProps {
 	board: TaskBoardData;
 	/** Busca interna: filtra as tarefas já carregadas. */
 	busca: string;
+	/** Abre o painel da tarefa. */
+	onOpenTask?: (taskId: string) => void;
 }
 
 function mensagemDeErro(erro: unknown, padrao: string): string {
@@ -57,7 +59,12 @@ function mensagemDeErro(erro: unknown, padrao: string): string {
  * cabeçalho, card arrastável e o menu da coluna (renomear, subir, descer,
  * excluir). A coluna de concluído recolhe as tarefas prontas atrás do rodapé.
  */
-export function TaskBoard({ pageId, board, busca }: TaskBoardProps) {
+export function TaskBoard({
+	pageId,
+	board,
+	busca,
+	onOpenTask,
+}: TaskBoardProps) {
 	const createTask = useCreateTask(pageId);
 	const moveTask = useMoveTask(pageId);
 	const createColumn = useCreateTaskColumn(pageId);
@@ -95,8 +102,31 @@ export function TaskBoard({ pageId, board, busca }: TaskBoardProps) {
 
 		if (!over) return;
 
-		const cardId = String(active.id);
+		const ativoId = String(active.id);
 		const alvoId = String(over.id);
+
+		// Arrasto de coluna: o cabeçalho é a alça.
+		if (active.data.current?.tipo === "coluna") {
+			const origem = colunas.findIndex((coluna) => coluna.id === ativoId);
+			const destino = colunas.findIndex((coluna) => coluna.id === alvoId);
+
+			if (origem < 0 || destino < 0 || origem === destino) return;
+
+			setFalha("");
+			updateColumn.mutate(
+				{ id: ativoId, position: destino },
+				{
+					onError: (erro: unknown) =>
+						setFalha(
+							mensagemDeErro(erro, "Não foi possível reordenar a coluna."),
+						),
+				},
+			);
+
+			return;
+		}
+
+		const cardId = ativoId;
 		const card = colunas
 			.flatMap((coluna) => coluna.tasks)
 			.find((tarefa) => tarefa.id === cardId);
@@ -214,26 +244,32 @@ export function TaskBoard({ pageId, board, busca }: TaskBoardProps) {
 
 			<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
 				<div className="flex min-h-0 flex-1 gap-3 overflow-x-auto overscroll-x-contain pb-2">
-					{colunas.map((coluna) => (
-						<TaskColumnView
-							key={coluna.id}
-							coluna={coluna}
-							colunas={colunas}
-							busca={busca}
-							criando={criandoEm === coluna.id}
-							menuAberto={menuAberto === coluna.id}
-							onAbrirCriacao={() => setCriandoEm(coluna.id)}
-							onFecharCriacao={() => setCriandoEm(null)}
-							onCriarTarefa={(titulo) => criarTarefa(coluna.id, titulo)}
-							onAlternarMenu={() =>
-								setMenuAberto(menuAberto === coluna.id ? null : coluna.id)
-							}
-							onRenomear={(nome) => renomearColuna(coluna.id, nome)}
-							onMoverColuna={(direcao) => moverColuna(coluna, direcao)}
-							onExcluir={() => pedirExclusao(coluna)}
-							onMoverCard={mover}
-						/>
-					))}
+					<SortableContext
+						items={colunas.map((coluna) => coluna.id)}
+						strategy={horizontalListSortingStrategy}
+					>
+						{colunas.map((coluna) => (
+							<TaskColumnView
+								key={coluna.id}
+								coluna={coluna}
+								colunas={colunas}
+								busca={busca}
+								criando={criandoEm === coluna.id}
+								menuAberto={menuAberto === coluna.id}
+								onAbrirCriacao={() => setCriandoEm(coluna.id)}
+								onFecharCriacao={() => setCriandoEm(null)}
+								onCriarTarefa={(titulo) => criarTarefa(coluna.id, titulo)}
+								onAlternarMenu={() =>
+									setMenuAberto(menuAberto === coluna.id ? null : coluna.id)
+								}
+								onRenomear={(nome) => renomearColuna(coluna.id, nome)}
+								onMoverColuna={(direcao) => moverColuna(coluna, direcao)}
+								onExcluir={() => pedirExclusao(coluna)}
+								onMoverCard={mover}
+								onOpenTask={onOpenTask}
+							/>
+						))}
+					</SortableContext>
 
 					<div className="w-[min(85vw,300px)] shrink-0 sm:w-[280px]">
 						{novaColuna ? (
@@ -320,6 +356,7 @@ interface TaskColumnViewProps {
 	onMoverColuna: (direcao: -1 | 1) => void;
 	onExcluir: () => void;
 	onMoverCard: (cardId: string, colunaId: string, posicao: number) => void;
+	onOpenTask?: (taskId: string) => void;
 }
 
 function TaskColumnView({
@@ -336,8 +373,15 @@ function TaskColumnView({
 	onMoverColuna,
 	onExcluir,
 	onMoverCard,
+	onOpenTask,
 }: TaskColumnViewProps) {
-	const { setNodeRef, isOver } = useDroppable({ id: coluna.id });
+	const { attributes, listeners, setNodeRef, transform, isOver } = useSortable({
+		id: coluna.id,
+		data: { tipo: "coluna" },
+	});
+	const estilo: CSSProperties = transform
+		? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+		: {};
 	const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
 	const [renomeando, setRenomeando] = useState<string | null>(null);
 
@@ -358,16 +402,26 @@ function TaskColumnView({
 
 	return (
 		<section
+			ref={setNodeRef}
+			style={estilo}
 			aria-label={coluna.name}
 			className="flex h-full min-h-0 w-[min(85vw,300px)] shrink-0 flex-col rounded-xl border border-line bg-ink-soft/40 sm:w-[280px]"
 		>
-			<header className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5">
+			<header
+				{...listeners}
+				{...attributes}
+				className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5"
+			>
 				{renomeando === null ? (
 					<h2 className="truncate text-[12px] font-black tracking-wider text-ink-strong uppercase">
 						{coluna.name}
 					</h2>
 				) : (
-					<form onSubmit={confirmarRenomeacao} className="min-w-0 flex-1">
+					<form
+						onSubmit={confirmarRenomeacao}
+						onPointerDown={(event) => event.stopPropagation()}
+						className="min-w-0 flex-1"
+					>
 						<TextInput
 							autoFocus
 							value={renomeando}
@@ -389,6 +443,7 @@ function TaskColumnView({
 				<button
 					type="button"
 					aria-label={`Criar tarefa em ${coluna.name}`}
+					onPointerDown={(event) => event.stopPropagation()}
 					onClick={onAbrirCriacao}
 					className="ml-auto flex size-8 items-center justify-center rounded-md text-base font-bold text-ink transition-colors hover:bg-canvas hover:text-ink-strong"
 				>
@@ -398,6 +453,7 @@ function TaskColumnView({
 					type="button"
 					aria-label={`Opções da coluna ${coluna.name}`}
 					aria-expanded={menuAberto}
+					onPointerDown={(event) => event.stopPropagation()}
 					onClick={onAlternarMenu}
 					className="flex size-8 items-center justify-center rounded-md text-base font-bold text-ink transition-colors hover:bg-canvas hover:text-ink-strong"
 				>
@@ -448,7 +504,6 @@ function TaskColumnView({
 			) : null}
 
 			<div
-				ref={setNodeRef}
 				className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 transition-colors ${
 					isOver ? "bg-accent-50/60" : ""
 				}`}
@@ -460,6 +515,7 @@ function TaskColumnView({
 							tarefa={tarefa}
 							colunas={colunas}
 							onMover={onMoverCard}
+							onOpenTask={onOpenTask}
 						/>
 					))}
 				</SortableContext>
@@ -580,13 +636,15 @@ function TaskCardView({
 	tarefa,
 	colunas,
 	onMover,
+	onOpenTask,
 }: {
 	tarefa: TaskBoardCard;
 	colunas: TaskBoardColumn[];
 	onMover: (cardId: string, colunaId: string, posicao: number) => void;
+	onOpenTask?: (taskId: string) => void;
 }) {
 	const { attributes, listeners, setNodeRef, transform, isDragging } =
-		useSortable({ id: tarefa.id });
+		useSortable({ id: tarefa.id, data: { tipo: "card" } });
 	const style: CSSProperties = transform
 		? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
 		: {};
@@ -606,15 +664,22 @@ function TaskCardView({
 					isDragging ? "opacity-50 ring-2 ring-accent-500" : ""
 				}`}
 			>
-				<p className="text-[13px] font-bold leading-tight text-ink-strong">
-					{tarefa.title}
-				</p>
-
-				{tarefa.description ? (
-					<p className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
-						{tarefa.description}
+				<button
+					type="button"
+					onClick={() => onOpenTask?.(tarefa.id)}
+					aria-label={`Abrir ${tarefa.title}`}
+					className="block w-full touch-manipulation text-left"
+				>
+					<p className="text-[13px] font-bold leading-tight text-ink-strong">
+						{tarefa.title}
 					</p>
-				) : null}
+
+					{tarefa.description ? (
+						<p className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
+							{tarefa.description}
+						</p>
+					) : null}
+				</button>
 
 				{tarefa.labels.length > 0 ? (
 					<div className="mt-2 flex flex-wrap gap-1">

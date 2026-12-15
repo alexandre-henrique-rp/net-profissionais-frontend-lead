@@ -10,8 +10,12 @@ export interface DialogProps {
 	className?: string;
 	/** Ação opcional no cabeçalho, ao lado do botão de fechar. */
 	headerAction?: ReactNode;
-	/** Formato responsivo: `modal` (bottom-sheet no mobile, centrado em sm+) ou `drawer` (gaveta lateral). */
-	variant?: "modal" | "drawer";
+	/**
+	 * Formato responsivo: `modal` (bottom-sheet no mobile, centrado em sm+),
+	 * `drawer` (gaveta lateral, tela cheia no mobile) ou `sheet` (lateral no
+	 * desktop e **folha de baixo** no mobile).
+	 */
+	variant?: "modal" | "drawer" | "sheet";
 }
 
 /**
@@ -179,6 +183,7 @@ export function Dialog({
 	if (!open) return null;
 
 	const isDrawer = variant === "drawer";
+	const isSheet = variant === "sheet";
 
 	return createPortal(
 		<div
@@ -186,7 +191,9 @@ export function Dialog({
 			className={
 				isDrawer
 					? "fixed inset-0 z-50 flex items-stretch justify-end bg-slate-950/45 p-0 dark:bg-black/70"
-					: "fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4 dark:bg-black/70"
+					: isSheet
+						? "fixed inset-0 z-50 flex items-end justify-end bg-slate-950/45 p-0 sm:items-stretch dark:bg-black/70"
+						: "fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 sm:items-center sm:p-4 dark:bg-black/70"
 			}
 		>
 			<div
@@ -199,7 +206,9 @@ export function Dialog({
 				className={
 					isDrawer
 						? `flex h-dvh w-full max-w-none flex-col overflow-hidden rounded-none border-l border-line bg-surface shadow-2xl outline-none safe-pb sm:max-w-[520px] sm:pb-0 ${className}`
-						: `flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-xl outline-none safe-pb sm:max-h-[min(90dvh,820px)] sm:rounded-xl sm:pb-0 ${className}`
+						: isSheet
+							? `flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-2xl outline-none safe-pb sm:h-dvh sm:max-h-none sm:max-w-[520px] sm:rounded-none sm:border-t-0 sm:border-l sm:pb-0 ${className}`
+							: `flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-xl outline-none safe-pb sm:max-h-[min(90dvh,820px)] sm:rounded-xl sm:pb-0 ${className}`
 				}
 			>
 				<header className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3.5 sm:flex-nowrap sm:gap-4 sm:px-5 sm:py-4">

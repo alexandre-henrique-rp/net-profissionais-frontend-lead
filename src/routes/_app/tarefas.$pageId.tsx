@@ -7,6 +7,7 @@ import { Card } from "#/components/ui/Card";
 import { TextInput } from "#/components/ui/Field";
 import { useTaskAccess, useTaskBoard } from "#/features/tasks/api";
 import { TaskBoard } from "#/features/tasks/TaskBoard";
+import { TaskDrawer } from "#/features/tasks/TaskDrawer";
 import { TaskListView } from "#/features/tasks/TaskListView";
 import { TaskPageMembersDialog } from "#/features/tasks/TaskPageMembersDialog";
 import { useSession } from "#/lib/session";
@@ -34,6 +35,7 @@ function TarefasPagina() {
 	const board = useTaskBoard(pageId, acesso.data?.has_access === true);
 	const [busca, setBusca] = useState("");
 	const [membrosAbertos, setMembrosAbertos] = useState(false);
+	const [tarefaAberta, setTarefaAberta] = useState<string | null>(null);
 	const isAdmin = session.operationalRole === "ADMIN";
 
 	if (board.isPending) {
@@ -115,10 +117,26 @@ function TarefasPagina() {
 			</div>
 
 			{view === "quadro" ? (
-				<TaskBoard pageId={pageId} board={quadro} busca={busca} />
+				<TaskBoard
+					pageId={pageId}
+					board={quadro}
+					busca={busca}
+					onOpenTask={setTarefaAberta}
+				/>
 			) : (
-				<TaskListView pageId={pageId} board={quadro} busca={busca} />
+				<TaskListView
+					pageId={pageId}
+					board={quadro}
+					busca={busca}
+					onOpenTask={setTarefaAberta}
+				/>
 			)}
+
+			<TaskDrawer
+				taskId={tarefaAberta}
+				pageId={pageId}
+				onClose={() => setTarefaAberta(null)}
+			/>
 
 			<TaskPageMembersDialog
 				pageId={pageId}
