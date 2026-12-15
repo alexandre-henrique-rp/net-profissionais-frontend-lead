@@ -182,6 +182,8 @@ export interface AgendaEventInput {
 	ends_at: string;
 	tenant_lead_id?: string;
 	participant_ids?: string[];
+	/** O cliente do lead recebe o lembrete? Só na criação; ausente = ligado. */
+	notify_client?: boolean;
 }
 
 /** Lista formatada dos participantes do evento (cai no dono se vier vazia). */
@@ -675,4 +677,74 @@ export async function downloadAgendaAttachment(
 		{ fallbackFilename: attachment.file_name },
 	);
 	saveDownloadedFile(downloaded);
+}
+
+/** A minha preferência de notificação no evento + a flag do cliente. */
+export interface AgendaEventNotifications {
+	/** A minha escolha: vale para o app e para o e-mail. */
+	enabled: boolean;
+	/** O cliente do lead recebe o lembrete? Decide o dono ou um Administrador. */
+	notify_client: boolean;
+	/** E-mail do contato principal do lead; `null` = cliente sem e-mail. */
+	client_email: string | null;
+}
+
+/** Chave de cache das notificações de um evento. */
+export function agendaEventNotificationsQueryKey(eventId: string) {
+	return ["agenda", "notifications", eventId] as const;
+}
+
+/** `GET /agenda/:id/notifications` — a minha preferência e a flag do cliente. */
+export function useAgendaEventNotifications(
+	eventId: string | undefined,
+	enabled = true,
+) {
+	return useQuery({
+		queryKey: agendaEventNotificationsQueryKey(eventId ?? ""),
+		queryFn: () =>
+			apiFetch<AgendaEventNotifications>(`/agenda/${eventId}/notifications`),
+		staleTime: 30_000,
+		enabled: Boolean(eventId) && enabled,
+	});
+}
+
+/** `PATCH /agenda/:id/notifications` — liga ou desliga só a minha notificação. */
+export function useUpdateAgendaEventNotifications(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (enabled: boolean) =>
+			apiFetch<AgendaEventNotifications>(`/agenda/${eventId}/notifications`, {
+				method: "PATCH",
+				body: { enabled },
+			}),
+		onSuccess: (updated) => {
+			client.setQueryData(agendaEventNotificationsQueryKey(eventId), updated);
+		},
+	});
+}
+
+/**
+ * `PATCH /agenda/:id` — liga ou desliga o aviso ao cliente.
+ *
+ * A resposta do evento não traz `notify_client` (ASM-117): o cache das
+ * notificações é atualizado com o valor enviado.
+ */
+export function useSetAgendaEventNotifyClient(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (notifyClient: boolean) =>
+			apiFetch<AgendaEvent>(`/agenda/${eventId}`, {
+				method: "PATCH",
+				body: { notify_client: notifyClient },
+			}),
+		onSuccess: (_updated, notifyClient) => {
+			client.setQueryData<AgendaEventNotifications | undefined>(
+				agendaEventNotificationsQueryKey(eventId),
+				(current) =>
+					current ? { ...current, notify_client: notifyClient } : current,
+			);
+		},
+	});
 }

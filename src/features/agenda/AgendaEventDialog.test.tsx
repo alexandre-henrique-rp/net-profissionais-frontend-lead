@@ -653,4 +653,189 @@ describe("Modal de evento da agenda", () => {
 			expect(within(edicao).getByLabelText("Término")).toBeDisabled();
 		});
 	});
+
+	describe("Notificações do evento", () => {
+		const PARTICIPANTE = {
+			...SELLER_USER,
+			id: "user-participante",
+			name: "Paula Participante",
+		};
+
+		const EVENTO_COM_PARTICIPANTE: AgendaEvent = {
+			...EVENTO,
+			participants: [
+				...EVENTO.participants,
+				{ id: PARTICIPANTE.id, name: PARTICIPANTE.name },
+			],
+		};
+
+		it("@spec:AC-400 carrega a minha preferência e desliga na hora", async () => {
+			const api = installApiMock({
+				"GET /auth/me": () => envelope(meResponse(SELLER_USER)),
+				"GET /agenda/:id/notifications": () =>
+					envelope({
+						enabled: true,
+						notify_client: true,
+						client_email: "contato@solarvilla.test",
+					}),
+				"PATCH /agenda/:id/notifications": ({ body }) =>
+					envelope({
+						enabled: Boolean(
+							(body as { enabled?: boolean } | undefined)?.enabled,
+						),
+						notify_client: true,
+						client_email: "contato@solarvilla.test",
+					}),
+			});
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			const toggle = await within(dialog).findByRole("checkbox", {
+				name: /Receber notificações deste evento/,
+			});
+
+			expect(toggle).toBeChecked();
+
+			fireEvent.click(toggle);
+
+			await waitFor(() => {
+				const chamada = api.calls.find(
+					(call) =>
+						call.method === "PATCH" &&
+						call.path === "/agenda/evt-1/notifications",
+				);
+				expect(chamada?.body).toMatchObject({ enabled: false });
+			});
+			await waitFor(() => expect(toggle).not.toBeChecked());
+		});
+
+		it("@spec:AC-401 o dono desliga o aviso ao cliente e vê o e-mail do contato", async () => {
+			const api = installApiMock({
+				"GET /auth/me": () => envelope(meResponse(SELLER_USER)),
+				"GET /agenda/:id/notifications": () =>
+					envelope({
+						enabled: true,
+						notify_client: true,
+						client_email: "contato@solarvilla.test",
+					}),
+				"PATCH /agenda/:id": () => envelope(EVENTO),
+			});
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			const toggle = await within(dialog).findByRole("checkbox", {
+				name: /Notificar o cliente por e-mail/,
+			});
+
+			expect(toggle).toBeChecked();
+			expect(toggle).toBeEnabled();
+			expect(
+				within(dialog).getByText(/contato@solarvilla\.test/),
+			).toBeInTheDocument();
+
+			fireEvent.click(toggle);
+
+			await waitFor(() => {
+				const chamada = api.calls.find(
+					(call) => call.method === "PATCH" && call.path === "/agenda/evt-1",
+				);
+				expect(chamada?.body).toMatchObject({ notify_client: false });
+			});
+		});
+
+		it("@spec:AC-401 participante vê o aviso ao cliente travado", async () => {
+			installApiMock({
+				"GET /auth/me": () => envelope(meResponse(PARTICIPANTE)),
+				"GET /agenda/:id/notifications": () =>
+					envelope({
+						enabled: true,
+						notify_client: true,
+						client_email: "contato@solarvilla.test",
+					}),
+			});
+			renderDialog({ event: EVENTO_COM_PARTICIPANTE });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			const toggle = await within(dialog).findByRole("checkbox", {
+				name: /Notificar o cliente por e-mail/,
+			});
+
+			expect(toggle).toBeDisabled();
+			expect(
+				within(dialog).getByText(
+					/Só o dono do evento ou um Administrador pode alterar/,
+				),
+			).toBeInTheDocument();
+		});
+
+		it("@spec:AC-401 avisa quando o cliente não tem e-mail", async () => {
+			installApiMock({
+				"GET /auth/me": () => envelope(meResponse(SELLER_USER)),
+				"GET /agenda/:id/notifications": () =>
+					envelope({
+						enabled: true,
+						notify_client: true,
+						client_email: null,
+					}),
+			});
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+
+			expect(
+				await within(dialog).findByText(/Cliente sem e-mail/),
+			).toBeInTheDocument();
+		});
+
+		it("@spec:AC-402 evento novo já nasce com a escolha do cliente", async () => {
+			const api = installApiMock({
+				"POST /agenda": () => ({
+					status: 201,
+					body: { success: true, data: EVENTO },
+				}),
+			});
+			renderDialog({
+				tenantLeadId: "tenant-lead-1",
+				tenantLeadLabel: "Solar Villa Comércio",
+			});
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Novo evento",
+			});
+			const toggle = await within(dialog).findByRole("checkbox", {
+				name: /Notificar o cliente por e-mail/,
+			});
+
+			expect(toggle).toBeChecked();
+			// Sem evento salvo não existe preferência pessoal a gravar.
+			expect(
+				within(dialog).queryByRole("checkbox", {
+					name: /Receber notificações deste evento/,
+				}),
+			).not.toBeInTheDocument();
+
+			fireEvent.click(toggle);
+			fireEvent.change(within(dialog).getByLabelText("Título"), {
+				target: { value: "Reunião de fechamento" },
+			});
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Criar evento" }),
+			);
+
+			await waitFor(() => {
+				const criacao = api.calls.find(
+					(call) => call.method === "POST" && call.path === "/agenda",
+				);
+				expect(criacao?.body).toMatchObject({ notify_client: false });
+			});
+		});
+	});
 });

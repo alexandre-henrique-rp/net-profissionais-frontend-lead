@@ -1083,6 +1083,14 @@ export function defaultHandlers(): Record<string, MockHandler> {
 		"GET /agenda/people": () => envelope(AGENDA_PEOPLE),
 		"GET /agenda/:id/details": () =>
 			envelope({ subtasks: [], comments: [], attachments: [] }),
+		"GET /agenda/:id/notifications": () =>
+			envelope({ enabled: true, notify_client: true, client_email: null }),
+		"PATCH /agenda/:id/notifications": ({ body }) =>
+			envelope({
+				enabled: Boolean((body as { enabled?: boolean } | undefined)?.enabled),
+				notify_client: true,
+				client_email: null,
+			}),
 		"POST /agenda/:id/complete": () =>
 			envelope({
 				...AGENDA_EVENTS[0],

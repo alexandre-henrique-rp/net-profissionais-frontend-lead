@@ -17,6 +17,7 @@ import {
 	type DraftFileItem,
 	type DraftSubtaskItem,
 } from "./AgendaEventExtras";
+import { AgendaEventNotifications } from "./AgendaEventNotifications";
 import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
 	AGENDA_DESCRIPTION_MAX_LENGTH,
@@ -204,6 +205,7 @@ export function AgendaEventDialog({
 	const [priority, setPriority] = useState<AgendaPriority>("NORMAL");
 	const [leadId, setLeadId] = useState("");
 	const [participantIds, setParticipantIds] = useState<string[]>([]);
+	const [notifyClient, setNotifyClient] = useState(true);
 	const [draftSubtasks, setDraftSubtasks] = useState<DraftSubtaskItem[]>([]);
 	const [draftFiles, setDraftFiles] = useState<DraftFileItem[]>([]);
 	const [draftComment, setDraftComment] = useState("");
@@ -251,6 +253,8 @@ export function AgendaEventDialog({
 		setDraftComment("");
 		setSavingExtras(false);
 		setFormError(null);
+		// O aviso ao cliente começa ligado; no evento salvo o valor vem da API.
+		setNotifyClient(true);
 	}, [open, event, tenantLeadId, date]);
 
 	useEffect(() => {
@@ -348,6 +352,8 @@ export function AgendaEventDialog({
 			ends_at: toIso(end),
 			...(leadId ? { tenant_lead_id: leadId } : {}),
 			participant_ids: participantIds,
+			// No evento salvo o toggle do cliente grava na hora (PATCH próprio).
+			...(event ? {} : { notify_client: notifyClient }),
 		};
 
 		if (event) {
@@ -735,6 +741,15 @@ export function AgendaEventDialog({
 					</p>
 				) : null}
 
+				<AgendaEventNotifications
+					event={event}
+					open={open}
+					hasLead={Boolean(event ? event.tenant_lead_id : leadId)}
+					notifyClient={notifyClient}
+					onNotifyClientChange={setNotifyClient}
+					disabled={pending}
+				/>
+
 				{!event ? (
 					<AgendaEventExtrasDraft
 						subtasks={draftSubtasks}
@@ -946,6 +961,12 @@ function AgendaEventDetails({
 						</dd>
 					</div>
 				</dl>
+
+				<AgendaEventNotifications
+					event={event}
+					open={open}
+					hasLead={Boolean(event.tenant_lead_id)}
+				/>
 
 				<AgendaEventExtras event={event} open={open} />
 
