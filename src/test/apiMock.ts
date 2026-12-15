@@ -800,6 +800,30 @@ export const USERS_PAGE = {
 	meta: { page: 1, limit: 20, total: 5, has_more: false },
 };
 
+/** Páginas de tarefas do módulo Tarefas (Módulo 08). */
+export const TASK_PAGES = [
+	{
+		id: "task-page-1",
+		name: "Implantação",
+		description: "Tarefas do projeto de implantação",
+		position: 0,
+		archived_at: null,
+		created_at: "2026-12-15T10:00:00.000Z",
+		created_by: { id: ADMIN_USER.id, name: ADMIN_USER.name },
+		members_count: 2,
+	},
+	{
+		id: "task-page-2",
+		name: "Outro projeto",
+		description: null,
+		position: 1,
+		archived_at: null,
+		created_at: "2026-12-15T11:00:00.000Z",
+		created_by: { id: ADMIN_USER.id, name: ADMIN_USER.name },
+		members_count: 1,
+	},
+];
+
 export const CNPJ_LOOKUP = {
 	companyName: "Empresa de demonstração",
 	tradeName: "Demonstração",
@@ -964,6 +988,17 @@ export function defaultHandlers(): Record<string, MockHandler> {
 			}),
 
 		"GET /integrations/cnpj/:cnpj": () => envelope(CNPJ_LOOKUP),
+
+		// Módulo Tarefas: sem acesso por padrão — cada teste liga o que precisa.
+		"GET /tasks/access/me": () => envelope({ has_access: false }),
+		"GET /tasks/pages": () => envelope([]),
+		"POST /tasks/pages": ({ body }) => ({
+			status: 201,
+			...envelope({
+				...TASK_PAGES[0],
+				name: (body as { name?: string } | undefined)?.name ?? "Nova página",
+			}),
+		}),
 		"GET /integrations/aisa/config": () =>
 			envelope({
 				hasAisaApiKey: true,

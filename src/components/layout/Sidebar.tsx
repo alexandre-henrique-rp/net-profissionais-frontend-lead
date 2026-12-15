@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { poolQueryOptions } from "../../features/leads-pool/api";
 import { DEFAULT_POOL_FILTERS } from "../../features/leads-pool/data";
 import { pipelineQueryOptions } from "../../features/pipeline/api";
+import { useTaskAccess, useTaskPages } from "../../features/tasks/api";
+import { TaskPageDialog } from "../../features/tasks/TaskPageDialog";
 import { usersQueryOptions } from "../../features/users/api";
 import { NAVIGATION, type NavItem } from "../../lib/navigation";
 import {
@@ -85,6 +87,121 @@ function isInMobileQuickNav(item: NavItem, quickItems: NavItem[]): boolean {
 	);
 }
 
+/** O item aparece? Os expansíveis dependem do acesso ao módulo. */
+function isVisible(item: NavItem, hasTaskAccess: boolean): boolean {
+	return item.submenuKey === undefined || hasTaskAccess;
+}
+
+interface TarefasMenuProps {
+	item: NavItem;
+	session: Session;
+	pathname: string;
+	hasAccess: boolean;
+	onNavigate?: () => void;
+}
+
+/**
+ * Item expansível "Tarefa": o `+` de criar página (só Administrador) e a lista
+ * de páginas de que a pessoa é membro. Não é uma página — é o menu.
+ */
+function TarefasMenu({
+	item,
+	session,
+	pathname,
+	hasAccess,
+	onNavigate,
+}: TarefasMenuProps) {
+	const [open, setOpen] = useState(() => pathname.startsWith("/tarefas"));
+	const [dialogOpen, setDialogOpen] = useState(false);
+	const listId = useId();
+	const pages = useTaskPages(hasAccess);
+	const active = pathname.startsWith("/tarefas");
+	const isAdmin = session.operationalRole === "ADMIN";
+
+	useEffect(() => {
+		if (active) setOpen(true);
+	}, [active]);
+
+	return (
+		<li>
+			<button
+				type="button"
+				aria-expanded={open}
+				aria-controls={listId}
+				onClick={() => setOpen((value) => !value)}
+				className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-[13px] transition-colors lg:min-h-9 ${
+					active
+						? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
+						: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
+				}`}
+			>
+				<span aria-hidden className="text-sm leading-none">
+					{item.icon}
+				</span>
+				<span className="truncate">{item.label}</span>
+				<span aria-hidden className="ml-auto text-[10px]">
+					{open ? "▾" : "▸"}
+				</span>
+			</button>
+
+			{open ? (
+				<ul id={listId} className="mt-1 flex flex-col gap-1 pl-6">
+					{isAdmin ? (
+						<li>
+							<button
+								type="button"
+								aria-label="Criar página de tarefas"
+								onClick={() => setDialogOpen(true)}
+								className="flex min-h-11 w-full items-center gap-2 rounded-lg border border-transparent px-3 text-left text-[13px] font-medium text-ink transition-colors hover:bg-canvas hover:text-ink-strong lg:min-h-9"
+							>
+								<span aria-hidden className="text-sm leading-none">
+									+
+								</span>
+								<span className="truncate">Nova página</span>
+							</button>
+						</li>
+					) : null}
+
+					{(pages.data ?? []).map((page) => {
+						const pageActive = pathname === `/tarefas/${page.id}`;
+
+						return (
+							<li key={page.id}>
+								<Link
+									to="/tarefas/$pageId"
+									params={{ pageId: page.id }}
+									onClick={onNavigate}
+									aria-current={pageActive ? "page" : undefined}
+									className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-[13px] transition-colors lg:min-h-9 ${
+										pageActive
+											? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
+											: "border-transparent font-medium text-ink hover:bg-canvas hover:text-ink-strong"
+									}`}
+								>
+									<span className="truncate">{page.name}</span>
+								</Link>
+							</li>
+						);
+					})}
+
+					{pages.isError ? (
+						<li className="px-3 py-2 text-xs text-ink-muted">
+							Não foi possível carregar as páginas.
+						</li>
+					) : null}
+					{pages.isSuccess && pages.data.length === 0 ? (
+						<li className="px-3 py-2 text-xs text-ink-muted">
+							Nenhuma página ainda.
+						</li>
+					) : null}
+				</ul>
+			) : null}
+
+			<TaskPageDialog open={dialogOpen} onClose={() => setDialogOpen(false)} />
+		</li>
+	);
+}
+
 /**
  * Sidebar por papel.
  *
@@ -113,8 +230,14 @@ export function Sidebar({
 	});
 	const groups = NAVIGATION[session.operationalRole];
 	const quickItems = MOBILE_QUICK_NAV[session.operationalRole];
+	// O menu "Tarefa" só existe para quem tem acesso ao módulo (etapa 2).
+	const taskAccess = useTaskAccess();
+	const hasTaskAccess = taskAccess.data?.has_access === true;
 	const hasMobileExclusiveItems = groups.some((group) =>
-		group.items.some((item) => !isInMobileQuickNav(item, quickItems)),
+		group.items.some(
+			(item) =>
+				isVisible(item, hasTaskAccess) && !isInMobileQuickNav(item, quickItems),
+		),
 	);
 	const logout = useLogout();
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -207,7 +330,13 @@ export function Sidebar({
 				{/* Lista de Grupos de Navegação */}
 				<nav className="flex flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-3 py-4">
 					{groups.map((group) => {
-						const groupOnlyInDesktop = group.items.every((item) =>
+						const items = group.items.filter((item) =>
+							isVisible(item, hasTaskAccess),
+						);
+
+						if (items.length === 0) return null;
+
+						const groupOnlyInDesktop = items.every((item) =>
 							isInMobileQuickNav(item, quickItems),
 						);
 
@@ -220,7 +349,20 @@ export function Sidebar({
 									{group.title}
 								</p>
 								<ul className="flex flex-col gap-1">
-									{group.items.map((item) => {
+									{items.map((item) => {
+										if (item.submenuKey === "task-pages") {
+											return (
+												<TarefasMenu
+													key={`${item.to}-${item.label}`}
+													item={item}
+													session={session}
+													pathname={pathname}
+													hasAccess={hasTaskAccess}
+													onNavigate={onMobileClose}
+												/>
+											);
+										}
+
 										const active = isActive(item, pathname, search);
 										const badge = badgeValue(item);
 										const inQuickNav = isInMobileQuickNav(item, quickItems);

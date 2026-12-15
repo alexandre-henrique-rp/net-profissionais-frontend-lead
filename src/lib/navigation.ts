@@ -17,6 +17,11 @@ export interface NavItem {
 	badgeKey?: "pool" | "my-pipeline" | "users-pending";
 	/** Parâmetros de URL que o item exige para contar como ativo. */
 	search?: Record<string, string>;
+	/**
+	 * Item expansível: os filhos vêm do servidor, não de uma lista estática.
+	 * `task-pages` = páginas de tarefas de que a pessoa é membro.
+	 */
+	submenuKey?: "task-pages";
 }
 
 export interface NavGroup {
@@ -38,6 +43,12 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 				},
 				{ to: "/pipeline", label: "Funil de Vendas", icon: "📊" },
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{
+					to: "/tarefas",
+					label: "Tarefa",
+					icon: "✅",
+					submenuKey: "task-pages",
+				},
 			],
 		},
 		{
@@ -77,6 +88,12 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					search: { view: "lista" },
 				},
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{
+					to: "/tarefas",
+					label: "Tarefa",
+					icon: "✅",
+					submenuKey: "task-pages",
+				},
 			],
 		},
 	],
@@ -92,6 +109,12 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					badgeKey: "pool",
 				},
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{
+					to: "/tarefas",
+					label: "Tarefa",
+					icon: "✅",
+					submenuKey: "task-pages",
+				},
 				{
 					to: "/leads-pool",
 					label: "Novo Lead (Busca CNPJ)",

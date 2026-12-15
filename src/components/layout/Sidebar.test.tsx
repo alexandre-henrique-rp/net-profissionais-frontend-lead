@@ -1,6 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { installApiMock, POOL_PAGE, USERS_PAGE } from "#/test/apiMock";
+import {
+	envelope,
+	installApiMock,
+	POOL_PAGE,
+	TASK_PAGES,
+	USERS_PAGE,
+} from "#/test/apiMock";
 import { renderRoute } from "#/test/renderRoute";
 
 const { sessaoAtual } = vi.hoisted(() => ({
@@ -315,6 +321,164 @@ describe("navegação mobile (bottom nav + gaveta)", () => {
 			screen.getByText(
 				"Todos os seus atalhos já estão disponíveis na barra inferior.",
 			),
+		).toBeInTheDocument();
+	});
+});
+
+describe("menu Tarefa (módulo Tarefas)", () => {
+	const SESSAO_ADMIN = {
+		name: "Alexandre Henrique",
+		email: "carlos.admin@netprofissional.com.br",
+		role: "ADMIN" as const,
+		operationalRole: "ADMIN" as const,
+	};
+
+	const SESSAO_VENDEDOR = {
+		name: "Rafael Nunes",
+		email: "rafael.nunes@netprofissional.com.br",
+		role: "USUARIO" as const,
+		operationalRole: "VENDEDOR" as const,
+	};
+
+	it("@spec:AC-370 quem tem acesso ao módulo vê o item Tarefa", async () => {
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(TASK_PAGES),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		expect(
+			await screen.findByRole("button", { name: /Tarefa/ }),
+		).toBeInTheDocument();
+	});
+
+	it("@spec:AC-370 quem não tem acesso ao módulo não vê o item Tarefa", async () => {
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		expect(
+			await screen.findByText("Dashboard do Vendedor"),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: /Tarefa/ }),
+		).not.toBeInTheDocument();
+	});
+
+	it("@spec:AC-371 o menu expande, lista só as páginas da pessoa e abre a página escolhida", async () => {
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope([TASK_PAGES[0]]),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		const botao = await screen.findByRole("button", { name: /Tarefa/ });
+		expect(botao).toHaveAttribute("aria-expanded", "false");
+
+		fireEvent.click(botao);
+
+		expect(botao).toHaveAttribute("aria-expanded", "true");
+		const pagina = await screen.findByRole("link", { name: "Implantação" });
+		expect(
+			screen.queryByRole("link", { name: "Outro projeto" }),
+		).not.toBeInTheDocument();
+
+		fireEvent.click(pagina);
+
+		expect(
+			await screen.findByRole("heading", { name: "Implantação" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /Tarefa/ })).toHaveClass(
+			"border-accent-200",
+		);
+	});
+
+	it("@spec:AC-372 só o Administrador vê o botão de criar página e a página criada entra na lista", async () => {
+		let paginas = [...TASK_PAGES];
+
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(paginas),
+			"POST /tasks/pages": ({ body }) => {
+				const nova = {
+					...TASK_PAGES[0],
+					id: "task-page-3",
+					name: (body as { name?: string } | undefined)?.name ?? "Nova página",
+				};
+				paginas = [...paginas, nova];
+
+				return { status: 201, ...envelope(nova) };
+			},
+		});
+		definirSessao(SESSAO_ADMIN);
+
+		renderRoute("/dashboard");
+
+		fireEvent.click(await screen.findByRole("button", { name: /Tarefa/ }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Criar página de tarefas" }),
+		);
+
+		const campo = await screen.findByLabelText("Nome da página");
+		fireEvent.change(campo, { target: { value: "Nova página" } });
+		fireEvent.click(screen.getByRole("button", { name: "Criar página" }));
+
+		expect(
+			await screen.findByRole("link", { name: "Nova página" }),
+		).toBeInTheDocument();
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+		);
+	});
+
+	it("@spec:AC-372 quem não é Administrador não vê o botão de criar página", async () => {
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(TASK_PAGES),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		fireEvent.click(await screen.findByRole("button", { name: /Tarefa/ }));
+
+		expect(
+			await screen.findByRole("link", { name: "Implantação" }),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Criar página de tarefas" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("@spec:AC-373 no celular o menu de tarefas fica na gaveta e a barra inferior não muda", async () => {
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(TASK_PAGES),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		const mobileNav = await screen.findByRole("navigation", {
+			name: "Navegação rápida mobile",
+		});
+		expect(
+			within(mobileNav).queryByRole("button", { name: /Tarefa/ }),
+		).not.toBeInTheDocument();
+
+		fireEvent.click(
+			within(mobileNav).getByRole("button", { name: "Mais opções" }),
+		);
+
+		const sidebar = screen.getByRole("complementary");
+		fireEvent.click(within(sidebar).getByRole("button", { name: /Tarefa/ }));
+
+		expect(
+			await within(sidebar).findByRole("link", { name: "Implantação" }),
 		).toBeInTheDocument();
 	});
 });

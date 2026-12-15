@@ -20,10 +20,13 @@ import { Route as AppLeadsPoolRouteImport } from './routes/_app/leads-pool'
 import { Route as AppNotificacoesRouteImport } from './routes/_app/notificacoes'
 import { Route as AppPipelineRouteImport } from './routes/_app/pipeline'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AppTarefasRouteImport } from './routes/_app/tarefas'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings.index'
 import { Route as AppSettingsCnpjRouteImport } from './routes/_app/settings.cnpj'
 import { Route as AppSettingsWebhookRouteImport } from './routes/_app/settings.webhook'
+import { Route as AppTarefasIndexRouteImport } from './routes/_app/tarefas.index'
+import { Route as AppTarefasPageIdRouteImport } from './routes/_app/tarefas.$pageId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -79,6 +82,11 @@ const AppSettingsRoute = AppSettingsRouteImport.update({
   path: '/settings',
   getParentRoute: () => AppRoute,
 } as any)
+const AppTarefasRoute = AppTarefasRouteImport.update({
+  id: '/tarefas',
+  path: '/tarefas',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUsersRoute = AppUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -99,6 +107,16 @@ const AppSettingsWebhookRoute = AppSettingsWebhookRouteImport.update({
   path: '/webhook',
   getParentRoute: () => AppSettingsRoute,
 } as any)
+const AppTarefasIndexRoute = AppTarefasIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppTarefasRoute,
+} as any)
+const AppTarefasPageIdRoute = AppTarefasPageIdRouteImport.update({
+  id: '/$pageId',
+  path: '/$pageId',
+  getParentRoute: () => AppTarefasRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -111,10 +129,13 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof AppNotificacoesRoute
   '/pipeline': typeof AppPipelineRoute
   '/settings': typeof AppSettingsRouteWithChildren
+  '/tarefas': typeof AppTarefasRouteWithChildren
   '/users': typeof AppUsersRoute
   '/settings/cnpj': typeof AppSettingsCnpjRoute
   '/settings/webhook': typeof AppSettingsWebhookRoute
+  '/tarefas/$pageId': typeof AppTarefasPageIdRoute
   '/settings/': typeof AppSettingsIndexRoute
+  '/tarefas/': typeof AppTarefasIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -129,7 +150,9 @@ export interface FileRoutesByTo {
   '/users': typeof AppUsersRoute
   '/settings/cnpj': typeof AppSettingsCnpjRoute
   '/settings/webhook': typeof AppSettingsWebhookRoute
+  '/tarefas/$pageId': typeof AppTarefasPageIdRoute
   '/settings': typeof AppSettingsIndexRoute
+  '/tarefas': typeof AppTarefasIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -144,10 +167,13 @@ export interface FileRoutesById {
   '/_app/notificacoes': typeof AppNotificacoesRoute
   '/_app/pipeline': typeof AppPipelineRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
+  '/_app/tarefas': typeof AppTarefasRouteWithChildren
   '/_app/users': typeof AppUsersRoute
   '/_app/settings/cnpj': typeof AppSettingsCnpjRoute
   '/_app/settings/webhook': typeof AppSettingsWebhookRoute
+  '/_app/tarefas/$pageId': typeof AppTarefasPageIdRoute
   '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/tarefas/': typeof AppTarefasIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -162,10 +188,13 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pipeline'
     | '/settings'
+    | '/tarefas'
     | '/users'
     | '/settings/cnpj'
     | '/settings/webhook'
+    | '/tarefas/$pageId'
     | '/settings/'
+    | '/tarefas/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -180,7 +209,9 @@ export interface FileRouteTypes {
     | '/users'
     | '/settings/cnpj'
     | '/settings/webhook'
+    | '/tarefas/$pageId'
     | '/settings'
+    | '/tarefas'
   id:
     | '__root__'
     | '/'
@@ -194,10 +225,13 @@ export interface FileRouteTypes {
     | '/_app/notificacoes'
     | '/_app/pipeline'
     | '/_app/settings'
+    | '/_app/tarefas'
     | '/_app/users'
     | '/_app/settings/cnpj'
     | '/_app/settings/webhook'
+    | '/_app/tarefas/$pageId'
     | '/_app/settings/'
+    | '/_app/tarefas/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -287,6 +321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/tarefas': {
+      id: '/_app/tarefas'
+      path: '/tarefas'
+      fullPath: '/tarefas'
+      preLoaderRoute: typeof AppTarefasRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/users': {
       id: '/_app/users'
       path: '/users'
@@ -315,6 +356,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsWebhookRouteImport
       parentRoute: typeof AppSettingsRoute
     }
+    '/_app/tarefas/': {
+      id: '/_app/tarefas/'
+      path: '/'
+      fullPath: '/tarefas/'
+      preLoaderRoute: typeof AppTarefasIndexRouteImport
+      parentRoute: typeof AppTarefasRoute
+    }
+    '/_app/tarefas/$pageId': {
+      id: '/_app/tarefas/$pageId'
+      path: '/$pageId'
+      fullPath: '/tarefas/$pageId'
+      preLoaderRoute: typeof AppTarefasPageIdRouteImport
+      parentRoute: typeof AppTarefasRoute
+    }
   }
 }
 
@@ -334,6 +389,20 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
   AppSettingsRouteChildren,
 )
 
+interface AppTarefasRouteChildren {
+  AppTarefasPageIdRoute: typeof AppTarefasPageIdRoute
+  AppTarefasIndexRoute: typeof AppTarefasIndexRoute
+}
+
+const AppTarefasRouteChildren: AppTarefasRouteChildren = {
+  AppTarefasPageIdRoute: AppTarefasPageIdRoute,
+  AppTarefasIndexRoute: AppTarefasIndexRoute,
+}
+
+const AppTarefasRouteWithChildren = AppTarefasRoute._addFileChildren(
+  AppTarefasRouteChildren,
+)
+
 interface AppRouteChildren {
   AppAgendaRoute: typeof AppAgendaRoute
   AppDashboardRoute: typeof AppDashboardRoute
@@ -341,6 +410,7 @@ interface AppRouteChildren {
   AppNotificacoesRoute: typeof AppNotificacoesRoute
   AppPipelineRoute: typeof AppPipelineRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
+  AppTarefasRoute: typeof AppTarefasRouteWithChildren
   AppUsersRoute: typeof AppUsersRoute
 }
 
@@ -351,6 +421,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppNotificacoesRoute: AppNotificacoesRoute,
   AppPipelineRoute: AppPipelineRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
+  AppTarefasRoute: AppTarefasRouteWithChildren,
   AppUsersRoute: AppUsersRoute,
 }
 
