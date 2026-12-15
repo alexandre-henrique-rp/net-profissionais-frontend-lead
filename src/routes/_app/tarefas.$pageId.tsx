@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { PageHeader } from "#/components/layout/PageHeader";
 import { Button } from "#/components/ui/Button";
@@ -14,6 +14,8 @@ import { useSession } from "#/lib/session";
 
 const tarefasSearchSchema = z.object({
 	view: z.enum(["quadro", "lista"]).catch("quadro"),
+	/** Tarefa aberta pelo link da notificação de lembrete. */
+	task: z.string().optional(),
 });
 
 /**
@@ -28,15 +30,20 @@ export const Route = createFileRoute("/_app/tarefas/$pageId")({
 
 function TarefasPagina() {
 	const { pageId } = Route.useParams();
-	const { view } = Route.useSearch();
+	const { view, task } = Route.useSearch();
 	const navigate = useNavigate();
 	const session = useSession();
 	const acesso = useTaskAccess();
 	const board = useTaskBoard(pageId, acesso.data?.has_access === true);
 	const [busca, setBusca] = useState("");
 	const [membrosAbertos, setMembrosAbertos] = useState(false);
-	const [tarefaAberta, setTarefaAberta] = useState<string | null>(null);
+	const [tarefaAberta, setTarefaAberta] = useState<string | null>(task ?? null);
 	const isAdmin = session.operationalRole === "ADMIN";
+
+	// A notificação de lembrete abre a tarefa direto pelo link.
+	useEffect(() => {
+		if (task) setTarefaAberta(task);
+	}, [task]);
 
 	if (board.isPending) {
 		return <p className="text-sm text-ink-muted">Carregando o quadro…</p>;

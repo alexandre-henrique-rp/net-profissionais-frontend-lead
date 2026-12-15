@@ -775,4 +775,57 @@ describe("painel da tarefa", () => {
 			within(comentarios).getByLabelText("Novo comentário"),
 		).toBeInTheDocument();
 	});
+
+	it("@spec:AC-409 o painel lista, cria e remove os meus lembretes", async () => {
+		const { api, dialogo } = await abrirPainel(SESSAO_VENDEDOR, {
+			"GET /tasks/:id/reminders": () =>
+				envelope([
+					{
+						id: "reminder-1",
+						task_id: "task-1",
+						remind_at: "2026-12-20T13:00:00.000Z",
+						sent_at: null,
+					},
+				]),
+		});
+
+		const lembretes = within(dialogo).getByRole("region", {
+			name: "Lembretes",
+		});
+
+		expect(within(lembretes).getByText(/20\/12/)).toBeInTheDocument();
+		expect(
+			within(lembretes).getByText(/Sem notificação por padrão/),
+		).toBeInTheDocument();
+
+		fireEvent.change(within(lembretes).getByLabelText("Novo lembrete"), {
+			target: { value: "2026-12-21T09:30" },
+		});
+		fireEvent.click(
+			within(lembretes).getByRole("button", { name: "Adicionar lembrete" }),
+		);
+
+		await waitFor(() => {
+			const criacao = api.calls.find(
+				(chamada) =>
+					chamada.method === "POST" &&
+					chamada.path === "/tasks/task-1/reminders",
+			);
+			expect(criacao?.body).toMatchObject({ remind_at: expect.any(String) });
+		});
+
+		fireEvent.click(
+			within(lembretes).getByRole("button", { name: /Remover lembrete/ }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/task-1/reminders/reminder-1",
+				),
+			).toBe(true),
+		);
+	});
 });

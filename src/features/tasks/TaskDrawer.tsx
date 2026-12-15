@@ -10,10 +10,12 @@ import {
 	useAddTaskParticipant,
 	useCreateTaskComment,
 	useCreateTaskPageLabel,
+	useCreateTaskReminder,
 	useCreateTaskSubtask,
 	useDeleteTask,
 	useDeleteTaskComment,
 	useDeleteTaskPageLabel,
+	useDeleteTaskReminder,
 	useDeleteTaskSubtask,
 	useLinkTaskLabel,
 	useRegisterTaskView,
@@ -22,6 +24,7 @@ import {
 	useTaskDetail,
 	useTaskPageLabels,
 	useTaskPageMembers,
+	useTaskReminders,
 	useUnlinkTaskLabel,
 	useUpdateTask,
 	useUpdateTaskComment,
@@ -98,6 +101,9 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const atualizarComentario = useUpdateTaskComment(id);
 	const excluirComentario = useDeleteTaskComment(id);
 	const registrarVisualizacao = useRegisterTaskView(id);
+	const lembretes = useTaskReminders(id, aberto);
+	const criarLembrete = useCreateTaskReminder(id);
+	const removerLembrete = useDeleteTaskReminder(id);
 	const registrarRef = useRef(registrarVisualizacao.mutate);
 	registrarRef.current = registrarVisualizacao.mutate;
 	const visualizadoRef = useRef<string | null>(null);
@@ -112,6 +118,7 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const [novaEtiqueta, setNovaEtiqueta] = useState("");
 	const [corEtiqueta, setCorEtiqueta] = useState(CORES[0]);
 	const [novoComentario, setNovoComentario] = useState("");
+	const [novoLembrete, setNovoLembrete] = useState("");
 	const [editando, setEditando] = useState<{
 		id: string;
 		texto: string;
@@ -133,6 +140,7 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 
 		setTitulo(tarefa.title);
 		setDescricao(tarefa.description ?? "");
+		setNovoLembrete("");
 		setFalha("");
 	}, [tarefa]);
 
@@ -156,6 +164,26 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 			onSuccess: () => setNovaSubtarefa(""),
 			onError: (erro: unknown) =>
 				setFalha(mensagemDeErro(erro, "Não foi possível criar a subtarefa.")),
+		});
+	}
+
+	function adicionarLembrete(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+
+		if (novoLembrete === "") return;
+
+		const instante = new Date(novoLembrete);
+
+		if (Number.isNaN(instante.getTime())) {
+			setFalha("Informe uma data e uma hora válidas para o lembrete.");
+			return;
+		}
+
+		setFalha("");
+		criarLembrete.mutate(instante.toISOString(), {
+			onSuccess: () => setNovoLembrete(""),
+			onError: (erro: unknown) =>
+				setFalha(mensagemDeErro(erro, "Não foi possível criar o lembrete.")),
 		});
 	}
 
@@ -737,6 +765,74 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 										/>
 									</div>
 									<Button type="submit">Adicionar subtarefa</Button>
+								</form>
+							</section>
+
+							<section aria-label="Lembretes" className="flex flex-col gap-2">
+								<h3 className="text-[12px] font-bold text-ink-strong">
+									Lembretes
+								</h3>
+								<p className="text-xs text-ink-muted">
+									Sem notificação por padrão: o aviso só dispara se você criar
+									um lembrete.
+								</p>
+
+								<ul className="flex flex-col gap-1">
+									{(lembretes.data ?? []).map((lembrete) => (
+										<li
+											key={lembrete.id}
+											className="flex items-center justify-between gap-2 text-xs"
+										>
+											<span className="font-semibold text-ink-strong">
+												{dataHoraCurta(lembrete.remind_at)}
+												{lembrete.sent_at ? " · enviado" : ""}
+											</span>
+											<button
+												type="button"
+												aria-label={`Remover lembrete de ${dataHoraCurta(lembrete.remind_at)}`}
+												disabled={removerLembrete.isPending}
+												onClick={() => {
+													setFalha("");
+													removerLembrete.mutate(lembrete.id, {
+														onError: (erro: unknown) =>
+															setFalha(
+																mensagemDeErro(
+																	erro,
+																	"Não foi possível remover o lembrete.",
+																),
+															),
+													});
+												}}
+												className="text-xs font-semibold text-ink-muted hover:text-brand-600"
+											>
+												Remover
+											</button>
+										</li>
+									))}
+									{(lembretes.data ?? []).length === 0 ? (
+										<li className="text-xs text-ink-muted">Nenhum lembrete.</li>
+									) : null}
+								</ul>
+
+								<form
+									onSubmit={adicionarLembrete}
+									className="flex items-end gap-2"
+								>
+									<div className="min-w-0 flex-1">
+										<label htmlFor="novo-lembrete" className="sr-only">
+											Novo lembrete
+										</label>
+										<TextInput
+											id="novo-lembrete"
+											type="datetime-local"
+											value={novoLembrete}
+											onChange={(event) => setNovoLembrete(event.target.value)}
+											aria-label="Novo lembrete"
+										/>
+									</div>
+									<Button type="submit" disabled={criarLembrete.isPending}>
+										Adicionar lembrete
+									</Button>
 								</form>
 							</section>
 

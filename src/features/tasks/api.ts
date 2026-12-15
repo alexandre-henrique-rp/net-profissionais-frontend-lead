@@ -636,3 +636,61 @@ export function useDeleteTaskPage() {
 		onSuccess: () => client.invalidateQueries({ queryKey: taskPagesQueryKey }),
 	});
 }
+
+// ----------------------------------------------------------------- lembretes
+
+/** Lembrete da tarefa — cada pessoa vê só os seus. */
+export interface TaskReminder {
+	id: string;
+	task_id: string;
+	remind_at: string;
+	/** Preenchido quando o lembrete já disparou. */
+	sent_at: string | null;
+}
+
+export const taskRemindersQueryKey = (taskId: string) =>
+	["tasks", "reminders", taskId] as const;
+
+/** `GET /tasks/:id/reminders` — os meus lembretes nesta tarefa. */
+export function useTaskReminders(taskId: string, enabled = true) {
+	return useQuery({
+		queryKey: taskRemindersQueryKey(taskId),
+		queryFn: () => apiFetch<TaskReminder[]>(`/tasks/${taskId}/reminders`),
+		enabled: enabled && taskId !== "",
+		retry: false,
+	});
+}
+
+/** `POST /tasks/:id/reminders` — cria um lembrete só para mim. */
+export function useCreateTaskReminder(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (remindAt: string) =>
+			apiFetch<TaskReminder[]>(`/tasks/${taskId}/reminders`, {
+				method: "POST",
+				body: { remind_at: remindAt },
+			}),
+		onSuccess: (lista) => {
+			client.setQueryData(taskRemindersQueryKey(taskId), lista);
+		},
+	});
+}
+
+/** `DELETE /tasks/:id/reminders/:reminderId` — cancela o meu lembrete. */
+export function useDeleteTaskReminder(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (reminderId: string) =>
+			apiFetch<{ deleted: true; id: string }>(
+				`/tasks/${taskId}/reminders/${reminderId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => {
+			void client.invalidateQueries({
+				queryKey: taskRemindersQueryKey(taskId),
+			});
+		},
+	});
+}

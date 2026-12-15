@@ -1238,6 +1238,20 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				...(body as Record<string, unknown> | undefined),
 			}),
 		"GET /tasks/:id": () => envelope(TASK_DETAIL),
+		"GET /tasks/:id/reminders": () => envelope([]),
+		"POST /tasks/:id/reminders": ({ body }) =>
+			envelope([
+				{
+					id: "reminder-1",
+					task_id: "task-1",
+					remind_at:
+						(body as { remind_at?: string } | undefined)?.remind_at ??
+						new Date().toISOString(),
+					sent_at: null,
+				},
+			]),
+		"DELETE /tasks/:id/reminders/:reminderId": ({ params }) =>
+			envelope({ deleted: true, id: params.reminderId }),
 		"DELETE /tasks/:id": ({ params }) =>
 			envelope({ deleted: true, id: params.id }),
 		"POST /tasks/:id/participants": () => ({
