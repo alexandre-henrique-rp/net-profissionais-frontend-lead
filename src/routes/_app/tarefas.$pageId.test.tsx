@@ -674,4 +674,105 @@ describe("painel da tarefa", () => {
 		expect(dialogo.className).toContain("sm:h-dvh");
 		expect(dialogo.className).toContain("sm:max-w-[520px]");
 	});
+
+	it("@spec:AC-389 publica comentário na aba de comentários", async () => {
+		const { api, dialogo } = await abrirPainel();
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Comentários/ }));
+
+		const campo = within(dialogo).getByLabelText("Novo comentário");
+		fireEvent.change(campo, { target: { value: "Posso enviar hoje?" } });
+		fireEvent.click(within(dialogo).getByRole("button", { name: "Comentar" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/task-1/comments" &&
+						(chamada.body as { content?: string }).content ===
+							"Posso enviar hoje?",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-390 edita e exclui o comentário e mostra o editado", async () => {
+		const { api, dialogo } = await abrirPainel(SESSAO_ADMIN);
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Comentários/ }));
+
+		expect(within(dialogo).getByText("editado")).toBeInTheDocument();
+
+		fireEvent.click(
+			within(dialogo).getAllByRole("button", { name: "Editar" })[0],
+		);
+
+		const campo = within(dialogo).getByLabelText(
+			"Editar comentário de Ana Vendedora",
+		);
+		fireEvent.change(campo, { target: { value: "Valores revisados." } });
+		fireEvent.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1/comments/comment-1",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(
+			within(dialogo).getByLabelText("Excluir comentário de Ana Vendedora"),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/task-1/comments/comment-1",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-391 abrir o painel registra a visualização e mostra o Visto por", async () => {
+		const { api, dialogo } = await abrirPainel();
+
+		await waitFor(() =>
+			expect(
+				api.calls.filter(
+					(chamada) =>
+						chamada.method === "POST" && chamada.path === "/tasks/task-1/view",
+				),
+			).toHaveLength(1),
+		);
+
+		const visto = within(dialogo).getByRole("region", { name: "Visto por" });
+
+		expect(within(visto).getByText("Ana Vendedora")).toBeInTheDocument();
+	});
+
+	it("@spec:AC-392 os comentários aparecem agrupados por data, com autor e hora", async () => {
+		const { dialogo } = await abrirPainel();
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Comentários/ }));
+
+		const comentarios = within(dialogo).getByRole("region", {
+			name: "Comentários",
+		});
+
+		expect(within(comentarios).getByText("14/12/2026")).toBeInTheDocument();
+		expect(within(comentarios).getByText("15/12/2026")).toBeInTheDocument();
+		expect(within(comentarios).getByText("Ana Vendedora")).toBeInTheDocument();
+		expect(within(comentarios).getByText("Carlos Dias")).toBeInTheDocument();
+		expect(within(comentarios).getByText("10:00")).toBeInTheDocument();
+		expect(within(comentarios).getByText("07:30")).toBeInTheDocument();
+		expect(
+			within(comentarios).getByLabelText("Novo comentário"),
+		).toBeInTheDocument();
+	});
 });

@@ -23,10 +23,12 @@ import {
 	type TaskBoard,
 	type TaskBoardCard,
 	type TaskColumn,
+	type TaskCommentItem,
 	type TaskLabelItem,
 	type TaskPageMember,
 	type TaskPerson,
 	type TaskPriority,
+	type TaskViewItem,
 } from "./data";
 
 /** Resposta de `GET /tasks/access/me`. */
@@ -317,6 +319,8 @@ export interface TaskDetail {
 	subtasks: TaskDetailSubtask[];
 	subtasks_total: number;
 	subtasks_done: number;
+	comments: TaskCommentItem[];
+	views: TaskViewItem[];
 }
 
 export const taskDetailQueryKey = (taskId: string) =>
@@ -546,8 +550,66 @@ export function useUnlinkTaskLabel(taskId: string, pageId: string) {
 	});
 }
 
-// ------------------------------------------------------- páginas (sidebar)
+// ------------------------------------------------ comentários e visualização
 
+/** `POST /tasks/:id/comments` — só quem está vinculado à tarefa ou o Admin. */
+export function useCreateTaskComment(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (content: string) =>
+			apiFetch<TaskCommentItem>(`/tasks/${taskId}/comments`, {
+				method: "POST",
+				body: { content },
+			}),
+		onSuccess: () => invalidateDetail(client, taskId),
+	});
+}
+
+/** `PATCH /tasks/:id/comments/:commentId` — quem escreveu ou o Admin. */
+export function useUpdateTaskComment(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: { id: string; content: string }) =>
+			apiFetch<TaskCommentItem>(`/tasks/${taskId}/comments/${input.id}`, {
+				method: "PATCH",
+				body: { content: input.content },
+			}),
+		onSuccess: () => invalidateDetail(client, taskId),
+	});
+}
+
+/** `DELETE /tasks/:id/comments/:commentId` — quem escreveu ou o Admin. */
+export function useDeleteTaskComment(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (commentId: string) =>
+			apiFetch<{ deleted: true; id: string }>(
+				`/tasks/${taskId}/comments/${commentId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => invalidateDetail(client, taskId),
+	});
+}
+
+/** `POST /tasks/:id/view` — registra que a pessoa abriu a tarefa. */
+export function useRegisterTaskView(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: () =>
+			apiFetch<{
+				task_id: string;
+				first_viewed_at: string;
+				last_viewed_at: string;
+			}>(`/tasks/${taskId}/view`, { method: "POST" }),
+		onSuccess: () => invalidateDetail(client, taskId),
+	});
+}
+
+// ------------------------------------------------------- páginas (sidebar)
 /** `PATCH /tasks/pages/:id` — renomear a página (Administrador). */
 export function useUpdateTaskPage() {
 	const client = useQueryClient();

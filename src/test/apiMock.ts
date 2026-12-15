@@ -959,6 +959,32 @@ export const TASK_DETAIL = {
 	],
 	subtasks_total: 2,
 	subtasks_done: 1,
+	comments: [
+		{
+			id: "comment-1",
+			author_id: "user-seller",
+			author_name: "Ana Vendedora",
+			content: "Cliente pediu para revisar os valores.",
+			created_at: "2026-12-14T13:00:00.000Z",
+			updated_at: "2026-12-14T13:00:00.000Z",
+		},
+		{
+			id: "comment-2",
+			author_id: "user-admin",
+			author_name: "Carlos Dias",
+			content: "Revisei e está ok.",
+			created_at: "2026-12-15T10:30:00.000Z",
+			updated_at: "2026-12-15T10:45:00.000Z",
+		},
+	],
+	views: [
+		{
+			user_id: "user-seller",
+			name: "Ana Vendedora",
+			first_viewed_at: "2026-12-14T13:00:00.000Z",
+			last_viewed_at: "2026-12-15T09:00:00.000Z",
+		},
+	],
 };
 
 /** Etiquetas da página de tarefas. */
@@ -1235,6 +1261,34 @@ export function defaultHandlers(): Record<string, MockHandler> {
 			}),
 		"DELETE /tasks/:id/subtasks/:subtaskId": ({ params }) =>
 			envelope({ deleted: true, id: params.subtaskId }),
+		"POST /tasks/:id/comments": ({ body }) => ({
+			status: 201,
+			...envelope({
+				id: "comment-3",
+				author_id: "user-seller",
+				author_name: "Ana Vendedora",
+				content: (body as { content?: string } | undefined)?.content ?? "",
+				created_at: "2026-12-15T15:00:00.000Z",
+				updated_at: "2026-12-15T15:00:00.000Z",
+			}),
+		}),
+		"PATCH /tasks/:id/comments/:commentId": ({ params, body }) =>
+			envelope({
+				id: params.commentId,
+				author_id: "user-seller",
+				author_name: "Ana Vendedora",
+				content: (body as { content?: string } | undefined)?.content ?? "",
+				created_at: "2026-12-14T13:00:00.000Z",
+				updated_at: "2026-12-15T16:00:00.000Z",
+			}),
+		"DELETE /tasks/:id/comments/:commentId": ({ params }) =>
+			envelope({ deleted: true, id: params.commentId }),
+		"POST /tasks/:id/view": () =>
+			envelope({
+				task_id: "task-1",
+				first_viewed_at: "2026-12-15T15:00:00.000Z",
+				last_viewed_at: "2026-12-15T15:00:00.000Z",
+			}),
 		"GET /tasks/pages/:id/labels": () => envelope(TASK_LABELS),
 		"POST /tasks/pages/:id/labels": ({ body }) => ({
 			status: 201,

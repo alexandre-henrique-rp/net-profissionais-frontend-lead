@@ -196,3 +196,87 @@ export function envolvidos(tarefa: TaskBoardCard): TaskPerson[] {
 
 	return pessoas;
 }
+
+/** Comentário como o painel exibe. */
+export interface TaskCommentItem {
+	id: string;
+	author_id: string | null;
+	author_name: string;
+	content: string;
+	created_at: string;
+	updated_at: string;
+}
+
+/** Quem já abriu a tarefa, com a primeira e a última vez. */
+export interface TaskViewItem {
+	user_id: string;
+	name: string;
+	first_viewed_at: string;
+	last_viewed_at: string;
+}
+
+export interface GrupoDeComentarios {
+	/** Data do grupo no formato brasileiro (`DD/MM/AAAA`). */
+	data: string;
+	comentarios: TaskCommentItem[];
+}
+
+/** Data e hora curtas no fuso fixo do produto. */
+export function dataHoraCurta(iso: string): string {
+	const data = new Date(iso);
+
+	if (Number.isNaN(data.getTime())) return "";
+
+	return data.toLocaleString("pt-BR", {
+		day: "2-digit",
+		month: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: "America/Sao_Paulo",
+	});
+}
+
+/** Só a hora, no fuso fixo do produto. */
+export function horaCurta(iso: string): string {
+	const data = new Date(iso);
+
+	if (Number.isNaN(data.getTime())) return "";
+
+	return data.toLocaleTimeString("pt-BR", {
+		hour: "2-digit",
+		minute: "2-digit",
+		timeZone: "America/Sao_Paulo",
+	});
+}
+
+/** Comentários agrupados por dia, na ordem em que foram escritos. */
+export function agruparComentariosPorData(
+	comentarios: TaskCommentItem[],
+): GrupoDeComentarios[] {
+	const grupos = new Map<string, TaskCommentItem[]>();
+
+	for (const comentario of comentarios) {
+		const data = new Date(comentario.created_at);
+
+		if (Number.isNaN(data.getTime())) continue;
+
+		const chave = data.toLocaleDateString("pt-BR", {
+			day: "2-digit",
+			month: "2-digit",
+			year: "numeric",
+			timeZone: "America/Sao_Paulo",
+		});
+		const lista = grupos.get(chave);
+
+		if (lista) {
+			lista.push(comentario);
+		} else {
+			grupos.set(chave, [comentario]);
+		}
+	}
+
+	return [...grupos.entries()].map(([data, itens]) => ({
+		data,
+		comentarios: itens,
+	}));
+}
