@@ -1,10 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { taskBoardQueryKey } from "#/features/tasks/api";
+import { queryClient } from "#/lib/query-client";
 import { stopRealtime } from "#/lib/realtime";
 import {
 	envelope,
 	installApiMock,
 	POOL_PAGE,
+	TASK_BOARD,
 	TASK_PAGES,
 	USERS_PAGE,
 } from "#/test/apiMock";
@@ -686,6 +689,55 @@ describe("menu Tarefa (módulo Tarefas)", () => {
 
 		expect(
 			await screen.findByRole("link", { name: "Implantação" }),
+		).toBeInTheDocument();
+	});
+
+	it("redireciona para o dashboard, limpa o cache do quadro e mantém o Desfazer ao excluir uma subpágina", async () => {
+		const api = installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(TASK_PAGES),
+			"GET /tasks/pages/:id/board": () => envelope(TASK_BOARD),
+		});
+		definirSessao(SESSAO_ADMIN);
+
+		renderRoute("/tarefas/task-page-1");
+
+		expect(
+			await screen.findByRole("heading", { name: "Implantação" }),
+		).toBeInTheDocument();
+		expect(
+			queryClient.getQueryData(taskBoardQueryKey("task-page-1")),
+		).toBeDefined();
+
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: "Opções da página Implantação",
+			}),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Excluir página" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/pages/task-page-1",
+				),
+			).toBe(true),
+		);
+
+		expect(await screen.findByText("Dashboard Comercial")).toBeInTheDocument();
+		expect(
+			queryClient.getQueryData(taskBoardQueryKey("task-page-1")),
+		).toBeUndefined();
+		expect(
+			await screen.findByText(/Página "Implantação" excluída/),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Desfazer" }),
 		).toBeInTheDocument();
 	});
 });

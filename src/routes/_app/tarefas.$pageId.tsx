@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -5,11 +6,16 @@ import { PageHeader } from "#/components/layout/PageHeader";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { TextInput } from "#/components/ui/Field";
-import { useTaskAccess, useTaskBoard } from "#/features/tasks/api";
+import {
+	taskBoardQueryKey,
+	useTaskAccess,
+	useTaskBoard,
+} from "#/features/tasks/api";
 import { TaskBoard } from "#/features/tasks/TaskBoard";
 import { TaskDrawer } from "#/features/tasks/TaskDrawer";
 import { TaskListView } from "#/features/tasks/TaskListView";
 import { TaskPageMembersDialog } from "#/features/tasks/TaskPageMembersDialog";
+import { subscribeRealtime } from "#/lib/realtime";
 import { useSession } from "#/lib/session";
 
 const tarefasSearchSchema = z.object({
@@ -32,6 +38,7 @@ function TarefasPagina() {
 	const { pageId } = Route.useParams();
 	const { view, task } = Route.useSearch();
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const session = useSession();
 	const acesso = useTaskAccess();
 	const board = useTaskBoard(pageId, acesso.data?.has_access === true);
@@ -44,6 +51,25 @@ function TarefasPagina() {
 	useEffect(() => {
 		if (task) setTarefaAberta(task);
 	}, [task]);
+
+	// Se a página aberta for excluída em outra sessão, limpa o quadro e volta ao dashboard.
+	useEffect(() => {
+		return subscribeRealtime("tasks.changed", (payload) => {
+			if (
+				typeof payload === "object" &&
+				payload !== null &&
+				"scope" in payload &&
+				"action" in payload &&
+				"page_id" in payload &&
+				payload.scope === "pages" &&
+				payload.action === "deleted" &&
+				payload.page_id === pageId
+			) {
+				queryClient.removeQueries({ queryKey: taskBoardQueryKey(pageId) });
+				void navigate({ to: "/dashboard", replace: true });
+			}
+		});
+	}, [navigate, pageId, queryClient]);
 
 	if (board.isPending) {
 		return <p className="text-sm text-ink-muted">Carregando o quadro…</p>;

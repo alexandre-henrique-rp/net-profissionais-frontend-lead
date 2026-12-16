@@ -1,7 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import { taskAccessListQueryKey } from "#/features/tasks/api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	taskAccessListQueryKey,
+	taskBoardQueryKey,
+} from "#/features/tasks/api";
 import { queryClient } from "#/lib/query-client";
+import { stopRealtime } from "#/lib/realtime";
 import {
 	ADMIN_USER,
 	envelope,
@@ -1219,5 +1223,74 @@ describe("painel da tarefa", () => {
 				),
 			).toBe(true),
 		);
+	});
+});
+
+class FakeEventSource {
+	static instancias: FakeEventSource[] = [];
+
+	onopen: (() => void) | null = null;
+	onerror: (() => void) | null = null;
+	private listeners = new Map<string, Array<(event: MessageEvent) => void>>();
+
+	constructor() {
+		FakeEventSource.instancias.push(this);
+	}
+
+	addEventListener(type: string, listener: (event: MessageEvent) => void) {
+		const lista = this.listeners.get(type) ?? [];
+		lista.push(listener);
+		this.listeners.set(type, lista);
+	}
+
+	emitir(type: string, payload: unknown) {
+		const evento = { data: JSON.stringify(payload) } as MessageEvent;
+		for (const listener of this.listeners.get(type) ?? []) {
+			listener(evento);
+		}
+	}
+
+	close() {}
+}
+
+describe("exclusão em tempo real da página aberta", () => {
+	afterEach(() => {
+		stopRealtime();
+		FakeEventSource.instancias = [];
+		vi.unstubAllGlobals();
+	});
+
+	it("redireciona para o dashboard e remove o cache do quadro quando chega evento SSE de exclusão da página", async () => {
+		FakeEventSource.instancias = [];
+		vi.stubGlobal("EventSource", FakeEventSource);
+
+		comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1");
+
+		expect(
+			await screen.findByRole("heading", { name: "Implantação" }),
+		).toBeInTheDocument();
+		expect(
+			queryClient.getQueryData(taskBoardQueryKey("task-page-1")),
+		).toBeDefined();
+
+		await waitFor(() =>
+			expect(FakeEventSource.instancias.length).toBeGreaterThan(0),
+		);
+
+		FakeEventSource.instancias[0].emitir("tasks.changed", {
+			scope: "pages",
+			action: "deleted",
+			page_id: "task-page-1",
+		});
+
+		expect(
+			await screen.findByText("Dashboard do Vendedor"),
+		).toBeInTheDocument();
+		expect(
+			queryClient.getQueryData(taskBoardQueryKey("task-page-1")),
+		).toBeUndefined();
 	});
 });

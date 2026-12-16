@@ -737,7 +737,13 @@ export function useDeleteTaskPage() {
 			apiFetch<{ deleted: true; id: string }>(`/tasks/pages/${id}`, {
 				method: "DELETE",
 			}),
-		onSuccess: () => client.invalidateQueries({ queryKey: taskPagesQueryKey }),
+		onSuccess: (_result, id) => {
+			client.removeQueries({ queryKey: taskBoardQueryKey(id) });
+			client.removeQueries({ queryKey: taskPageMembersQueryKey(id) });
+			client.removeQueries({ queryKey: taskPageLabelsQueryKey(id) });
+			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+			void client.invalidateQueries({ queryKey: ["tasks", "detail"] });
+		},
 	});
 }
 
@@ -748,7 +754,10 @@ export function useRestoreTaskPage() {
 	return useMutation({
 		mutationFn: (id: string) =>
 			apiFetch<TaskPage>(`/tasks/pages/${id}/restore`, { method: "POST" }),
-		onSuccess: () => client.invalidateQueries({ queryKey: taskPagesQueryKey }),
+		onSuccess: (_result, id) => {
+			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+			void client.invalidateQueries({ queryKey: taskBoardQueryKey(id) });
+		},
 	});
 }
 

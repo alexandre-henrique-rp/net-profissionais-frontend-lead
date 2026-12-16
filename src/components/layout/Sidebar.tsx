@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { poolQueryOptions } from "../../features/leads-pool/api";
 import { DEFAULT_POOL_FILTERS } from "../../features/leads-pool/data";
@@ -134,6 +134,7 @@ function TarefasMenu({
 	const deletePage = useDeleteTaskPage();
 	const restorePage = useRestoreTaskPage();
 	const toast = useToast();
+	const navigate = useNavigate();
 	const active = pathname.startsWith("/tarefas");
 	const isAdmin = session.operationalRole === "ADMIN";
 
@@ -310,6 +311,8 @@ function TarefasMenu({
 							deletePage.mutate(id, {
 								onSuccess: () => {
 									setExcluindo(null);
+									onNavigate?.();
+									void navigate({ to: "/dashboard", replace: true });
 									toast.show({
 										message: `Página "${name}" excluída.`,
 										action: {
