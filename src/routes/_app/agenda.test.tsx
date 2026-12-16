@@ -8,7 +8,7 @@ describe("agenda compartilhada", () => {
 		installApiMock();
 		renderRoute("/agenda");
 
-		await screen.findByText(/AGENDA COMPARTILHADA DO TIME/i);
+		await screen.findByRole("button", { name: "Mês" });
 
 		// A visão mês mostra o cabeçalho dos dias da semana.
 		fireEvent.click(screen.getByRole("button", { name: "Mês" }));
@@ -251,7 +251,7 @@ describe("agenda compartilhada", () => {
 		dia.unmount();
 
 		renderRoute("/agenda?view=mes&date=2026-01-31");
-		await screen.findByText(/AGENDA COMPARTILHADA DO TIME/i);
+		await screen.findByRole("button", { name: "›" });
 		fireEvent.click(screen.getByRole("button", { name: "›" }));
 
 		await waitFor(() => {
@@ -266,28 +266,15 @@ describe("agenda compartilhada", () => {
 		});
 	});
 
-	it("@spec:AC-295 a tela repete o bloco de abertura do board aprovado", async () => {
+	it("@spec:AC-295 a tela remove a faixa de abertura e mantém a barra de ferramentas com uma única ação de criar evento", async () => {
 		installApiMock();
 		renderRoute("/agenda?view=semana&date=2026-11-28");
 
-		// Faixa de abertura: emblema, frase de apoio e a ação de criar.
-		expect(
-			await screen.findByText(/AGENDA COMPARTILHADA DO TIME/i),
-		).toBeInTheDocument();
-		expect(
-			screen.getByText(
-				/Reuniões e compromissos de toda a equipe — participantes veem o evento e recebem os avisos\./,
-			),
-		).toBeInTheDocument();
-
-		// A faixa de dica da grade não é exibida.
-		expect(
-			screen.queryByText(/Clique no dia para selecioná-lo/),
-		).not.toBeInTheDocument();
-
 		// Barra de ferramentas: navegação do período, seletor de visão e
 		// rótulo do período.
-		expect(screen.getByRole("button", { name: "Hoje" })).toBeInTheDocument();
+		expect(
+			await screen.findByRole("button", { name: "Hoje" }),
+		).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Mês" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Semana" })).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "Dia" })).toBeInTheDocument();
@@ -296,6 +283,17 @@ describe("agenda compartilhada", () => {
 		expect(screen.getAllByRole("button", { name: /Novo evento/ })).toHaveLength(
 			1,
 		);
+
+		// A faixa de abertura e a faixa de dica da grade não são exibidas.
+		expect(
+			screen.queryByText(/AGENDA COMPARTILHADA DO TIME/i),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByText(/Reuniões e compromissos de toda a equipe/),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByText(/Clique no dia para selecioná-lo/),
+		).not.toBeInTheDocument();
 	});
 
 	it("só carrega GET /agenda/people sob demanda quando o modal do evento é aberto", async () => {

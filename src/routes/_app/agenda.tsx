@@ -186,37 +186,11 @@ function AgendaPage() {
 
 	return (
 		<div className="flex h-full min-h-0 flex-col">
-			{/*
-			 * Faixa de abertura — o bloco do board `Tela 07-A`: emblema,
-			 * frase de apoio e a ação principal do módulo.
-			 */}
-			<div className="mb-3 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-4 py-3 sm:px-5 sm:pt-2 sm:pb-1.5">
-				<div className="min-w-0">
-					<h1 className="text-[12px] leading-[15px] font-bold tracking-wide text-info-700">
-						📅 AGENDA COMPARTILHADA DO TIME
-					</h1>
-					<p className="mt-1 text-[11px] leading-[14px] text-ink-muted">
-						Reuniões e compromissos de toda a equipe — participantes veem o
-						evento e recebem os avisos.
-					</p>
-				</div>
-				<Button
-					variant="primary"
-					size="sm"
-					className="w-full font-bold shadow-xs sm:w-[170px]"
-					onClick={() => {
-						setSelected(null);
-						setSlotDate(undefined);
-						setDialogOpen(true);
-					}}
-				>
-					+ Novo evento
-				</Button>
-			</div>
+			<h1 className="sr-only">Agenda</h1>
 
 			{/*
-			 * Barra de ferramentas: navegação do período à esquerda, troca de
-			 * visão e rótulo do período à direita.
+			 * Barra de ferramentas: navegação do período à esquerda; troca de
+			 * visão, rótulo do período e a ação principal "+ Novo evento" à direita.
 			 */}
 			<div className="mb-3 grid grid-cols-1 gap-2 rounded-lg border border-line-strong bg-surface p-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:px-3 sm:py-[7px]">
 				<div className="flex items-center justify-between gap-2 sm:justify-start">
@@ -275,6 +249,18 @@ function AgendaPage() {
 							</span>
 						) : null}
 					</span>
+					<Button
+						variant="primary"
+						size="sm"
+						className="w-full font-bold shadow-xs sm:h-7! sm:w-auto"
+						onClick={() => {
+							setSelected(null);
+							setSlotDate(undefined);
+							setDialogOpen(true);
+						}}
+					>
+						+ Novo evento
+					</Button>
 				</div>
 			</div>
 

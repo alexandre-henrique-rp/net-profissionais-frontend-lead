@@ -168,7 +168,7 @@ export function AgendaGrid({
 				<div
 					className={`grid min-h-0 flex-1 ${
 						days.length > 1
-							? "h-[clamp(380px,calc(100dvh-300px),760px)] min-h-[360px] sm:h-[calc(100dvh-260px)]"
+							? "h-[clamp(380px,calc(100dvh-230px),800px)] min-h-[360px] sm:h-[calc(100dvh-190px)]"
 							: "min-h-[360px]"
 					}`}
 					style={{
