@@ -32,16 +32,16 @@ export function AppShell({ children }: AppShellProps) {
 
 	return (
 		<ToastProvider>
-			<div className="grid h-dvh w-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-canvas">
+			<div className="grid h-dvh w-full max-w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden overflow-x-clip bg-canvas">
 				<Topbar session={session} />
-				<div className="grid min-h-0 grid-cols-1 lg:grid-cols-[250px_minmax(0,1fr)]">
+				<div className="grid min-h-0 min-w-0 grid-cols-1 overflow-hidden lg:grid-cols-[250px_minmax(0,1fr)]">
 					<Sidebar
 						session={session}
 						mobileOpen={mobileMenuOpen}
 						onMobileOpen={() => setMobileMenuOpen(true)}
 						onMobileClose={() => setMobileMenuOpen(false)}
 					/>
-					<main className="h-full min-h-0 min-w-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-24 scroll-pb-24 sm:px-6 sm:py-4 lg:px-7 lg:py-4 lg:pb-6 lg:scroll-pb-6">
+					<main className="h-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain safe-px px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] scroll-pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4 lg:px-7 lg:py-4 lg:pb-6 lg:scroll-pb-6">
 						<InstallAppBanner />
 						{children}
 					</main>

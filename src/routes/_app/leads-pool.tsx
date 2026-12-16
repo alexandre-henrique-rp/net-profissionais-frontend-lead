@@ -318,11 +318,11 @@ function LeadsPoolPage() {
 					isCaptor ? "Esteira de Captações" : "Pool de Leads da NetProfissional"
 				}
 				actions={
-					<div className="flex flex-wrap items-center gap-2">
+					<div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
 						<Button
 							variant="outline"
 							size="sm"
-							className="font-bold shadow-xs"
+							className="flex-1 font-bold shadow-xs sm:flex-initial"
 							onClick={() => setAisaOpen(true)}
 						>
 							✨ Buscar Leads com Aisa
@@ -330,7 +330,7 @@ function LeadsPoolPage() {
 						<Button
 							variant="brand"
 							size="sm"
-							className="font-bold shadow-xs"
+							className="flex-1 font-bold shadow-xs sm:flex-initial"
 							onClick={() => setCreateOpen(true)}
 						>
 							+ Novo Lead (Manual / CNPJ)
@@ -555,6 +555,7 @@ function LeadsPoolPage() {
 											<Button
 												variant="outline"
 												size="sm"
+												className="flex-1 sm:flex-initial"
 												disabled={meta.page <= 1}
 												onClick={() =>
 													setFilters((current) => ({
@@ -568,6 +569,7 @@ function LeadsPoolPage() {
 											<Button
 												variant="outline"
 												size="sm"
+												className="flex-1 sm:flex-initial"
 												disabled={!meta.has_more}
 												onClick={() =>
 													setFilters((current) => ({

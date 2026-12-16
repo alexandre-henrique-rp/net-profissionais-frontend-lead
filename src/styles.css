@@ -316,6 +316,12 @@
 	box-sizing: border-box;
 }
 
+html {
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+	overflow-x: clip;
+}
+
 html,
 body,
 #app {
@@ -324,11 +330,34 @@ body,
 
 body {
 	margin: 0;
+	overflow-x: clip;
 	background-color: var(--color-canvas);
 	color: var(--color-ink);
 	font-family: var(--font-sans);
 	overflow-wrap: break-word;
 	-webkit-font-smoothing: antialiased;
+}
+
+/* Evita zoom acidental por toque duplo em iOS Safari nos controles interativos */
+:where(button, a, [role="button"], input, select, textarea) {
+	touch-action: manipulation;
+}
+
+/* Evita estouro horizontal de campos nativos de data e hora no iOS */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+	max-inline-size: 100%;
+	min-inline-size: 0;
+}
+
+/* Impede auto-zoom do iOS Safari ao focar inputs/selects/textareas abaixo de 16px no celular */
+@media (max-width: 767px) {
+	input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+	select,
+	textarea {
+		font-size: 16px;
+	}
 }
 
 h1,
@@ -358,6 +387,10 @@ video {
 
 .safe-pb {
 	padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+}
+
+.safe-px {
+	padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
 }
 
 /* Alvos de toque mínimos em telas touch (WCAG 2.5.5) */

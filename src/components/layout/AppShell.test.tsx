@@ -11,7 +11,7 @@ describe("casca da aplicação", () => {
 		const content = screen.getByRole("main");
 		const viewport = content.parentElement?.parentElement;
 
-		expect(viewport).toHaveClass("h-dvh", "w-screen", "overflow-hidden");
+		expect(viewport).toHaveClass("h-dvh", "w-full", "overflow-hidden");
 		expect(topbar).toHaveClass("sticky", "top-0");
 		expect(sidebar).toHaveClass("lg:h-full");
 		expect(content).toHaveClass("min-h-0", "overflow-y-auto");

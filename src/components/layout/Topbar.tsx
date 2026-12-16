@@ -187,7 +187,7 @@ export function Topbar({ session }: TopbarProps) {
 		<>
 			<header className="app-topbar-grid sticky top-0 z-30 min-h-14 w-full border-b border-line bg-surface safe-pt">
 				{/* Seção da esquerda: 250px no desktop alinhada rigorosamente com a Sidebar */}
-				<div className="topbar-brand flex h-14 items-center gap-2 px-3 sm:px-4 lg:gap-3 lg:px-6">
+				<div className="topbar-brand flex h-14 items-center gap-1.5 px-2.5 sm:px-4 lg:gap-3 lg:px-6">
 					<div className="flex h-8 w-9 shrink-0 items-center justify-center overflow-visible sm:w-10">
 						<img
 							src="/NP07-transparent.png"
@@ -198,7 +198,7 @@ export function Topbar({ session }: TopbarProps) {
 				</div>
 
 				{/* Seção central: Ações rápidas */}
-				<div className="topbar-actions flex h-14 min-w-0 items-center gap-1.5 sm:gap-2.5 lg:pl-2">
+				<div className="topbar-actions flex h-14 min-w-0 items-center gap-1 sm:gap-2.5 lg:pl-2">
 					{/* Botão + Novo Lead (Azul #2563eb do Penpot) */}
 					<button
 						type="button"
@@ -279,7 +279,7 @@ export function Topbar({ session }: TopbarProps) {
 								id="busca-global-resultados"
 								role="listbox"
 								aria-label="Resultados da busca"
-								className="absolute left-0 right-0 top-full z-40 mt-1 flex max-h-96 flex-col overflow-auto rounded-[6px] border border-line bg-surface shadow-md"
+								className="absolute left-0 right-0 top-full z-40 mt-1 flex max-h-[min(24rem,60dvh)] flex-col overflow-auto rounded-[6px] border border-line bg-surface shadow-md"
 							>
 								{abaixoDoMinimo ? (
 									<p className="px-3 py-3 text-xs text-ink-muted">
@@ -378,7 +378,7 @@ export function Topbar({ session }: TopbarProps) {
 				</div>
 
 				{/* Seção da direita: Chip Corporativo, Sino e Perfil */}
-				<div className="topbar-right flex h-14 shrink-0 items-center justify-end gap-1.5 pr-3 sm:gap-3 sm:pr-4 lg:gap-4 lg:pr-6">
+				<div className="topbar-right flex h-14 shrink-0 items-center justify-end gap-1 pr-2.5 sm:gap-3 sm:pr-4 lg:gap-4 lg:pr-6">
 					{/* Chip Corporativo (w=216px, h=36px) */}
 					<div className="hidden h-9 w-[216px] shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-xs font-semibold text-ink-strong xl:flex">
 						🏢 Corporação: NetProfissional

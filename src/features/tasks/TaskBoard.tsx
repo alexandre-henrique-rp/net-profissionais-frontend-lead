@@ -261,7 +261,34 @@ export function TaskBoard({
 			) : null}
 
 			<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-				<div className="flex min-h-0 flex-1 gap-3 overflow-x-auto overscroll-x-contain pb-2">
+				<nav
+					aria-label="Atalhos das listas de tarefas"
+					className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden"
+				>
+					{colunas.map((coluna) => (
+						<button
+							key={`jump-${coluna.id}`}
+							type="button"
+							onClick={() => {
+								document
+									.getElementById(`task-col-${coluna.id}`)
+									?.scrollIntoView({
+										behavior: "smooth",
+										inline: "start",
+										block: "nearest",
+									});
+							}}
+							className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-line bg-surface px-3 py-1.5 text-[11px] font-bold text-ink shadow-xs hover:border-accent-200 hover:text-accent-500"
+						>
+							<span>{coluna.name}</span>
+							<span className="rounded-full bg-ink-soft px-1.5 py-0.5 text-[10px] font-bold text-ink-strong">
+								{coluna.tasks.length}
+							</span>
+						</button>
+					))}
+				</nav>
+
+				<div className="flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none">
 					<SortableContext
 						items={colunas.map((coluna) => coluna.id)}
 						strategy={horizontalListSortingStrategy}
@@ -289,7 +316,7 @@ export function TaskBoard({
 						))}
 					</SortableContext>
 
-					<div className="w-[min(85vw,300px)] shrink-0 sm:w-[280px]">
+					<div className="w-[min(85vw,300px)] shrink-0 snap-start sm:w-[280px]">
 						{novaColuna ? (
 							<NovaColunaForm
 								onCriar={criarColuna}
@@ -434,10 +461,11 @@ function TaskColumnView({
 
 	return (
 		<section
+			id={`task-col-${coluna.id}`}
 			ref={setNodeRef}
 			style={estilo}
 			aria-label={coluna.name}
-			className="flex h-full min-h-0 w-[min(85vw,300px)] shrink-0 flex-col rounded-xl border border-line bg-ink-soft/40 sm:w-[280px]"
+			className="flex h-full min-h-[300px] max-h-[calc(100dvh-16rem)] w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border border-line bg-ink-soft/40 sm:min-h-0 sm:max-h-none sm:w-[280px]"
 		>
 			<header
 				{...listeners}

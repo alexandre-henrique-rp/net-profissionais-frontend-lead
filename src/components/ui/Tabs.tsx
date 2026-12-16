@@ -34,7 +34,7 @@ export function Tabs<T extends string>({
 	return (
 		<div
 			role="tablist"
-			className={`flex items-center overflow-x-auto rounded-lg border border-line ${trackStyle} ${className}`}
+			className={`flex items-center overflow-x-auto overscroll-x-contain rounded-lg border border-line ${trackStyle} ${className}`}
 		>
 			{items.map((item) => {
 				const active = item.value === value;
@@ -54,7 +54,7 @@ export function Tabs<T extends string>({
 						role="tab"
 						aria-selected={active}
 						onClick={() => onChange(item.value)}
-						className={`flex-1 whitespace-nowrap rounded-md text-center leading-tight transition-colors ${tabStyle} ${
+						className={`shrink-0 flex-1 whitespace-nowrap rounded-md text-center leading-tight transition-colors ${tabStyle} ${
 							active ? activeBg : inactiveText
 						}`}
 					>

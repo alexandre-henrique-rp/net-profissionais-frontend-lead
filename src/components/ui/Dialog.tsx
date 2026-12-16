@@ -208,7 +208,7 @@ export function Dialog({
 						? `flex h-dvh w-full max-w-none flex-col overflow-hidden rounded-none border-l border-line bg-surface shadow-2xl outline-none safe-pb sm:max-w-[520px] sm:pb-0 ${className}`
 						: isSheet
 							? `flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-2xl outline-none safe-pb sm:h-dvh sm:max-h-none sm:max-w-[520px] sm:rounded-none sm:border-t-0 sm:border-l sm:pb-0 ${className}`
-							: `flex max-h-[92dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-xl outline-none safe-pb sm:max-h-[min(90dvh,820px)] sm:rounded-xl sm:pb-0 ${className}`
+							: `flex max-h-[92dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-xl outline-none safe-pb sm:max-h-[min(90dvh,820px)] sm:max-w-[560px] sm:rounded-xl sm:pb-0 ${className}`
 				}
 			>
 				<header className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3.5 sm:flex-nowrap sm:gap-4 sm:px-5 sm:py-4">
@@ -240,7 +240,7 @@ export function Dialog({
 						</button>
 					</div>
 				</header>
-				<div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 sm:p-5">
+				<div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-5">
 					{children}
 				</div>
 			</div>

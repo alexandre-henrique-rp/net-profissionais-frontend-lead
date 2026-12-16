@@ -388,7 +388,7 @@ function UsuariosPage() {
 					<Button
 						variant="brand"
 						size="sm"
-						className="font-bold shadow-xs"
+						className="w-full font-bold shadow-xs sm:w-auto"
 						onClick={() => openDialog({ type: "invite" })}
 					>
 						+ Convidar por e-mail

@@ -82,18 +82,19 @@ function TarefasPagina() {
 				}
 			/>
 
-			<div className="flex flex-wrap items-center gap-2">
+			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
 				<TextInput
 					value={busca}
 					onChange={(event) => setBusca(event.target.value)}
 					aria-label="Buscar tarefas"
 					placeholder="Buscar tarefas"
-					className="h-9 max-w-xs"
+					className="h-9 w-full sm:max-w-xs"
 				/>
 
-				<div className="ml-auto flex gap-1">
+				<div className="flex w-full gap-1 sm:ml-auto sm:w-auto">
 					<Button
 						size="sm"
+						className="flex-1 sm:flex-initial"
 						variant={view === "quadro" ? "primary" : "outline"}
 						onClick={() =>
 							void navigate({
@@ -108,6 +109,7 @@ function TarefasPagina() {
 					</Button>
 					<Button
 						size="sm"
+						className="flex-1 sm:flex-initial"
 						variant={view === "lista" ? "primary" : "outline"}
 						onClick={() =>
 							void navigate({

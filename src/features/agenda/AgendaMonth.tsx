@@ -1,4 +1,11 @@
-import { DRAG_MIME, ordenarEventosDoDia } from "./AgendaGrid";
+import { useEffect, useState } from "react";
+import { useIsMobile } from "#/lib/useMediaQuery";
+import {
+	AgendaEventCard,
+	DRAG_MIME,
+	formatDayHeading,
+	ordenarEventosDoDia,
+} from "./AgendaGrid";
 import {
 	AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
 	AGENDA_MONTH_TITLE_MAX_CHARS,
@@ -20,6 +27,10 @@ export interface AgendaMonthProps {
 	monthStart: string;
 	/** Eventos do mês, com o dia já calculado. */
 	events: (AgendaEvent & { day: string })[];
+	/** Dia selecionado para destacar e detalhar no mobile. */
+	selectedDate?: string;
+	onDayClick?: (day: string) => void;
+	onSlotClick?: (day: string) => void;
 	onEventClick?: (event: AgendaEvent) => void;
 	/** Evento arrastado e solto em outro dia (o horário é mantido). */
 	onEventDrop?: (event: AgendaEvent, day: string) => void;
@@ -44,9 +55,13 @@ const EVENTOS_POR_CELULA = 4;
 export function AgendaMonth({
 	monthStart,
 	events,
+	selectedDate,
+	onDayClick,
+	onSlotClick,
 	onEventClick,
 	onEventDrop,
 }: AgendaMonthProps) {
+	const isMobile = useIsMobile();
 	const primeiro = new Date(`${monthStart}T12:00:00Z`);
 	const diasNoMes = new Date(
 		Date.UTC(primeiro.getUTCFullYear(), primeiro.getUTCMonth() + 1, 0),
@@ -61,6 +76,28 @@ export function AgendaMonth({
 		month: "2-digit",
 		day: "2-digit",
 	}).format(agora);
+	const prefixoMes = monthStart.slice(0, 7);
+	const [diaLocal, setDiaLocal] = useState<string>(() => {
+		if (selectedDate?.startsWith(prefixoMes)) return selectedDate;
+		if (hoje.startsWith(prefixoMes)) return hoje;
+		return monthStart;
+	});
+
+	useEffect(() => {
+		if (selectedDate?.startsWith(prefixoMes)) {
+			setDiaLocal(selectedDate);
+		} else if (hoje.startsWith(prefixoMes)) {
+			setDiaLocal(hoje);
+		} else {
+			setDiaLocal(monthStart);
+		}
+	}, [selectedDate, prefixoMes, hoje, monthStart]);
+
+	const diaSelecionado = selectedDate?.startsWith(prefixoMes)
+		? selectedDate
+		: diaLocal.startsWith(prefixoMes)
+			? diaLocal
+			: monthStart;
 
 	// As células carregam a própria chave: a grade do mês é posicional, e a
 	// chave estável evita reordenar a lista a cada render.
@@ -75,6 +112,143 @@ export function AgendaMonth({
 			return { chave: `dia-${dia}`, dia: `${monthStart.slice(0, 8)}${dia}` };
 		}),
 	];
+
+	if (isMobile) {
+		const doDia = ordenarEventosDoDia(
+			events.filter((event) => event.day === diaSelecionado),
+		);
+
+		return (
+			<section
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: calendário mensal acessível no celular
+				tabIndex={0}
+				aria-label="Calendário mensal da agenda"
+				className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
+			>
+				{/* Grade mensal compacta 100% na largura da tela do celular (sem scroll horizontal) */}
+				<div className="grid grid-cols-7 border-b border-line/70 bg-surface">
+					{DIAS_DA_SEMANA.map((dia) => (
+						<div
+							key={dia}
+							className="py-2 text-center text-[10px] font-bold uppercase text-ink-muted"
+						>
+							{dia}
+						</div>
+					))}
+				</div>
+
+				<div className="grid grid-cols-7">
+					{celulas.map(({ chave, dia }) => {
+						if (!dia) {
+							return (
+								<div
+									key={chave}
+									className="min-h-12 border-r border-b border-line/50 bg-canvas/30 last:border-r-0"
+								/>
+							);
+						}
+
+						const eventosDia = events.filter((event) => event.day === dia);
+						const selecionado = dia === diaSelecionado;
+						const ehHoje = dia === hoje;
+
+						return (
+							<button
+								key={chave}
+								type="button"
+								aria-label={`Selecionar dia ${Number(dia.slice(-2))}`}
+								aria-pressed={selecionado}
+								onClick={() => {
+									setDiaLocal(dia);
+									onDayClick?.(dia);
+								}}
+								className={`flex min-h-12 min-w-0 flex-col items-center justify-center gap-1 border-r border-b border-line/50 px-1 py-1.5 transition-colors last:border-r-0 hover:bg-canvas/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-500 ${
+									selecionado ? "bg-today/40" : ""
+								}`}
+							>
+								<span
+									className={`inline-flex size-7 items-center justify-center rounded-lg text-xs leading-none font-bold ${
+										selecionado
+											? "bg-primary-500 text-white shadow-xs"
+											: ehHoje
+												? "ring-1 ring-primary-500 text-primary-500"
+												: "text-ink-strong"
+									}`}
+								>
+									{Number(dia.slice(-2))}
+								</span>
+								<span className="flex h-1.5 items-center justify-center gap-0.5">
+									{eventosDia.slice(0, 3).map((evt) => (
+										<span
+											key={evt.id}
+											aria-hidden="true"
+											className="size-1.5 rounded-full"
+											style={{ backgroundColor: evt.owner.color_hex }}
+										/>
+									))}
+									{eventosDia.length > 3 ? (
+										<span className="text-[9px] font-bold leading-none text-ink-muted">
+											+
+										</span>
+									) : null}
+								</span>
+							</button>
+						);
+					})}
+				</div>
+
+				{/* Painel de detalhes do dia selecionado no celular */}
+				<div
+					data-selected-day={diaSelecionado}
+					className="flex flex-col border-t border-line bg-surface"
+				>
+					<div className="flex items-center justify-between gap-2 border-b border-line/50 bg-canvas/50 px-3 py-2">
+						<span className="text-xs font-bold capitalize text-ink-strong">
+							{formatDayHeading(diaSelecionado)}
+						</span>
+						<span className="text-[11px] font-semibold text-ink-muted">
+							{doDia.length}{" "}
+							{doDia.length === 1 ? "agendamento" : "agendamentos"}
+						</span>
+					</div>
+
+					<div className="flex flex-col gap-2 p-2.5">
+						{doDia.length === 0 ? (
+							<p className="rounded-lg border border-dashed border-line bg-canvas/50 px-3 py-4 text-center text-xs text-ink-muted">
+								Nenhum agendamento neste dia.
+							</p>
+						) : (
+							doDia.map((evento) => (
+								<AgendaEventCard
+									key={evento.id}
+									evento={evento}
+									agora={agora}
+									draggableEnabled={false}
+									onEventClick={onEventClick}
+								/>
+							))
+						)}
+					</div>
+
+					{onSlotClick ? (
+						<div className="border-t border-line/40 px-2.5 py-2">
+							<button
+								type="button"
+								aria-label={`Agendar em ${diaSelecionado}`}
+								onClick={() => onSlotClick(diaSelecionado)}
+								className="flex min-h-11 w-full min-w-0 items-center justify-center gap-1.5 rounded-lg border border-dashed border-line-strong bg-canvas/60 px-3 py-2 text-xs font-semibold text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong"
+							>
+								<span aria-hidden="true" className="text-sm leading-none">
+									+
+								</span>
+								<span>Adicionar agendamento</span>
+							</button>
+						</div>
+					) : null}
+				</div>
+			</section>
+		);
+	}
 
 	return (
 		<section

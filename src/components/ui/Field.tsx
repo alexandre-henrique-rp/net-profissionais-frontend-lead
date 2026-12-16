@@ -46,7 +46,7 @@ export function TextInput({
 }: TextInputProps) {
 	return (
 		<input
-			className={`h-11 w-full rounded-md border bg-canvas px-4 text-[13px] font-semibold text-ink-strong outline-none transition-colors placeholder:font-normal placeholder:text-ink-muted focus:border-accent-500 ${invalid ? "border-brand-500" : "border-line-strong"} ${className}`}
+			className={`h-11 w-full min-w-0 max-w-full rounded-md border bg-canvas px-4 text-[13px] font-semibold text-ink-strong outline-none transition-colors placeholder:font-normal placeholder:text-ink-muted focus:border-accent-500 ${invalid ? "border-brand-500" : "border-line-strong"} ${className}`}
 			{...props}
 		/>
 	);

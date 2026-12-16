@@ -16,6 +16,20 @@ import {
 } from "./api";
 
 const AGORA = "2026-11-28T13:30:00.000Z";
+const originalMatchMedia = window.matchMedia;
+
+function mockMobileViewport(matches: boolean) {
+	window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+		matches,
+		media: query,
+		onchange: null,
+		addEventListener: vi.fn(),
+		removeEventListener: vi.fn(),
+		addListener: vi.fn(),
+		removeListener: vi.fn(),
+		dispatchEvent: vi.fn(),
+	}));
+}
 
 function evento(
 	id: string,
@@ -49,6 +63,7 @@ function grade(events: AgendaEventWithDay[]) {
 }
 
 afterEach(() => {
+	window.matchMedia = originalMatchMedia;
 	vi.useRealTimers();
 });
 
@@ -772,5 +787,97 @@ describe("AgendaGrid e AgendaMonth — truncamento e anti-distorção do card", 
 		});
 		const wrapperMes = monthRegion.firstElementChild as HTMLElement;
 		expect(wrapperMes).toHaveClass("min-w-[980px]");
+	});
+});
+
+describe("AgendaGrid e AgendaMonth — modo celular sem zoom (iOS / mobile)", () => {
+	it("no celular a visão Semana exibe tira de 7 dias sem minWidth forçado e foca no dia selecionado", () => {
+		mockMobileViewport(true);
+		const onDayClick = vi.fn();
+		const onSlotClick = vi.fn();
+		const eventoSexta: AgendaEventWithDay = {
+			...evento("sex", "2099-11-27T13:00:00.000Z", "2099-11-27T14:00:00.000Z"),
+			day: "2099-11-27",
+			title: "Reunião de sexta",
+		};
+		const eventoSabado: AgendaEventWithDay = {
+			...evento("sab", "2099-11-28T15:00:00.000Z", "2099-11-28T16:00:00.000Z"),
+			day: "2099-11-28",
+			title: "Reunião de sábado",
+		};
+
+		render(
+			<AgendaGrid
+				days={[
+					"2099-11-23",
+					"2099-11-24",
+					"2099-11-25",
+					"2099-11-26",
+					"2099-11-27",
+					"2099-11-28",
+					"2099-11-29",
+				]}
+				events={[eventoSexta, eventoSabado]}
+				selectedDate="2099-11-27"
+				onDayClick={onDayClick}
+				onSlotClick={onSlotClick}
+			/>,
+		);
+
+		const weekRegion = screen.getByRole("region", {
+			name: "Grade semanal da agenda",
+		});
+		const wrapper = weekRegion.firstElementChild as HTMLElement;
+		expect(wrapper.style.minWidth).toBe("");
+
+		expect(screen.getByText("Reunião de sexta")).toBeInTheDocument();
+		expect(screen.queryByText("Reunião de sábado")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Selecionar sáb. 28" }));
+		expect(onDayClick).toHaveBeenCalledWith("2099-11-28");
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Agendar em 2099-11-27" }),
+		);
+		expect(onSlotClick).toHaveBeenCalledWith("2099-11-27");
+	});
+
+	it("no celular a visão Mês remove min-w-[980px] e detalha os eventos do dia tocado abaixo da grade", () => {
+		mockMobileViewport(true);
+		const onDayClick = vi.fn();
+		const onEventClick = vi.fn();
+		const eventoDia5: AgendaEventWithDay = {
+			...evento("d5", "2099-12-05T14:00:00.000Z", "2099-12-05T15:00:00.000Z"),
+			day: "2099-12-05",
+			title: "Visita Solar",
+		};
+		const eventoDia12: AgendaEventWithDay = {
+			...evento("d12", "2099-12-12T16:00:00.000Z", "2099-12-12T17:00:00.000Z"),
+			day: "2099-12-12",
+			title: "Fechamento mensal",
+		};
+
+		render(
+			<AgendaMonth
+				monthStart="2099-12-01"
+				events={[eventoDia5, eventoDia12]}
+				selectedDate="2099-12-05"
+				onDayClick={onDayClick}
+				onEventClick={onEventClick}
+			/>,
+		);
+
+		const monthRegion = screen.getByRole("region", {
+			name: "Calendário mensal da agenda",
+		});
+		expect(monthRegion.querySelector(".min-w-\\[980px\\]")).toBeNull();
+		expect(screen.getByText("Visita Solar")).toBeInTheDocument();
+		expect(screen.queryByText("Fechamento mensal")).not.toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Selecionar dia 12" }));
+		expect(onDayClick).toHaveBeenCalledWith("2099-12-12");
+
+		fireEvent.click(screen.getByText("Visita Solar"));
+		expect(onEventClick).toHaveBeenCalledWith(eventoDia5);
 	});
 });

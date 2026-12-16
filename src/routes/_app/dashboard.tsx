@@ -161,13 +161,15 @@ function FunnelBar({
 			</span>
 			<span className="h-8 min-w-0 overflow-hidden rounded-md bg-ink-soft">
 				<span
-					className="flex h-full min-w-fit items-center rounded-md px-3 text-[11px] font-bold text-white shadow-xs"
+					className="flex h-full min-w-0 max-w-full items-center overflow-hidden rounded-md px-2.5 text-[11px] font-bold text-white shadow-xs sm:px-3"
 					style={{
 						width: `${barWidth(stage.count, maximum)}%`,
 						backgroundColor: displayText(stage.color_hex, "#94a3b8"),
 					}}
 				>
-					{formatNumber(stage.count)} leads ({formatPercent(share)})
+					<span className="truncate whitespace-nowrap">
+						{formatNumber(stage.count)} leads ({formatPercent(share)})
+					</span>
 				</span>
 			</span>
 			<span className="text-left text-[12px] font-black text-emerald-600 sm:text-right">
@@ -194,7 +196,7 @@ function AdminDashboardPage() {
 						<Button
 							variant="brand"
 							size="sm"
-							className="font-bold shadow-xs"
+							className="flex-1 font-bold shadow-xs sm:flex-initial"
 							disabled={exporter.format !== null}
 							onClick={() => void exporter.run("csv")}
 						>
@@ -203,6 +205,7 @@ function AdminDashboardPage() {
 						<Button
 							variant="outline"
 							size="sm"
+							className="flex-1 sm:flex-initial"
 							disabled={exporter.format !== null}
 							onClick={() => void exporter.run("pdf")}
 						>
@@ -456,7 +459,7 @@ function SellerDashboardPage() {
 						<Link
 							to="/pipeline"
 							search={{ view: "kanban" }}
-							className="inline-flex h-9 items-center justify-center rounded-md bg-brand-500 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-brand-600"
+							className="inline-flex h-9 w-full items-center justify-center rounded-md bg-brand-500 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-brand-600 sm:w-auto"
 						>
 							Ver Meu Kanban ➔
 						</Link>
@@ -657,7 +660,7 @@ function CaptadorDashboardPage() {
 						<Link
 							to="/leads-pool"
 							search={{ novo: "1" }}
-							className="inline-flex h-9 items-center justify-center rounded-md bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700"
+							className="inline-flex h-9 w-full items-center justify-center rounded-md bg-emerald-600 px-4 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 sm:w-auto"
 						>
 							+ Cadastrar Lead (API CNPJ)
 						</Link>

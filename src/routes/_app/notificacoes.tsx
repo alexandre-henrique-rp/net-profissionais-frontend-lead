@@ -58,8 +58,8 @@ function NotificationsPage() {
 				eyebrow="🔔 ALERTAS"
 				title="Notificações"
 				actions={
-					<div className="flex flex-wrap items-center gap-3">
-						<div className="flex overflow-hidden rounded-md border border-line bg-surface p-0.5 shadow-xs">
+					<div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:gap-3">
+						<div className="flex w-full overflow-hidden rounded-md border border-line bg-surface p-0.5 shadow-xs sm:w-auto">
 							{(
 								[
 									{ chave: "nao-lidas", rotulo: "Não lidas" },
@@ -72,7 +72,7 @@ function NotificationsPage() {
 									onClick={() =>
 										setSomenteNaoLidas(opcao.chave === "nao-lidas")
 									}
-									className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
+									className={`flex-1 rounded-sm px-3 py-1.5 text-xs font-bold transition-colors sm:flex-initial ${
 										(somenteNaoLidas && opcao.chave === "nao-lidas") ||
 										(!somenteNaoLidas && opcao.chave === "todas")
 											? "bg-brand-500 text-white shadow-xs"
@@ -86,6 +86,7 @@ function NotificationsPage() {
 						<Button
 							size="sm"
 							variant="outline"
+							className="flex-1 sm:flex-initial"
 							disabled={marcarTodas.isPending}
 							onClick={() => marcarTodas.mutate()}
 						>
@@ -95,6 +96,7 @@ function NotificationsPage() {
 							<Button
 								size="sm"
 								variant="brand"
+								className="flex-1 sm:flex-initial"
 								onClick={() => setComunicadoAberto(true)}
 							>
 								Comunicado para o time

@@ -191,13 +191,15 @@ function AgendaPage() {
 			{/*
 			 * Barra de ferramentas: navegação do período à esquerda; troca de
 			 * visão, rótulo do período e a ação principal "+ Novo evento" à direita.
+			 * No celular, a ordem flex coloca navegação + "+ Novo evento" na
+			 * primeira linha e visão + período logo abaixo, com um único botão no DOM.
 			 */}
-			<div className="mb-3 grid grid-cols-1 gap-2 rounded-lg border border-line-strong bg-surface p-2.5 sm:flex sm:flex-wrap sm:items-center sm:justify-between sm:px-3 sm:py-[7px]">
-				<div className="flex items-center justify-between gap-2 sm:justify-start">
+			<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line-strong bg-surface p-2.5 sm:px-3 sm:py-[7px]">
+				<div className="order-1 flex items-center gap-1.5 sm:gap-2">
 					<Button
 						size="sm"
 						variant="outline"
-						className="min-h-9 flex-1 sm:h-7! sm:min-h-0 sm:flex-initial"
+						className="min-h-9 min-w-9 px-2.5 sm:h-7! sm:min-h-0 sm:min-w-0"
 						onClick={() => mover(-1)}
 					>
 						‹
@@ -205,7 +207,7 @@ function AgendaPage() {
 					<Button
 						size="sm"
 						variant="outline"
-						className="min-h-9 flex-1 sm:h-7! sm:min-h-0 sm:flex-initial"
+						className="min-h-9 px-3 sm:h-7! sm:min-h-0"
 						onClick={() => void navigate({ search: { view, date: hoje() } })}
 					>
 						Hoje
@@ -213,20 +215,20 @@ function AgendaPage() {
 					<Button
 						size="sm"
 						variant="outline"
-						className="min-h-9 flex-1 sm:h-7! sm:min-h-0 sm:flex-initial"
+						className="min-h-9 min-w-9 px-2.5 sm:h-7! sm:min-h-0 sm:min-w-0"
 						onClick={() => mover(1)}
 					>
 						›
 					</Button>
 				</div>
 
-				<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
+				<div className="order-3 flex w-full flex-col gap-2 sm:order-2 sm:ml-auto sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:gap-4">
 					<div className="flex w-full overflow-hidden rounded-md bg-ink-soft p-1 sm:w-auto">
 						{(["mes", "semana", "dia"] as const).map((opcao) => (
 							<button
 								key={opcao}
 								type="button"
-								className={`flex min-h-8 flex-1 items-center justify-center rounded-sm px-3 text-[11px] leading-[14px] font-bold transition-colors sm:h-5 sm:min-h-0 sm:flex-initial ${
+								className={`flex min-h-9 flex-1 items-center justify-center rounded-sm px-3 text-[12px] leading-[14px] font-bold transition-colors sm:h-5 sm:min-h-0 sm:flex-initial sm:text-[11px] ${
 									view === opcao
 										? "bg-surface text-ink-strong shadow-xs"
 										: "text-ink hover:text-ink-strong"
@@ -241,7 +243,7 @@ function AgendaPage() {
 							</button>
 						))}
 					</div>
-					<span className="text-center text-[12px] font-semibold text-ink-strong sm:text-left">
+					<span className="text-center text-[13px] font-bold capitalize text-ink-strong sm:text-left sm:text-[12px] sm:font-semibold sm:normal-case">
 						{titulo}
 						{events.isFetching && !events.isPending ? (
 							<span className="ml-2 text-[11px] font-normal text-ink-muted">
@@ -249,19 +251,20 @@ function AgendaPage() {
 							</span>
 						) : null}
 					</span>
-					<Button
-						variant="primary"
-						size="sm"
-						className="w-full font-bold shadow-xs sm:h-7! sm:w-auto"
-						onClick={() => {
-							setSelected(null);
-							setSlotDate(undefined);
-							setDialogOpen(true);
-						}}
-					>
-						+ Novo evento
-					</Button>
 				</div>
+
+				<Button
+					variant="primary"
+					size="sm"
+					className="order-2 min-h-9 shrink-0 whitespace-nowrap font-bold shadow-xs sm:order-3 sm:h-7! sm:min-h-0"
+					onClick={() => {
+						setSelected(null);
+						setSlotDate(undefined);
+						setDialogOpen(true);
+					}}
+				>
+					+ Novo evento
+				</Button>
 			</div>
 
 			{aviso ? (
@@ -304,6 +307,15 @@ function AgendaPage() {
 					<AgendaMonth
 						monthStart={periodo.monthStart}
 						events={eventsComDia}
+						selectedDate={diaAtual}
+						onDayClick={(day) => {
+							void navigate({ search: { view, date: day } });
+						}}
+						onSlotClick={(day) => {
+							setSelected(null);
+							setSlotDate(day);
+							setDialogOpen(true);
+						}}
 						onEventDrop={(event, day) => reagendar(event, day)}
 						onEventClick={(event) => {
 							setSelected(event);

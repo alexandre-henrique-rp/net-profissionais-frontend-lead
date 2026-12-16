@@ -483,10 +483,12 @@ function PipelinePage() {
 		{
 			key: "abrir",
 			header: "Ficha",
+			isAction: true,
 			render: (card) => (
 				<Button
 					size="sm"
 					variant="outline"
+					className="w-full sm:w-auto"
 					onClick={() => setSelectedLeadId(card.id)}
 				>
 					Abrir ficha
@@ -505,14 +507,14 @@ function PipelinePage() {
 						: "Lista Geral de Leads por Etapa + Fila Sem Vendedor"
 				}
 				actions={
-					<div className="flex flex-wrap items-center gap-3">
+					<div className="flex w-full flex-wrap items-center gap-2 md:w-auto md:gap-3">
 						{session.operationalRole === "ADMIN" ? (
 							<Badge tone="neutral">Visão da equipe · Lista</Badge>
 						) : (
-							<div className="flex overflow-hidden rounded-md border border-line bg-surface p-0.5 shadow-xs">
+							<div className="flex w-full overflow-hidden rounded-md border border-line bg-surface p-0.5 shadow-xs sm:w-auto">
 								<button
 									type="button"
-									className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
+									className={`flex-1 rounded-sm px-3 py-1.5 text-xs font-bold transition-colors sm:flex-initial ${
 										view === "kanban"
 											? "bg-brand-500 text-white shadow-xs"
 											: "text-ink hover:text-ink-strong"
@@ -523,7 +525,7 @@ function PipelinePage() {
 								</button>
 								<button
 									type="button"
-									className={`rounded-sm px-3 py-1.5 text-xs font-bold transition-colors ${
+									className={`flex-1 rounded-sm px-3 py-1.5 text-xs font-bold transition-colors sm:flex-initial ${
 										view === "lista"
 											? "bg-brand-500 text-white shadow-xs"
 											: "text-ink hover:text-ink-strong"
@@ -538,6 +540,7 @@ function PipelinePage() {
 							<Button
 								variant="outline"
 								size="sm"
+								className="flex-1 sm:flex-initial"
 								onClick={() => setStageManager("pattern")}
 							>
 								⊞ Padrão de colunas
@@ -546,6 +549,7 @@ function PipelinePage() {
 							<Button
 								variant="outline"
 								size="sm"
+								className="flex-1 sm:flex-initial"
 								onClick={() => setStageManager("personal")}
 							>
 								⊞ Minhas colunas
@@ -554,7 +558,7 @@ function PipelinePage() {
 						<Button
 							variant="brand"
 							size="sm"
-							className="font-bold shadow-xs"
+							className="flex-1 font-bold shadow-xs sm:flex-initial"
 							onClick={() =>
 								setNotice(
 									"O cadastro manual de oportunidades fica no Pool de Leads.",

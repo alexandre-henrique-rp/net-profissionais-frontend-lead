@@ -21,7 +21,8 @@ export interface TaskListViewProps {
 	onOpenTask?: (taskId: string) => void;
 }
 
-const COLUNAS = "grid-cols-[minmax(0,1fr)_140px_110px_100px]";
+const COLUNAS_MD =
+	"md:grid md:grid-cols-[minmax(0,1fr)_140px_110px_100px] md:items-center md:gap-2";
 
 /**
  * Visão Lista: o mesmo dado do quadro, agrupado por coluna.
@@ -79,7 +80,7 @@ export function TaskListView({
 
 			<Card className="min-h-0 flex-1 overflow-auto p-0">
 				<div
-					className={`grid ${COLUNAS} gap-2 border-b border-line bg-canvas px-4 py-2 text-[11px] font-bold tracking-wide text-ink-muted uppercase`}
+					className={`hidden ${COLUNAS_MD} border-b border-line bg-canvas px-4 py-2 text-[11px] font-bold tracking-wide text-ink-muted uppercase`}
 				>
 					<span>Nome</span>
 					<span>Responsável</span>
@@ -121,7 +122,7 @@ export function TaskListView({
 									{tarefas.map((tarefa) => (
 										<div
 											key={tarefa.id}
-											className={`grid ${COLUNAS} items-center gap-2 border-b border-line/60 px-4 py-2 text-[12px]`}
+											className={`flex flex-col gap-1.5 border-b border-line/60 px-3 py-3 text-[12px] ${COLUNAS_MD} md:px-4 md:py-2`}
 										>
 											<span className="flex min-w-0 items-center gap-2">
 												<span
@@ -132,29 +133,31 @@ export function TaskListView({
 													type="button"
 													onClick={() => onOpenTask?.(tarefa.id)}
 													aria-label={`Abrir ${tarefa.title}`}
-													className="truncate text-left font-semibold text-ink-strong hover:underline"
+													className="min-w-0 flex-1 truncate text-left font-semibold text-ink-strong hover:underline"
 												>
 													{tarefa.title}
 												</button>
 											</span>
-											<span className="truncate text-ink-muted">
-												{tarefa.assignee?.name ?? "Sem responsável"}
-											</span>
-											<span className="text-ink-muted">
-												{formatarDataCurta(tarefa.due_at) ?? "—"}
-											</span>
-											<span
-												className={`font-semibold ${PRIORITY_CLASS[tarefa.priority]}`}
-											>
-												⚑ {PRIORITY_LABEL[tarefa.priority]}
-											</span>
+											<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-[11px] md:contents md:pl-0 md:text-[12px]">
+												<span className="truncate text-ink-muted">
+													{tarefa.assignee?.name ?? "Sem responsável"}
+												</span>
+												<span className="text-ink-muted">
+													{formatarDataCurta(tarefa.due_at) ?? "—"}
+												</span>
+												<span
+													className={`font-semibold ${PRIORITY_CLASS[tarefa.priority]}`}
+												>
+													⚑ {PRIORITY_LABEL[tarefa.priority]}
+												</span>
+											</div>
 										</div>
 									))}
 
 									{adicionandoEm === coluna.id ? (
 										<form
 											onSubmit={(event) => submit(event, coluna.id)}
-											className="flex items-center gap-2 border-b border-line/60 px-4 py-2"
+											className="flex flex-wrap items-center gap-2 border-b border-line/60 px-3 py-2.5 sm:flex-nowrap sm:px-4"
 										>
 											<TextInput
 												autoFocus
@@ -163,10 +166,14 @@ export function TaskListView({
 												aria-label={`Nova tarefa em ${coluna.name}`}
 												placeholder="Título da tarefa"
 												maxLength={200}
+												className="min-w-0 flex-1 basis-full sm:basis-auto"
 											/>
-											<Button type="submit">Adicionar</Button>
+											<Button type="submit" className="flex-1 sm:flex-initial">
+												Adicionar
+											</Button>
 											<Button
 												variant="outline"
+												className="flex-1 sm:flex-initial"
 												onClick={() => setAdicionandoEm(null)}
 											>
 												Cancelar
