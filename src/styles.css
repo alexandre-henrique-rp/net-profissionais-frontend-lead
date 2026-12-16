@@ -381,16 +381,18 @@ video {
 }
 
 /* Safe-area insets para celulares com notch e barra de gestos */
-.safe-pt {
-	padding-top: env(safe-area-inset-top, 0px);
-}
+@layer components {
+	.safe-pt {
+		padding-top: env(safe-area-inset-top, 0px);
+	}
 
-.safe-pb {
-	padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
-}
+	.safe-pb {
+		padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
+	}
 
-.safe-px {
-	padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+	.safe-px {
+		padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+	}
 }
 
 /* Alvos de toque mínimos em telas touch (WCAG 2.5.5) */

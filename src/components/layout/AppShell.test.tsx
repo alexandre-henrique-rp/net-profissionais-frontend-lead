@@ -14,6 +14,12 @@ describe("casca da aplicação", () => {
 		expect(viewport).toHaveClass("h-dvh", "w-full", "overflow-hidden");
 		expect(topbar).toHaveClass("sticky", "top-0");
 		expect(sidebar).toHaveClass("lg:h-full");
-		expect(content).toHaveClass("min-h-0", "overflow-y-auto");
+		expect(content).toHaveClass(
+			"min-h-0",
+			"overflow-y-auto",
+			"lg:pl-7",
+			"lg:pr-7",
+		);
+		expect(content).not.toHaveClass("safe-px");
 	});
 });

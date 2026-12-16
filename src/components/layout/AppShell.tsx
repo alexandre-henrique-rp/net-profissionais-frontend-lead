@@ -41,7 +41,7 @@ export function AppShell({ children }: AppShellProps) {
 						onMobileOpen={() => setMobileMenuOpen(true)}
 						onMobileClose={() => setMobileMenuOpen(false)}
 					/>
-					<main className="h-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain safe-px px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] scroll-pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-4 lg:px-7 lg:py-4 lg:pb-6 lg:scroll-pb-6">
+					<main className="h-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-[calc(0.75rem+env(safe-area-inset-left,0px))] pr-[calc(0.75rem+env(safe-area-inset-right,0px))] pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] scroll-pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:pl-[calc(1.5rem+env(safe-area-inset-left,0px))] sm:pr-[calc(1.5rem+env(safe-area-inset-right,0px))] sm:py-4 lg:pl-7 lg:pr-7 lg:py-4 lg:pb-6 lg:scroll-pb-6">
 						<InstallAppBanner />
 						{children}
 					</main>
