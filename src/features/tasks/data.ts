@@ -383,3 +383,93 @@ export function registrarMarcadorRecente(
 
 	return proximos;
 }
+
+/** Tamanho máximo por anexo de tarefa (10 MB). */
+export const TASK_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Extensões aceitas no seletor de arquivos das tarefas. */
+export const TASK_ATTACHMENT_ACCEPT =
+	".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip,.odt,.ods";
+
+/** Arquivo anexado à tarefa. */
+export interface TaskAttachmentItem {
+	id: string;
+	file_name: string;
+	mime_type: string;
+	size_bytes: number;
+	author_id: string | null;
+	author_name: string;
+	created_at: string;
+}
+
+/** Prévia textual da primeira página de documentos retornada pelo backend. */
+export interface TaskAttachmentTextPreview {
+	kind: "text" | "csv";
+	text: string;
+	truncated: boolean;
+}
+
+/** Formata o tamanho de um arquivo em B, KB ou MB. */
+export function formatarTamanhoArquivo(bytes: number): string {
+	if (bytes < 1024) return `${bytes} B`;
+	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Extrai a extensão em maiúsculas (`PDF`, `DOCX`, etc.) para selos visuais. */
+export function extensaoArquivo(fileName: string): string {
+	const ponto = fileName.lastIndexOf(".");
+	if (ponto < 0 || ponto === fileName.length - 1) return "ARQ";
+	return fileName.slice(ponto + 1).toUpperCase();
+}
+
+/** Classifica como a prévia do anexo deve ser renderizada na aba Arquivos. */
+export function tipoPreviewAnexo(
+	item: Pick<TaskAttachmentItem, "file_name" | "mime_type">,
+): "image" | "pdf" | "document-text" | "other" {
+	const mime = item.mime_type.split(";")[0].trim().toLowerCase();
+	const ext = extensaoArquivo(item.file_name).toLowerCase();
+
+	if (
+		mime.startsWith("image/") ||
+		["png", "jpg", "jpeg", "webp", "gif"].includes(ext)
+	) {
+		return "image";
+	}
+
+	if (mime === "application/pdf" || ext === "pdf") {
+		return "pdf";
+	}
+
+	if (
+		mime === "text/plain" ||
+		mime === "text/csv" ||
+		mime ===
+			"application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
+		mime === "application/vnd.oasis.opendocument.text" ||
+		["txt", "csv", "docx", "odt"].includes(ext)
+	) {
+		return "document-text";
+	}
+
+	return "other";
+}
+
+/** Quebra linhas CSV simples (vírgula ou ponto-e-vírgula) para exibição em tabela. */
+export function parsearLinhasCsv(texto: string): string[][] {
+	const linhas = texto
+		.split(/\r?\n/)
+		.map((linha) => linha.trim())
+		.filter(Boolean);
+
+	if (linhas.length === 0) return [];
+
+	const separador =
+		(linhas[0].match(/;/g)?.length ?? 0) > (linhas[0].match(/,/g)?.length ?? 0)
+			? ";"
+			: ",";
+
+	return linhas.map((linha) =>
+		linha.split(separador).map((celula) => celula.replace(/^"|"$/g, "").trim()),
+	);
+}

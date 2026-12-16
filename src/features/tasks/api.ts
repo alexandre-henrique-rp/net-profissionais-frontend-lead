@@ -16,10 +16,12 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
-import { apiFetch } from "#/lib/api";
+import { apiDownload, apiFetch, saveDownloadedFile } from "#/lib/api";
 import {
 	moverCardNoBoard,
 	type TaskAccessItem,
+	type TaskAttachmentItem,
+	type TaskAttachmentTextPreview,
 	type TaskBoard,
 	type TaskBoardCard,
 	type TaskColumn,
@@ -367,6 +369,7 @@ export interface TaskDetail {
 	subtasks_done: number;
 	comments: TaskCommentItem[];
 	views: TaskViewItem[];
+	attachments?: TaskAttachmentItem[];
 }
 
 export const taskDetailQueryKey = (taskId: string) =>
@@ -793,4 +796,75 @@ export function useDeleteTaskReminder(taskId: string) {
 			});
 		},
 	});
+}
+
+// ------------------------------------------------------------------ arquivos
+
+/** `POST /tasks/:id/attachments` — envia um arquivo (multipart) para a tarefa. */
+export function useUploadTaskAttachment(taskId: string, pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (file: File) => {
+			const formData = new FormData();
+			formData.append("file", file);
+
+			return apiFetch<TaskAttachmentItem>(`/tasks/${taskId}/attachments`, {
+				method: "POST",
+				body: formData,
+			});
+		},
+		onSuccess: () => invalidateDetail(client, taskId, pageId),
+	});
+}
+
+/** `DELETE /tasks/:id/attachments/:attachmentId` — exclui um anexo da tarefa. */
+export function useDeleteTaskAttachment(taskId: string, pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (attachmentId: string) =>
+			apiFetch<{ deleted: true; id: string }>(
+				`/tasks/${taskId}/attachments/${attachmentId}`,
+				{ method: "DELETE" },
+			),
+		onSuccess: () => invalidateDetail(client, taskId, pageId),
+	});
+}
+
+/** `GET /tasks/:id/attachments/:attachmentId/download` — baixa o arquivo. */
+export async function downloadTaskAttachment(
+	taskId: string,
+	attachment: Pick<TaskAttachmentItem, "id" | "file_name">,
+): Promise<void> {
+	const downloaded = await apiDownload(
+		`/tasks/${taskId}/attachments/${attachment.id}/download`,
+		{ fallbackFilename: attachment.file_name },
+	);
+	saveDownloadedFile(downloaded);
+}
+
+/** `GET /tasks/:id/attachments/:attachmentId/preview` — obtém blob inline para imagem/PDF. */
+export async function fetchTaskAttachmentPreviewBlob(
+	taskId: string,
+	attachmentId: string,
+	fallbackFilename: string,
+): Promise<Blob> {
+	const downloaded = await apiDownload(
+		`/tasks/${taskId}/attachments/${attachmentId}/preview`,
+		{ fallbackFilename },
+	);
+	return downloaded.blob;
+}
+
+/** `GET /tasks/:id/attachments/:attachmentId/preview-text` — obtém prévia da 1ª página. */
+export async function fetchTaskAttachmentPreviewText(
+	taskId: string,
+	attachmentId: string,
+): Promise<TaskAttachmentTextPreview | null> {
+	const resposta = await apiFetch<{
+		preview: TaskAttachmentTextPreview | null;
+	}>(`/tasks/${taskId}/attachments/${attachmentId}/preview-text`);
+
+	return resposta.preview;
 }

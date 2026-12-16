@@ -10,12 +10,14 @@ import { useToast } from "#/components/ui/Toast";
 import { ApiError } from "#/lib/api";
 import { useSession } from "#/lib/session";
 import {
+	downloadTaskAttachment,
 	useAddTaskParticipant,
 	useCreateTaskComment,
 	useCreateTaskPageLabel,
 	useCreateTaskReminder,
 	useCreateTaskSubtask,
 	useDeleteTask,
+	useDeleteTaskAttachment,
 	useDeleteTaskComment,
 	useDeleteTaskPageLabel,
 	useDeleteTaskReminder,
@@ -34,8 +36,10 @@ import {
 	useUpdateTaskComment,
 	useUpdateTaskPageLabel,
 	useUpdateTaskSubtask,
+	useUploadTaskAttachment,
 } from "./api";
 import { dataHoraCurta, PRIORITY_LABEL, type TaskPriority } from "./data";
+import { TaskAttachmentsTab } from "./TaskAttachmentsTab";
 import { TaskCommentChat } from "./TaskCommentChat";
 import { TaskLabelPicker } from "./TaskLabelPicker";
 
@@ -98,13 +102,15 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const lembretes = useTaskReminders(id, aberto);
 	const criarLembrete = useCreateTaskReminder(id);
 	const removerLembrete = useDeleteTaskReminder(id);
+	const enviarAnexo = useUploadTaskAttachment(id, pageId);
+	const excluirAnexo = useDeleteTaskAttachment(id, pageId);
 	const registrarRef = useRef(registrarVisualizacao.mutate);
 	registrarRef.current = registrarVisualizacao.mutate;
 	const visualizadoRef = useRef<string | null>(null);
 
-	const [aba, setAba] = useState<"propriedades" | "subtarefas" | "comentarios">(
-		"propriedades",
-	);
+	const [aba, setAba] = useState<
+		"propriedades" | "subtarefas" | "comentarios" | "arquivos"
+	>("propriedades");
 	const [titulo, setTitulo] = useState("");
 	const [descricao, setDescricao] = useState("");
 	const [novaSubtarefa, setNovaSubtarefa] = useState("");
@@ -213,6 +219,15 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 		return session.operationalRole === "ADMIN" || authorId === session.userId;
 	}
 
+	function podeExcluirAnexo(authorId: string | null): boolean {
+		return (
+			session.operationalRole === "ADMIN" ||
+			authorId === session.userId ||
+			(tarefa?.created_by?.id !== undefined &&
+				tarefa.created_by.id === session.userId)
+		);
+	}
+
 	/** Confirma a exclusão: o painel fecha e o aviso oferece o "Desfazer". */
 	function confirmarExclusao() {
 		if (!tarefa) return;
@@ -307,6 +322,10 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 								{
 									value: "comentarios",
 									label: `Comentários (${tarefa.comments.length})`,
+								},
+								{
+									value: "arquivos",
+									label: `Arquivos (${(tarefa.attachments ?? []).length})`,
 								},
 							]}
 							value={aba}
@@ -822,6 +841,57 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 												),
 											),
 									});
+								}}
+							/>
+						) : null}
+
+						{aba === "arquivos" ? (
+							<TaskAttachmentsTab
+								taskId={tarefa.id}
+								attachments={tarefa.attachments ?? []}
+								uploading={enviarAnexo.isPending}
+								deleting={excluirAnexo.isPending}
+								canDelete={podeExcluirAnexo}
+								onUpload={(arquivos) => {
+									setFalha("");
+									void (async () => {
+										for (const arquivo of arquivos) {
+											try {
+												await enviarAnexo.mutateAsync(arquivo);
+											} catch (erro: unknown) {
+												setFalha(
+													mensagemDeErro(
+														erro,
+														"Não foi possível enviar o arquivo.",
+													),
+												);
+											}
+										}
+									})();
+								}}
+								onDelete={(attachmentId) => {
+									setFalha("");
+									excluirAnexo.mutate(attachmentId, {
+										onError: (erro: unknown) =>
+											setFalha(
+												mensagemDeErro(
+													erro,
+													"Não foi possível excluir o arquivo.",
+												),
+											),
+									});
+								}}
+								onDownload={(anexo) => {
+									setFalha("");
+									void downloadTaskAttachment(tarefa.id, anexo).catch(
+										(erro: unknown) =>
+											setFalha(
+												mensagemDeErro(
+													erro,
+													"Não foi possível baixar o arquivo.",
+												),
+											),
+									);
 								}}
 							/>
 						) : null}

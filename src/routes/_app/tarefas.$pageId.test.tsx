@@ -5,6 +5,7 @@ import {
 	installApiMock,
 	type MockHandler,
 	TASK_BOARD,
+	TASK_DETAIL,
 } from "#/test/apiMock";
 import { renderRoute } from "#/test/renderRoute";
 
@@ -1114,6 +1115,64 @@ describe("painel da tarefa", () => {
 					(chamada) =>
 						chamada.method === "POST" &&
 						chamada.path === "/tasks/task-1/restore",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("envia, pré-visualiza e exclui arquivos na aba Arquivos do detalhe da tarefa", async () => {
+		const anexosAtuais = [
+			{
+				id: "att-1",
+				file_name: "contrato.pdf",
+				mime_type: "application/pdf",
+				size_bytes: 2048,
+				author_id: "user-seller",
+				author_name: "Ana Vendedora",
+				created_at: "2026-12-16T00:10:00.000Z",
+			},
+		];
+
+		const { api, dialogo } = await abrirPainel(SESSAO_VENDEDOR, {
+			"GET /tasks/:id": () =>
+				envelope({ ...TASK_DETAIL, attachments: anexosAtuais }),
+		});
+
+		fireEvent.click(
+			within(dialogo).getByRole("tab", { name: /Arquivos \(1\)/ }),
+		);
+
+		const secao = within(dialogo).getByRole("region", { name: "Arquivos" });
+		expect(within(secao).getByText("contrato.pdf")).toBeInTheDocument();
+
+		const input = within(secao).getByLabelText("Selecionar arquivos");
+		const arquivo = new File(["conteudo"], "briefing.txt", {
+			type: "text/plain",
+		});
+		fireEvent.change(input, { target: { files: [arquivo] } });
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/task-1/attachments",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(
+			within(secao).getByRole("button", {
+				name: "Excluir arquivo contrato.pdf",
+			}),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/task-1/attachments/att-1",
 				),
 			).toBe(true),
 		);

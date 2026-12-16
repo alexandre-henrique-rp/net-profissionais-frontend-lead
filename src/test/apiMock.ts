@@ -985,6 +985,7 @@ export const TASK_DETAIL = {
 			last_viewed_at: "2026-12-15T09:00:00.000Z",
 		},
 	],
+	attachments: [],
 };
 
 /** Resultado da busca geral (`GET /search`). */
@@ -1386,6 +1387,42 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				task_id: "task-1",
 				label_id: params.labelId,
 			}),
+		"GET /tasks/:id/attachments": () => envelope(TASK_DETAIL.attachments),
+		"POST /tasks/:id/attachments": () => ({
+			status: 201,
+			...envelope({
+				id: "att-1",
+				file_name: "proposta.pdf",
+				mime_type: "application/pdf",
+				size_bytes: 2048,
+				author_id: "user-seller",
+				author_name: "Ana Vendedora",
+				created_at: "2026-12-16T00:10:00.000Z",
+			}),
+		}),
+		"GET /tasks/:id/attachments/:attachmentId/preview": () => ({
+			status: 200,
+			body: "preview",
+			headers: { "content-type": "application/octet-stream" },
+		}),
+		"GET /tasks/:id/attachments/:attachmentId/preview-text": () =>
+			envelope({
+				preview: {
+					kind: "text",
+					text: "Prévia da primeira página do documento.",
+					truncated: false,
+				},
+			}),
+		"GET /tasks/:id/attachments/:attachmentId/download": () => ({
+			status: 200,
+			body: "arquivo",
+			headers: {
+				"content-type": "application/octet-stream",
+				"content-disposition": 'attachment; filename="proposta.pdf"',
+			},
+		}),
+		"DELETE /tasks/:id/attachments/:attachmentId": ({ params }) =>
+			envelope({ deleted: true, id: params.attachmentId }),
 		"PATCH /tasks/pages/:id": ({ params, body }) =>
 			envelope({
 				...TASK_PAGES[0],
