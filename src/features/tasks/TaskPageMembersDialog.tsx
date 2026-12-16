@@ -1,6 +1,8 @@
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
+import { usersQueryOptions } from "#/features/users/api";
 import { ApiError } from "#/lib/api";
 import {
 	useAddTaskPageMembers,
@@ -18,8 +20,11 @@ export interface TaskPageMembersDialogProps {
 /**
  * Membros da página (Administrador).
  *
- * Só entra quem já tem acesso ao módulo Tarefas — a lista de quem pode entrar
- * vem de `GET /tasks/access`. Quem não é membro não abre o quadro.
+ * Pode entrar quem é pessoa ativa da corporação **e** tem acesso ao módulo
+ * Tarefas — o Administrador tem acesso implícito e por isso entra na lista
+ * mesmo sem linha em `TaskAccess`. É a mesma regra que o backend aplica ao
+ * adicionar: sem ela, a lista ficaria vazia numa corporação onde só o
+ * Administrador ainda não concedeu acesso a ninguém.
  */
 export function TaskPageMembersDialog({
 	pageId,
@@ -28,6 +33,10 @@ export function TaskPageMembersDialog({
 }: TaskPageMembersDialogProps) {
 	const membros = useTaskPageMembers(pageId, open);
 	const acesso = useTaskAccessList(open);
+	const colaboradores = useQuery({
+		...usersQueryOptions({ status: "ACTIVE", limit: 100 }),
+		enabled: open,
+	});
 	const adicionar = useAddTaskPageMembers(pageId);
 	const remover = useRemoveTaskPageMember(pageId);
 	const [selecionado, setSelecionado] = useState("");
@@ -35,8 +44,13 @@ export function TaskPageMembersDialog({
 
 	const lista = membros.data ?? [];
 	const idsMembros = new Set(lista.map((membro) => membro.user_id));
-	const disponiveis = (acesso.data ?? []).filter(
-		(pessoa) => !idsMembros.has(pessoa.user_id),
+	const idsComAcesso = new Set(
+		(acesso.data ?? []).map((pessoa) => pessoa.user_id),
+	);
+	const disponiveis = (colaboradores.data?.items ?? []).filter(
+		(pessoa) =>
+			(pessoa.operationalRole === "ADMIN" || idsComAcesso.has(pessoa.id)) &&
+			!idsMembros.has(pessoa.id),
 	);
 
 	function adicionarMembro() {
@@ -132,8 +146,8 @@ export function TaskPageMembersDialog({
 						>
 							<option value="">Escolha quem tem acesso…</option>
 							{disponiveis.map((pessoa) => (
-								<option key={pessoa.user_id} value={pessoa.user_id}>
-									{pessoa.name}
+								<option key={pessoa.id} value={pessoa.id}>
+									{pessoa.name} — {pessoa.email}
 								</option>
 							))}
 						</select>

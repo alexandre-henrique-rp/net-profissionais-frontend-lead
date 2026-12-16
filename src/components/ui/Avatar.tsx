@@ -1,6 +1,7 @@
-export type AvatarSize = "sm" | "md" | "lg";
+export type AvatarSize = "xs" | "sm" | "md" | "lg";
 
 const SIZES: Record<AvatarSize, string> = {
+	xs: "size-5 text-[9px]",
 	sm: "size-9 text-[13px]",
 	md: "size-9 text-[13px]",
 	lg: "size-11 text-[15px]",

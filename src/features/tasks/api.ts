@@ -303,6 +303,39 @@ export function useTaskAccessList(enabled = true) {
 	});
 }
 
+/** `POST /tasks/access` — concede acesso ao módulo (Administrador). */
+export function useGrantTaskAccess() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (userId: string) =>
+			apiFetch<TaskAccessItem>("/tasks/access", {
+				method: "POST",
+				body: { user_id: userId },
+			}),
+		onSuccess: () =>
+			client.invalidateQueries({ queryKey: taskAccessListQueryKey }),
+	});
+}
+
+/** `DELETE /tasks/access/:userId` — revoga o acesso e os vínculos de membro. */
+export function useRevokeTaskAccess() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (userId: string) =>
+			apiFetch<{
+				deleted: true;
+				user_id: string;
+				memberships_removed: number;
+			}>(`/tasks/access/${userId}`, { method: "DELETE" }),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: taskAccessListQueryKey });
+			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+		},
+	});
+}
+
 // ------------------------------------------------------------------- painel
 
 /** Subtarefa como o painel a exibe. */
@@ -528,8 +561,35 @@ export function useCreateTaskPageLabel(pageId: string) {
 	});
 }
 
+/** `PATCH /tasks/labels/:id` — renomeia ou troca a cor da etiqueta. */
+export function useUpdateTaskPageLabel(pageId: string, taskId?: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: { id: string; name?: string; color_hex?: string }) => {
+			const { id, ...body } = input;
+
+			return apiFetch<TaskLabelItem>(`/tasks/labels/${id}`, {
+				method: "PATCH",
+				body,
+			});
+		},
+		onSuccess: () => {
+			void client.invalidateQueries({
+				queryKey: taskPageLabelsQueryKey(pageId),
+			});
+			void client.invalidateQueries({ queryKey: taskBoardQueryKey(pageId) });
+			if (taskId) {
+				void client.invalidateQueries({
+					queryKey: taskDetailQueryKey(taskId),
+				});
+			}
+		},
+	});
+}
+
 /** `DELETE /tasks/labels/:id` — os vínculos com as tarefas vão junto. */
-export function useDeleteTaskPageLabel(pageId: string) {
+export function useDeleteTaskPageLabel(pageId: string, taskId?: string) {
 	const client = useQueryClient();
 
 	return useMutation({
@@ -542,6 +602,11 @@ export function useDeleteTaskPageLabel(pageId: string) {
 				queryKey: taskPageLabelsQueryKey(pageId),
 			});
 			void client.invalidateQueries({ queryKey: taskBoardQueryKey(pageId) });
+			if (taskId) {
+				void client.invalidateQueries({
+					queryKey: taskDetailQueryKey(taskId),
+				});
+			}
 		},
 	});
 }

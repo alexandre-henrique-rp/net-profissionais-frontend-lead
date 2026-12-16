@@ -14,7 +14,7 @@ import {
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import type { CSSProperties, FormEvent } from "react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
@@ -33,6 +33,7 @@ import {
 	useUpdateTaskColumn,
 } from "./api";
 import {
+	corTextoEtiqueta,
 	envolvidos,
 	formatarDataCurta,
 	PRIORITY_CLASS,
@@ -681,6 +682,32 @@ function TaskCardView({
 		: {};
 	const pessoas = envolvidos(tarefa);
 	const vencimento = formatarDataCurta(tarefa.due_at);
+	const inicioPonteiro = useRef<{ x: number; y: number } | null>(null);
+	const colunaConcluida = colunas.find((coluna) => coluna.is_done);
+	const concluida = tarefa.completed_at !== null;
+	const percentual =
+		tarefa.subtasks_total > 0
+			? Math.min(
+					100,
+					Math.round((tarefa.subtasks_done / tarefa.subtasks_total) * 100),
+				)
+			: 0;
+
+	// Marcar conclusão move o card para a coluna de concluído (e volta para a
+	// primeira coluna em aberto ao desmarcar) — o mesmo caminho do arrasto.
+	function alternarConclusao() {
+		if (!colunaConcluida) return;
+
+		const alvo = concluida
+			? colunas.find((coluna) => !coluna.is_done)
+			: colunaConcluida;
+
+		if (!alvo) return;
+
+		const posicao = alvo.tasks.filter((item) => item.id !== tarefa.id).length;
+
+		onMover(tarefa.id, alvo.id, posicao);
+	}
 
 	return (
 		<div
@@ -691,36 +718,78 @@ function TaskCardView({
 			className="mb-2 last:mb-0"
 		>
 			<Card
-				className={`p-3 shadow-xs transition-all hover:shadow-sm ${
+				className={`relative cursor-pointer p-3 shadow-xs transition-all hover:shadow-sm ${
 					isDragging ? "opacity-50 ring-2 ring-accent-500" : ""
 				}`}
 			>
-				<button
-					type="button"
-					onClick={() => onOpenTask?.(tarefa.id)}
-					aria-label={`Abrir ${tarefa.title}`}
-					className="block w-full touch-manipulation text-left"
-				>
-					<p className="text-[13px] font-bold leading-tight text-ink-strong">
-						{tarefa.title}
-					</p>
+				<div className="flex items-start gap-2">
+					<label
+						onPointerDown={(event) => event.stopPropagation()}
+						className="relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center"
+					>
+						<input
+							type="checkbox"
+							checked={concluida}
+							disabled={!colunaConcluida}
+							aria-label={`Marcar ${tarefa.title} como concluída`}
+							onChange={alternarConclusao}
+							className="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-line-strong bg-surface transition-colors checked:border-success-500 checked:bg-success-500 disabled:cursor-not-allowed disabled:opacity-40"
+						/>
+						<span
+							aria-hidden
+							className="pointer-events-none absolute text-[10px] font-black text-white opacity-0 peer-checked:opacity-100"
+						>
+							✓
+						</span>
+					</label>
 
-					{tarefa.description ? (
-						<p className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
-							{tarefa.description}
+					{/* O botão do título cobre o card inteiro: um clique em qualquer
+					    ponto abre a tarefa, sem transformar o card num elemento
+					    interativo aninhado. */}
+					<button
+						type="button"
+						onPointerDown={(event) => {
+							inicioPonteiro.current = { x: event.clientX, y: event.clientY };
+						}}
+						onClick={(event) => {
+							const inicio = inicioPonteiro.current;
+
+							// Arrastar o card não abre a tarefa: só o clique parado abre.
+							if (
+								inicio &&
+								Math.hypot(event.clientX - inicio.x, event.clientY - inicio.y) >
+									6
+							) {
+								return;
+							}
+
+							onOpenTask?.(tarefa.id);
+						}}
+						aria-label={`Abrir ${tarefa.title}`}
+						className="block min-w-0 flex-1 touch-manipulation text-left after:absolute after:inset-0 after:content-[]"
+					>
+						<p className="text-[13px] font-bold leading-tight text-ink-strong">
+							{tarefa.title}
 						</p>
-					) : null}
-				</button>
+
+						{tarefa.description ? (
+							<p className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
+								{tarefa.description}
+							</p>
+						) : null}
+					</button>
+				</div>
 
 				{tarefa.labels.length > 0 ? (
 					<div className="mt-2 flex flex-wrap gap-1">
 						{tarefa.labels.map((etiqueta) => (
 							<span
 								key={etiqueta.id}
-								className="rounded-sm px-1.5 py-0.5 text-[10px] font-bold"
+								title={etiqueta.name}
+								className="max-w-[160px] truncate rounded-full px-2 py-0.5 text-[10px] font-bold"
 								style={{
-									backgroundColor: `${etiqueta.color_hex}22`,
-									color: etiqueta.color_hex,
+									backgroundColor: etiqueta.color_hex,
+									color: corTextoEtiqueta(etiqueta.color_hex),
 								}}
 							>
 								{etiqueta.name}
@@ -731,14 +800,21 @@ function TaskCardView({
 
 				{tarefa.subtasks_total > 0 ? (
 					<div className="mt-2">
+						<div className="flex items-baseline justify-between gap-2 text-[11px]">
+							<span className="font-bold text-ink-strong">
+								{percentual}% Completados
+							</span>
+							<span className="font-semibold text-ink-muted">
+								{tarefa.subtasks_done}/{tarefa.subtasks_total} subtarefas
+							</span>
+						</div>
 						<ProgressBar
+							className="mt-1"
+							tone="success"
 							value={tarefa.subtasks_done}
 							max={tarefa.subtasks_total}
 							label={`${tarefa.subtasks_done} de ${tarefa.subtasks_total} subtarefas concluídas`}
 						/>
-						<p className="mt-1 text-[10px] font-semibold text-ink-muted">
-							{tarefa.subtasks_done}/{tarefa.subtasks_total} subtarefas
-						</p>
 					</div>
 				) : null}
 
@@ -747,23 +823,20 @@ function TaskCardView({
 						⚑ {PRIORITY_LABEL[tarefa.priority]}
 					</span>
 					{vencimento ? <span>📅 {vencimento}</span> : null}
-					<span className="ml-auto flex items-center gap-2">
-						{tarefa.subtasks_total > 0 ? (
-							<span>
-								☑ {tarefa.subtasks_done}/{tarefa.subtasks_total}
-							</span>
-						) : null}
-						{tarefa.comments_total > 0 ? (
-							<span>💬 {tarefa.comments_total}</span>
-						) : null}
-					</span>
+					{tarefa.comments_total > 0 ? (
+						<span className="ml-auto">💬 {tarefa.comments_total}</span>
+					) : null}
 				</div>
 
 				{pessoas.length > 0 ? (
-					<div className="mt-2 flex items-center gap-1">
+					<div className="mt-2 flex flex-wrap items-center gap-1">
 						{pessoas.slice(0, 3).map((pessoa) => (
-							<span key={pessoa.id} title={pessoa.name}>
-								<Avatar name={pessoa.name} size="sm" />
+							<span
+								key={pessoa.id}
+								className="flex max-w-full items-center gap-1 rounded-full border border-line bg-canvas py-0.5 pl-0.5 pr-2 text-[10px] font-semibold text-ink"
+							>
+								<Avatar name={pessoa.name} size="xs" />
+								<span className="truncate">{pessoa.name}</span>
 							</span>
 						))}
 						{pessoas.length > 3 ? (
@@ -773,36 +846,6 @@ function TaskCardView({
 						) : null}
 					</div>
 				) : null}
-
-				<label className="mt-2 block">
-					<span className="sr-only">
-						Mover {tarefa.title} para outra coluna
-					</span>
-					<select
-						aria-label={`Mover ${tarefa.title} para outra coluna`}
-						value=""
-						onPointerDown={(event) => event.stopPropagation()}
-						onChange={(event) => {
-							const colunaId = event.target.value;
-
-							if (!colunaId) return;
-
-							const alvo = colunas.find((coluna) => coluna.id === colunaId);
-
-							onMover(tarefa.id, colunaId, alvo ? alvo.tasks.length : 0);
-						}}
-						className="h-10 w-full rounded-md border border-line-strong bg-canvas px-2 text-[11px] font-semibold text-ink sm:h-8"
-					>
-						<option value="">Mover para…</option>
-						{colunas
-							.filter((coluna) => coluna.id !== tarefa.column_id)
-							.map((coluna) => (
-								<option key={coluna.id} value={coluna.id}>
-									{coluna.name}
-								</option>
-							))}
-					</select>
-				</label>
 			</Card>
 		</div>
 	);

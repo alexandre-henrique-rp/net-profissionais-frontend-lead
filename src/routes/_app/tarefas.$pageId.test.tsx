@@ -11,11 +11,13 @@ import { renderRoute } from "#/test/renderRoute";
 const { sessaoAtual } = vi.hoisted(() => ({
 	sessaoAtual: {
 		value: {
+			userId: "user-seller",
 			name: "Ana Vendedora",
 			email: "ana@netprofissional.com.br",
 			role: "USUARIO",
 			operationalRole: "VENDEDOR",
 		} as {
+			userId: string;
 			name: string;
 			email: string;
 			role: "ADMIN" | "USUARIO";
@@ -35,6 +37,7 @@ vi.mock("#/lib/session", async (importOriginal) => {
 });
 
 const SESSAO_VENDEDOR = {
+	userId: "user-seller",
 	name: "Ana Vendedora",
 	email: "ana@netprofissional.com.br",
 	role: "USUARIO" as const,
@@ -42,6 +45,7 @@ const SESSAO_VENDEDOR = {
 };
 
 const SESSAO_ADMIN = {
+	userId: "user-admin",
 	name: "Alexandre Henrique",
 	email: "carlos.admin@netprofissional.com.br",
 	role: "ADMIN" as const,
@@ -239,7 +243,7 @@ describe("quadro de tarefas", () => {
 		);
 	});
 
-	it("@spec:AC-377 move o card na hora e o devolve quando o servidor recusa", async () => {
+	it("@spec:AC-377 marcar conclusão move o card para a coluna de concluído e o devolve quando o servidor recusa", async () => {
 		comAcesso({
 			"PATCH /tasks/:id": async () => {
 				await new Promise((resolve) => setTimeout(resolve, 80));
@@ -258,17 +262,24 @@ describe("quadro de tarefas", () => {
 		renderRoute("/tarefas/task-page-1");
 
 		const origem = await screen.findByRole("region", { name: "A fazer" });
-		const destino = screen.getByRole("region", { name: "Fazendo" });
+		const destino = screen.getByRole("region", { name: "Concluído" });
 
-		fireEvent.change(
-			within(origem).getByLabelText("Mover Enviar proposta para outra coluna"),
-			{ target: { value: "task-col-2" } },
+		fireEvent.click(
+			within(origem).getByLabelText("Marcar Enviar proposta como concluída"),
 		);
 
-		// Otimista: o card já está na coluna de destino.
+		// Otimista: a tarefa sai da origem e passa a contar como concluída.
 		await waitFor(() =>
-			expect(within(destino).getByText("Enviar proposta")).toBeInTheDocument(),
+			expect(
+				within(origem).queryByText("Enviar proposta"),
+			).not.toBeInTheDocument(),
 		);
+		expect(
+			within(destino).getByRole("button", {
+				name: "Ver 2 tarefas concluídas",
+			}),
+		).toBeInTheDocument();
+
 		// Rollback: o servidor recusou e o card voltou para a origem.
 		await waitFor(() =>
 			expect(within(origem).getByText("Enviar proposta")).toBeInTheDocument(),
@@ -278,26 +289,41 @@ describe("quadro de tarefas", () => {
 		);
 	});
 
-	it("@spec:AC-378 o card mostra título, descrição, envolvidos, etiquetas, contadores e progresso", async () => {
+	it("@spec:AC-378 o card mostra título, etiquetas, progresso, envolvidos com nome e comentários", async () => {
 		comAcesso();
 		definirSessao(SESSAO_VENDEDOR);
 
 		renderRoute("/tarefas/task-page-1");
 
-		expect(await screen.findByText("Enviar proposta")).toBeInTheDocument();
+		const abrir = await screen.findByRole("button", {
+			name: "Abrir Enviar proposta",
+		});
+		const card = abrir.closest(".rounded-lg");
+
+		expect(card).not.toBeNull();
+
+		const dentro = within(card as HTMLElement);
+
 		expect(
-			screen.getByText("Apresentação da proposta comercial para o cliente"),
+			dentro.getByText("Apresentação da proposta comercial para o cliente"),
 		).toBeInTheDocument();
-		expect(screen.getByText("Urgente")).toBeInTheDocument();
-		expect(screen.getByTitle("Ana Vendedora")).toBeInTheDocument();
-		expect(screen.getByTitle("Carlos Dias")).toBeInTheDocument();
-		expect(screen.getByText(/☑ 1\/3/)).toBeInTheDocument();
-		expect(screen.getByText(/💬 2/)).toBeInTheDocument();
+		expect(dentro.getByText("Urgente")).toBeInTheDocument();
+		// A barra segue o formato pedido: "X% Completados" + "n/m subtarefas".
+		expect(dentro.getByText("33% Completados")).toBeInTheDocument();
+		expect(dentro.getByText("1/3 subtarefas")).toBeInTheDocument();
 		expect(
-			screen.getByRole("progressbar", {
+			dentro.getByRole("progressbar", {
 				name: "1 de 3 subtarefas concluídas",
 			}),
 		).toBeInTheDocument();
+		// Responsável e participante aparecem com o nome visível.
+		expect(dentro.getByText("Ana Vendedora")).toBeInTheDocument();
+		expect(dentro.getByText("Carlos Dias")).toBeInTheDocument();
+		expect(dentro.getByText(/💬 2/)).toBeInTheDocument();
+		// Sem seletor de mover.
+		expect(
+			screen.queryByLabelText(/para outra coluna/),
+		).not.toBeInTheDocument();
 		// Só o card com subtarefa tem barra de progresso.
 		expect(screen.getAllByRole("progressbar")).toHaveLength(1);
 	});
@@ -338,8 +364,9 @@ describe("quadro de tarefas", () => {
 		expect(
 			await within(dialogo).findByText("Ana Vendedora"),
 		).toBeInTheDocument();
-		// A lista de quem pode entrar vem de `GET /tasks/access`.
-		await within(dialogo).findByRole("option", { name: "Mariana Costa" });
+		// A lista de quem pode entrar vem de `GET /tasks/access` e dos
+		// Administradores, que têm acesso implícito.
+		await within(dialogo).findByRole("option", { name: /Mariana Costa/ });
 
 		fireEvent.click(
 			within(dialogo).getByRole("button", {
@@ -371,6 +398,96 @@ describe("quadro de tarefas", () => {
 				),
 			).toBe(true),
 		);
+	});
+
+	it("@spec:AC-430 o seletor de membros lista quem pode entrar, sem quem já é membro", async () => {
+		comAcesso();
+		definirSessao(SESSAO_ADMIN);
+
+		renderRoute("/tarefas/task-page-1");
+
+		fireEvent.click(await screen.findByRole("button", { name: "Membros" }));
+
+		const dialogo = await screen.findByRole("dialog");
+
+		// Quem tem acesso ao módulo e o Administrador (acesso implícito).
+		await within(dialogo).findByRole("option", { name: /Mariana Costa/ });
+		expect(
+			within(dialogo).getByRole("option", { name: /Alexandre Henrique/ }),
+		).toBeInTheDocument();
+		// Quem já é membro da página não entra no seletor.
+		expect(
+			within(dialogo).queryByRole("option", { name: /Ana Vendedora/ }),
+		).not.toBeInTheDocument();
+		// Quem está pendente ou bloqueado não pode receber acesso.
+		expect(
+			within(dialogo).queryByRole("option", { name: /Juliana Prado/ }),
+		).not.toBeInTheDocument();
+	});
+
+	it("@spec:AC-431 um clique em qualquer ponto do card abre a tarefa", async () => {
+		comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1");
+
+		const abrir = await screen.findByRole("button", {
+			name: "Abrir Enviar proposta",
+		});
+
+		// O botão do título cobre o card inteiro: qualquer clique dentro do card
+		// cai nele, sem transformar o card num segundo elemento interativo.
+		expect(abrir.className).toContain("after:absolute");
+		expect(abrir.className).toContain("after:inset-0");
+
+		fireEvent.click(abrir);
+
+		expect(await screen.findByRole("dialog")).toBeInTheDocument();
+	});
+
+	it("@spec:AC-434 desmarcar devolve a tarefa para uma coluna em aberto", async () => {
+		const api = comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1");
+
+		// As concluídas ficam recolhidas atrás do rodapé da coluna.
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Ver 1 tarefa concluída" }),
+		);
+
+		fireEvent.click(
+			screen.getByLabelText("Marcar Contrato assinado como concluída"),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-3" &&
+						(chamada.body as { column_id?: string }).column_id === "task-col-1",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-435 o card não tem seletor de mover e continua arrastável", async () => {
+		comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1");
+
+		const abrir = await screen.findByRole("button", {
+			name: "Abrir Enviar proposta",
+		});
+
+		expect(
+			screen.queryByLabelText(/para outra coluna/),
+		).not.toBeInTheDocument();
+		expect(screen.queryByRole("option")).not.toBeInTheDocument();
+		// O card continua com a alça de arrasto do dnd-kit.
+		expect(abrir.closest("[aria-roledescription='sortable']")).not.toBeNull();
 	});
 
 	it("@spec:AC-380 quem não é membro não abre o quadro e não vê o botão de membros", async () => {
@@ -435,6 +552,54 @@ describe("painel da tarefa", () => {
 		return { api, dialogo };
 	}
 
+	it("@spec:AC-432 as subtarefas ficam numa aba própria, como os comentários", async () => {
+		const { dialogo } = await abrirPainel();
+
+		expect(
+			within(dialogo).getByRole("tab", { name: /Subtarefas \(2\)/ }),
+		).toBeInTheDocument();
+		expect(
+			within(dialogo).getByRole("tab", { name: /Comentários \(2\)/ }),
+		).toBeInTheDocument();
+		// Fora da aba, as subtarefas não aparecem.
+		expect(
+			within(dialogo).queryByRole("region", { name: "Subtarefas" }),
+		).not.toBeInTheDocument();
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Subtarefas/ }));
+
+		expect(
+			within(dialogo).getByRole("region", { name: "Subtarefas" }),
+		).toBeInTheDocument();
+	});
+
+	it("@spec:AC-433 os comentários aparecem como conversa", async () => {
+		const { dialogo } = await abrirPainel(SESSAO_VENDEDOR);
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Comentários/ }));
+
+		const comentarios = within(dialogo).getByRole("region", {
+			name: "Comentários",
+		});
+
+		// A minha mensagem fica à direita; a das outras pessoas, à esquerda.
+		const minha = within(comentarios)
+			.getByText("Cliente pediu para revisar os valores.")
+			.closest("div");
+		const outra = within(comentarios)
+			.getByText("Revisei e está ok.")
+			.closest("div");
+
+		expect(minha?.className).toContain("self-end");
+		expect(outra?.className).toContain("self-start");
+		// A conversa mantém autor, hora e o campo de escrever.
+		expect(within(comentarios).getByText("Ana Vendedora")).toBeInTheDocument();
+		expect(within(comentarios).getByText("10:00")).toBeInTheDocument();
+		expect(
+			within(comentarios).getByLabelText("Novo comentário"),
+		).toBeInTheDocument();
+	});
+
 	it("@spec:AC-381 a tarefa completa chega com subtarefas, etiquetas e progresso", async () => {
 		const { dialogo } = await abrirPainel();
 
@@ -450,6 +615,9 @@ describe("painel da tarefa", () => {
 		expect(within(dialogo).getByLabelText("Descrição")).toHaveValue(
 			"Apresentação da proposta comercial para o cliente",
 		);
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Subtarefas/ }));
+
 		expect(within(dialogo).getByText("Revisar valores")).toBeInTheDocument();
 		expect(within(dialogo).getByText("Anexar cronograma")).toBeInTheDocument();
 		expect(
@@ -457,6 +625,17 @@ describe("painel da tarefa", () => {
 				name: "1 de 2 subtarefas concluídas",
 			}),
 		).toBeInTheDocument();
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Propriedades/ }));
+
+		const marcadores = within(dialogo).getByRole("region", {
+			name: "Marcadores",
+		});
+		expect(within(marcadores).getByText("Urgente")).toBeInTheDocument();
+
+		fireEvent.click(
+			within(marcadores).getByRole("button", { name: "Adicionar Marcadores" }),
+		);
 		expect(within(dialogo).getByLabelText("Etiqueta Urgente")).toBeChecked();
 	});
 
@@ -511,6 +690,8 @@ describe("painel da tarefa", () => {
 
 	it("@spec:AC-383 cria, conclui, reordena e exclui subtarefa", async () => {
 		const { api, dialogo } = await abrirPainel();
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Subtarefas/ }));
 
 		const nova = within(dialogo).getByLabelText("Nova subtarefa");
 		fireEvent.change(nova, { target: { value: "Ligar para o cliente" } });
@@ -574,11 +755,17 @@ describe("painel da tarefa", () => {
 	it("@spec:AC-384 cria etiqueta na página, vincula, desvincula e exclui", async () => {
 		const { api, dialogo } = await abrirPainel();
 
+		fireEvent.click(
+			within(dialogo).getByRole("button", { name: "Adicionar Marcadores" }),
+		);
+		fireEvent.click(
+			within(dialogo).getByRole("button", { name: /Criar um novo Marcador/ }),
+		);
 		fireEvent.change(within(dialogo).getByLabelText("Nova etiqueta"), {
 			target: { value: "Crítico" },
 		});
 		fireEvent.click(
-			within(dialogo).getByRole("button", { name: "Criar etiqueta" }),
+			within(dialogo).getByRole("button", { name: "Criar marcador" }),
 		);
 
 		await waitFor(() =>
@@ -587,6 +774,16 @@ describe("painel da tarefa", () => {
 					(chamada) =>
 						chamada.method === "POST" &&
 						chamada.path === "/tasks/pages/task-page-1/labels",
+				),
+			).toBe(true),
+		);
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/task-1/labels" &&
+						(chamada.body as { label_id?: string }).label_id === "label-3",
 				),
 			).toBe(true),
 		);
@@ -616,6 +813,26 @@ describe("painel da tarefa", () => {
 			).toBe(true),
 		);
 
+		fireEvent.click(within(dialogo).getByLabelText("Editar etiqueta Revisão"));
+		fireEvent.change(
+			within(dialogo).getByLabelText("Editar nome do marcador"),
+			{
+				target: { value: "Revisão final" },
+			},
+		);
+		fireEvent.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/labels/label-2",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(within(dialogo).getByLabelText("Editar etiqueta Revisão"));
 		fireEvent.click(within(dialogo).getByLabelText("Excluir etiqueta Revisão"));
 
 		await waitFor(() =>

@@ -31,6 +31,7 @@ import {
 	useUnlinkTaskLabel,
 	useUpdateTask,
 	useUpdateTaskComment,
+	useUpdateTaskPageLabel,
 	useUpdateTaskSubtask,
 } from "./api";
 import {
@@ -40,6 +41,7 @@ import {
 	PRIORITY_LABEL,
 	type TaskPriority,
 } from "./data";
+import { TaskLabelPicker } from "./TaskLabelPicker";
 
 export interface TaskDrawerProps {
 	/** Tarefa aberta; `null` fecha o painel. */
@@ -49,16 +51,6 @@ export interface TaskDrawerProps {
 }
 
 const PRIORIDADES: TaskPriority[] = ["BAIXA", "NORMAL", "ALTA", "URGENTE"];
-
-const CORES = [
-	"#ef4444",
-	"#f97316",
-	"#eab308",
-	"#10b981",
-	"#2563eb",
-	"#7c3aed",
-	"#64748b",
-];
 
 function mensagemDeErro(erro: unknown, padrao: string): string {
 	return erro instanceof ApiError ? erro.message : padrao;
@@ -101,7 +93,8 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const vincularEtiqueta = useLinkTaskLabel(id, pageId);
 	const desvincularEtiqueta = useUnlinkTaskLabel(id, pageId);
 	const criarEtiqueta = useCreateTaskPageLabel(pageId);
-	const excluirEtiqueta = useDeleteTaskPageLabel(pageId);
+	const atualizarEtiqueta = useUpdateTaskPageLabel(pageId, id);
+	const excluirEtiqueta = useDeleteTaskPageLabel(pageId, id);
 	const criarComentario = useCreateTaskComment(id);
 	const atualizarComentario = useUpdateTaskComment(id);
 	const excluirComentario = useDeleteTaskComment(id);
@@ -113,25 +106,34 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	registrarRef.current = registrarVisualizacao.mutate;
 	const visualizadoRef = useRef<string | null>(null);
 
-	const [aba, setAba] = useState<"propriedades" | "comentarios">(
+	const [aba, setAba] = useState<"propriedades" | "subtarefas" | "comentarios">(
 		"propriedades",
 	);
 	const [titulo, setTitulo] = useState("");
 	const [descricao, setDescricao] = useState("");
 	const [novaSubtarefa, setNovaSubtarefa] = useState("");
 	const [novoParticipante, setNovoParticipante] = useState("");
-	const [novaEtiqueta, setNovaEtiqueta] = useState("");
-	const [corEtiqueta, setCorEtiqueta] = useState(CORES[0]);
 	const [novoComentario, setNovoComentario] = useState("");
 	const [novoLembrete, setNovoLembrete] = useState("");
 	const [editando, setEditando] = useState<{
 		id: string;
 		texto: string;
 	} | null>(null);
+	const listaRef = useRef<HTMLDivElement>(null);
 	const [falha, setFalha] = useState("");
 	const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
 	const tarefa = detalhe.data;
+
+	// Chat: a conversa abre na última mensagem, como num mensageiro.
+	useEffect(() => {
+		if (aba !== "comentarios") return;
+
+		const lista = listaRef.current;
+		const ultima = tarefa?.comments.at(-1)?.id;
+
+		if (lista && ultima !== undefined) lista.scrollTop = lista.scrollHeight;
+	}, [aba, tarefa?.comments]);
 
 	// Abrir o painel registra a visualização uma vez por abertura.
 	useEffect(() => {
@@ -216,28 +218,9 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 		);
 	}
 
-	function criarNovaEtiqueta(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-
-		const limpo = novaEtiqueta.trim();
-
-		if (limpo === "") return;
-
-		setFalha("");
-		criarEtiqueta.mutate(
-			{ name: limpo, color_hex: corEtiqueta },
-			{
-				onSuccess: () => setNovaEtiqueta(""),
-				onError: (erro: unknown) =>
-					setFalha(mensagemDeErro(erro, "Não foi possível criar a etiqueta.")),
-			},
-		);
-	}
-
 	const idsParticipantes = new Set(
 		(tarefa?.participants ?? []).map((participante) => participante.id),
 	);
-	const idsEtiquetas = new Set((tarefa?.labels ?? []).map((item) => item.id));
 	const disponiveis = (membros.data ?? []).filter(
 		(membro) => !idsParticipantes.has(membro.user_id),
 	);
@@ -381,6 +364,10 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 						<Tabs
 							items={[
 								{ value: "propriedades", label: "Propriedades" },
+								{
+									value: "subtarefas",
+									label: `Subtarefas (${tarefa.subtasks.length})`,
+								},
 								{
 									value: "comentarios",
 									label: `Comentários (${tarefa.comments.length})`,
@@ -572,246 +559,78 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 									</div>
 								</section>
 
-								<section aria-label="Etiquetas" className="flex flex-col gap-2">
-									<h3 className="text-[12px] font-bold text-ink-strong">
-										Etiquetas
-									</h3>
-
-									<ul className="flex flex-col gap-1">
-										{(etiquetas.data ?? []).map((etiqueta) => {
-											const vinculada = idsEtiquetas.has(etiqueta.id);
-
-											return (
-												<li
-													key={etiqueta.id}
-													className="flex items-center gap-2 rounded-md border border-line px-3 py-2"
-												>
-													<input
-														type="checkbox"
-														aria-label={`Etiqueta ${etiqueta.name}`}
-														checked={vinculada}
-														onChange={(event) => {
-															setFalha("");
-															const acao = event.target.checked
-																? vincularEtiqueta
-																: desvincularEtiqueta;
-
-															acao.mutate(etiqueta.id, {
-																onError: (erro: unknown) =>
-																	setFalha(
-																		mensagemDeErro(
-																			erro,
-																			"Não foi possível mudar a etiqueta.",
-																		),
-																	),
-															});
-														}}
-													/>
-													<span
-														className="rounded-sm px-1.5 py-0.5 text-[11px] font-bold"
-														style={{
-															backgroundColor: `${etiqueta.color_hex}22`,
-															color: etiqueta.color_hex,
-														}}
-													>
-														{etiqueta.name}
-													</span>
-													<button
-														type="button"
-														aria-label={`Excluir etiqueta ${etiqueta.name}`}
-														onClick={() => {
-															setFalha("");
-															excluirEtiqueta.mutate(etiqueta.id, {
-																onError: (erro: unknown) =>
-																	setFalha(
-																		mensagemDeErro(
-																			erro,
-																			"Não foi possível excluir a etiqueta.",
-																		),
-																	),
-															});
-														}}
-														className="ml-auto text-xs font-semibold text-ink-muted hover:text-brand-600"
-													>
-														Excluir
-													</button>
-												</li>
-											);
-										})}
-										{etiquetas.isSuccess &&
-										(etiquetas.data ?? []).length === 0 ? (
-											<li className="text-xs text-ink-muted">
-												Nenhuma etiqueta nesta página.
-											</li>
-										) : null}
-									</ul>
-
-									<form
-										onSubmit={criarNovaEtiqueta}
-										className="flex items-end gap-2"
-									>
-										<div className="min-w-0 flex-1">
-											<label htmlFor="nova-etiqueta" className="sr-only">
-												Nova etiqueta
-											</label>
-											<TextInput
-												id="nova-etiqueta"
-												value={novaEtiqueta}
-												onChange={(event) =>
-													setNovaEtiqueta(event.target.value)
-												}
-												aria-label="Nova etiqueta"
-												placeholder="Criar um novo marcador"
-												maxLength={40}
-											/>
-										</div>
-										<label className="block">
-											<span className="sr-only">Cor da etiqueta</span>
-											<select
-												aria-label="Cor da etiqueta"
-												value={corEtiqueta}
-												onChange={(event) => setCorEtiqueta(event.target.value)}
-												className="h-11 rounded-md border border-line-strong bg-canvas px-2 text-[13px] font-semibold text-ink-strong"
-											>
-												{CORES.map((cor) => (
-													<option key={cor} value={cor}>
-														{cor}
-													</option>
-												))}
-											</select>
-										</label>
-										<Button type="submit">Criar etiqueta</Button>
-									</form>
-								</section>
-
-								<section
-									aria-label="Subtarefas"
-									className="flex flex-col gap-2"
-								>
-									<h3 className="text-[12px] font-bold text-ink-strong">
-										Subtarefas
-									</h3>
-
-									{tarefa.subtasks_total > 0 ? (
-										<div>
-											<ProgressBar
-												value={tarefa.subtasks_done}
-												max={tarefa.subtasks_total}
-												label={`${tarefa.subtasks_done} de ${tarefa.subtasks_total} subtarefas concluídas`}
-											/>
-											<p className="mt-1 text-[11px] font-semibold text-ink-muted">
-												{tarefa.subtasks_done}/{tarefa.subtasks_total}{" "}
-												concluídas
-											</p>
-										</div>
-									) : null}
-
-									<ul className="flex flex-col gap-1">
-										{tarefa.subtasks.map((subtarefa, indice) => (
-											<li
-												key={subtarefa.id}
-												className="flex items-center gap-2 rounded-md border border-line px-3 py-2"
-											>
-												<input
-													type="checkbox"
-													aria-label={`Concluir ${subtarefa.title}`}
-													checked={subtarefa.completed}
-													onChange={(event) => {
-														setFalha("");
-														atualizarSubtarefa.mutate(
-															{
-																id: subtarefa.id,
-																completed: event.target.checked,
-															},
-															{
-																onError: (erro: unknown) =>
-																	setFalha(
-																		mensagemDeErro(
-																			erro,
-																			"Não foi possível concluir a subtarefa.",
-																		),
-																	),
-															},
-														);
-													}}
-												/>
-												<span
-													className={`min-w-0 flex-1 truncate text-[13px] ${
-														subtarefa.completed
-															? "text-ink-muted line-through"
-															: "font-semibold text-ink-strong"
-													}`}
-												>
-													{subtarefa.title}
-												</span>
-												<button
-													type="button"
-													aria-label={`Subir ${subtarefa.title}`}
-													disabled={indice === 0}
-													onClick={() => moverSubtarefa(indice, -1)}
-													className="text-xs font-bold text-ink-muted hover:text-ink-strong disabled:opacity-30"
-												>
-													↑
-												</button>
-												<button
-													type="button"
-													aria-label={`Descer ${subtarefa.title}`}
-													disabled={indice === tarefa.subtasks.length - 1}
-													onClick={() => moverSubtarefa(indice, 1)}
-													className="text-xs font-bold text-ink-muted hover:text-ink-strong disabled:opacity-30"
-												>
-													↓
-												</button>
-												<button
-													type="button"
-													aria-label={`Excluir ${subtarefa.title}`}
-													onClick={() => {
-														setFalha("");
-														excluirSubtarefa.mutate(subtarefa.id, {
-															onError: (erro: unknown) =>
-																setFalha(
-																	mensagemDeErro(
-																		erro,
-																		"Não foi possível excluir a subtarefa.",
-																	),
-																),
-														});
-													}}
-													className="text-xs font-semibold text-ink-muted hover:text-brand-600"
-												>
-													Excluir
-												</button>
-											</li>
-										))}
-										{tarefa.subtasks.length === 0 ? (
-											<li className="text-xs text-ink-muted">
-												Nenhuma subtarefa.
-											</li>
-										) : null}
-									</ul>
-
-									<form
-										onSubmit={adicionarSubtarefa}
-										className="flex items-end gap-2"
-									>
-										<div className="min-w-0 flex-1">
-											<label htmlFor="nova-subtarefa" className="sr-only">
-												Nova subtarefa
-											</label>
-											<TextInput
-												id="nova-subtarefa"
-												value={novaSubtarefa}
-												onChange={(event) =>
-													setNovaSubtarefa(event.target.value)
-												}
-												aria-label="Nova subtarefa"
-												placeholder="Nova subtarefa"
-												maxLength={200}
-											/>
-										</div>
-										<Button type="submit">Adicionar subtarefa</Button>
-									</form>
-								</section>
+								<TaskLabelPicker
+									pageLabels={etiquetas.data ?? []}
+									selectedLabels={tarefa.labels}
+									loading={etiquetas.isPending}
+									userId={session.userId}
+									pageId={pageId}
+									creating={criarEtiqueta.isPending}
+									updating={atualizarEtiqueta.isPending}
+									onLink={(labelId) => {
+										setFalha("");
+										vincularEtiqueta.mutate(labelId, {
+											onError: (erro: unknown) =>
+												setFalha(
+													mensagemDeErro(
+														erro,
+														"Não foi possível vincular o marcador.",
+													),
+												),
+										});
+									}}
+									onUnlink={(labelId) => {
+										setFalha("");
+										desvincularEtiqueta.mutate(labelId, {
+											onError: (erro: unknown) =>
+												setFalha(
+													mensagemDeErro(
+														erro,
+														"Não foi possível remover o marcador.",
+													),
+												),
+										});
+									}}
+									onCreate={(input, callbacks) => {
+										setFalha("");
+										criarEtiqueta.mutate(input, {
+											onSuccess: (criada) => callbacks?.onSuccess?.(criada),
+											onError: (erro: unknown) =>
+												setFalha(
+													mensagemDeErro(
+														erro,
+														"Não foi possível criar o marcador.",
+													),
+												),
+										});
+									}}
+									onUpdate={(input, callbacks) => {
+										setFalha("");
+										atualizarEtiqueta.mutate(input, {
+											onSuccess: () => callbacks?.onSuccess?.(),
+											onError: (erro: unknown) =>
+												setFalha(
+													mensagemDeErro(
+														erro,
+														"Não foi possível atualizar o marcador.",
+													),
+												),
+										});
+									}}
+									onDelete={(labelId, callbacks) => {
+										setFalha("");
+										excluirEtiqueta.mutate(labelId, {
+											onSuccess: () => callbacks?.onSuccess?.(),
+											onError: (erro: unknown) =>
+												setFalha(
+													mensagemDeErro(
+														erro,
+														"Não foi possível excluir o marcador.",
+													),
+												),
+										});
+									}}
+								/>
 
 								<section aria-label="Lembretes" className="flex flex-col gap-2">
 									<h3 className="text-[12px] font-bold text-ink-strong">
@@ -897,29 +716,167 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 									</div>
 								) : null}
 							</>
-						) : (
-							<section aria-label="Comentários" className="flex flex-col gap-3">
-								{grupos.length === 0 ? (
-									<p className="text-xs text-ink-muted">
-										Nenhum comentário ainda.
-									</p>
+						) : null}
+
+						{aba === "subtarefas" ? (
+							<section aria-label="Subtarefas" className="flex flex-col gap-2">
+								<h3 className="text-[12px] font-bold text-ink-strong">
+									Subtarefas
+								</h3>
+
+								{tarefa.subtasks_total > 0 ? (
+									<div>
+										<ProgressBar
+											value={tarefa.subtasks_done}
+											max={tarefa.subtasks_total}
+											label={`${tarefa.subtasks_done} de ${tarefa.subtasks_total} subtarefas concluídas`}
+										/>
+										<p className="mt-1 text-[11px] font-semibold text-ink-muted">
+											{tarefa.subtasks_done}/{tarefa.subtasks_total} concluídas
+										</p>
+									</div>
 								) : null}
 
-								{grupos.map((grupo) => (
-									<div key={grupo.data} className="flex flex-col gap-2">
-										<h3 className="text-[11px] font-bold tracking-wider text-ink-muted uppercase">
-											{grupo.data}
-										</h3>
-										<ul className="flex flex-col gap-2">
+								<ul className="flex flex-col gap-1">
+									{tarefa.subtasks.map((subtarefa, indice) => (
+										<li
+											key={subtarefa.id}
+											className="flex items-center gap-2 rounded-md border border-line px-3 py-2"
+										>
+											<input
+												type="checkbox"
+												aria-label={`Concluir ${subtarefa.title}`}
+												checked={subtarefa.completed}
+												onChange={(event) => {
+													setFalha("");
+													atualizarSubtarefa.mutate(
+														{
+															id: subtarefa.id,
+															completed: event.target.checked,
+														},
+														{
+															onError: (erro: unknown) =>
+																setFalha(
+																	mensagemDeErro(
+																		erro,
+																		"Não foi possível concluir a subtarefa.",
+																	),
+																),
+														},
+													);
+												}}
+											/>
+											<span
+												className={`min-w-0 flex-1 truncate text-[13px] ${
+													subtarefa.completed
+														? "text-ink-muted line-through"
+														: "font-semibold text-ink-strong"
+												}`}
+											>
+												{subtarefa.title}
+											</span>
+											<button
+												type="button"
+												aria-label={`Subir ${subtarefa.title}`}
+												disabled={indice === 0}
+												onClick={() => moverSubtarefa(indice, -1)}
+												className="text-xs font-bold text-ink-muted hover:text-ink-strong disabled:opacity-30"
+											>
+												↑
+											</button>
+											<button
+												type="button"
+												aria-label={`Descer ${subtarefa.title}`}
+												disabled={indice === tarefa.subtasks.length - 1}
+												onClick={() => moverSubtarefa(indice, 1)}
+												className="text-xs font-bold text-ink-muted hover:text-ink-strong disabled:opacity-30"
+											>
+												↓
+											</button>
+											<button
+												type="button"
+												aria-label={`Excluir ${subtarefa.title}`}
+												onClick={() => {
+													setFalha("");
+													excluirSubtarefa.mutate(subtarefa.id, {
+														onError: (erro: unknown) =>
+															setFalha(
+																mensagemDeErro(
+																	erro,
+																	"Não foi possível excluir a subtarefa.",
+																),
+															),
+													});
+												}}
+												className="text-xs font-semibold text-ink-muted hover:text-brand-600"
+											>
+												Excluir
+											</button>
+										</li>
+									))}
+									{tarefa.subtasks.length === 0 ? (
+										<li className="text-xs text-ink-muted">
+											Nenhuma subtarefa.
+										</li>
+									) : null}
+								</ul>
+
+								<form
+									onSubmit={adicionarSubtarefa}
+									className="flex items-end gap-2"
+								>
+									<div className="min-w-0 flex-1">
+										<label htmlFor="nova-subtarefa" className="sr-only">
+											Nova subtarefa
+										</label>
+										<TextInput
+											id="nova-subtarefa"
+											value={novaSubtarefa}
+											onChange={(event) => setNovaSubtarefa(event.target.value)}
+											aria-label="Nova subtarefa"
+											placeholder="Nova subtarefa"
+											maxLength={200}
+										/>
+									</div>
+									<Button type="submit">Adicionar subtarefa</Button>
+								</form>
+							</section>
+						) : null}
+
+						{aba === "comentarios" ? (
+							<section aria-label="Comentários" className="flex flex-col gap-3">
+								<div
+									ref={listaRef}
+									className="flex max-h-[380px] flex-col gap-3 overflow-y-auto pr-1"
+								>
+									{grupos.length === 0 ? (
+										<p className="py-4 text-center text-xs text-ink-muted">
+											Nenhum comentário ainda. Comece a conversa.
+										</p>
+									) : null}
+
+									{grupos.map((grupo) => (
+										<div key={grupo.data} className="flex flex-col gap-2">
+											<h3 className="text-center text-[11px] font-bold tracking-wider text-ink-muted uppercase">
+												{grupo.data}
+											</h3>
+
 											{grupo.comentarios.map((comentario) => {
 												const emEdicao = editando?.id === comentario.id;
+												const meu = comentario.author_id === session.userId;
 
 												return (
-													<li
+													<div
 														key={comentario.id}
-														className="rounded-lg border border-line p-3"
+														className={`flex max-w-[85%] flex-col gap-1 ${
+															meu ? "self-end" : "self-start"
+														}`}
 													>
-														<div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+														<div
+															className={`flex flex-wrap items-center gap-2 text-[11px] text-ink-muted ${
+																meu ? "justify-end" : ""
+															}`}
+														>
 															<span className="font-bold text-ink-strong">
 																{comentario.author_name}
 															</span>
@@ -931,7 +888,7 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 														</div>
 
 														{emEdicao ? (
-															<div className="mt-2 flex flex-col gap-2">
+															<div className="flex flex-col gap-2">
 																<textarea
 																	aria-label={`Editar comentário de ${comentario.author_name}`}
 																	value={editando?.texto ?? ""}
@@ -962,14 +919,22 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 																</div>
 															</div>
 														) : (
-															<p className="mt-1 text-[13px] text-ink">
+															<p
+																className={`rounded-2xl px-3 py-2 text-[13px] ${
+																	meu
+																		? "bg-accent-500 text-white"
+																		: "border border-line bg-surface text-ink"
+																}`}
+															>
 																{comentario.content}
 															</p>
 														)}
 
 														{podeAlterarComentario(comentario.author_id) &&
 														!emEdicao ? (
-															<div className="mt-2 flex gap-3">
+															<div
+																className={`flex gap-3 ${meu ? "justify-end" : ""}`}
+															>
 																<button
 																	type="button"
 																	onClick={() =>
@@ -994,44 +959,52 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 																</button>
 															</div>
 														) : null}
-													</li>
+													</div>
 												);
 											})}
-										</ul>
-									</div>
-								))}
+										</div>
+									))}
+								</div>
 
 								<form
 									onSubmit={publicarComentario}
-									className="flex flex-col gap-2"
+									className="flex items-end gap-2 border-t border-line pt-3"
 								>
-									<label htmlFor="novo-comentario" className="sr-only">
-										Novo comentário
-									</label>
-									<textarea
-										id="novo-comentario"
-										aria-label="Novo comentário"
-										value={novoComentario}
-										onChange={(event) => setNovoComentario(event.target.value)}
-										rows={3}
-										maxLength={1000}
-										placeholder="Escreva um comentário"
-										className="w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-[13px] text-ink-strong outline-none focus:border-accent-500"
-									/>
-									<div className="flex justify-end">
-										<Button
-											type="submit"
-											disabled={
-												novoComentario.trim() === "" ||
-												criarComentario.isPending
+									<div className="min-w-0 flex-1">
+										<label htmlFor="novo-comentario" className="sr-only">
+											Novo comentário
+										</label>
+										<textarea
+											id="novo-comentario"
+											aria-label="Novo comentário"
+											value={novoComentario}
+											onChange={(event) =>
+												setNovoComentario(event.target.value)
 											}
-										>
-											Comentar
-										</Button>
+											onKeyDown={(event) => {
+												// Enter envia; Shift+Enter quebra a linha — o padrão de um chat.
+												if (event.key === "Enter" && !event.shiftKey) {
+													event.preventDefault();
+													event.currentTarget.form?.requestSubmit();
+												}
+											}}
+											rows={2}
+											maxLength={1000}
+											placeholder="Escreva uma mensagem"
+											className="w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-[13px] text-ink-strong outline-none focus:border-accent-500"
+										/>
 									</div>
+									<Button
+										type="submit"
+										disabled={
+											novoComentario.trim() === "" || criarComentario.isPending
+										}
+									>
+										Comentar
+									</Button>
 								</form>
 							</section>
-						)}
+						) : null}
 					</div>
 				) : null}
 			</Dialog>

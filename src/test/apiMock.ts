@@ -1368,6 +1368,12 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				...(body as Record<string, unknown> | undefined),
 			}),
 		}),
+		"PATCH /tasks/labels/:id": ({ params, body }) =>
+			envelope({
+				...TASK_LABELS[0],
+				id: params.id,
+				...(body as Record<string, unknown> | undefined),
+			}),
 		"DELETE /tasks/labels/:id": ({ params }) =>
 			envelope({ deleted: true, id: params.id }),
 		"POST /tasks/:id/labels": () => ({
@@ -1400,6 +1406,20 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				user_id: params.userId,
 			}),
 		"GET /tasks/access": () => envelope(TASK_ACCESS_LIST),
+		"POST /tasks/access": ({ body }) =>
+			envelope({
+				user_id: (body as { user_id?: string } | undefined)?.user_id ?? "",
+				name: "Pessoa",
+				email: "pessoa@netprofissional.com.br",
+				granted_by: { id: ADMIN_USER.id, name: ADMIN_USER.name },
+				created_at: "2026-12-15T12:00:00.000Z",
+			}),
+		"DELETE /tasks/access/:userId": ({ params }) =>
+			envelope({
+				deleted: true,
+				user_id: params.userId,
+				memberships_removed: 1,
+			}),
 		"GET /integrations/aisa/config": () =>
 			envelope({
 				hasAisaApiKey: true,

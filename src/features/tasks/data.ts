@@ -140,7 +140,15 @@ export function moverCardNoBoard(
 
 	const posicao = Math.min(Math.max(input.position, 0), destino.tasks.length);
 	const tarefas = [...destino.tasks];
-	tarefas.splice(posicao, 0, { ...card, column_id: destino.id });
+	tarefas.splice(posicao, 0, {
+		...card,
+		column_id: destino.id,
+		// Entrar numa coluna de concluído marca; sair limpa — o mesmo que o
+		// backend faz (ASM-098), para o card não parecer pendente na hora.
+		completed_at: destino.is_done
+			? (card.completed_at ?? new Date().toISOString())
+			: null,
+	});
 
 	const colunas = semCard.map((coluna) =>
 		coluna.id === destino.id ? { ...coluna, tasks: tarefas } : coluna,
@@ -279,4 +287,99 @@ export function agruparComentariosPorData(
 		data,
 		comentarios: itens,
 	}));
+}
+
+/** Paleta de cores para marcadores de tarefas. */
+export const PALETA_MARCADORES = [
+	{ hex: "#8b5cf6", nome: "Roxo" },
+	{ hex: "#d99b0e", nome: "Âmbar" },
+	{ hex: "#dc2626", nome: "Vermelho" },
+	{ hex: "#db2777", nome: "Rosa" },
+	{ hex: "#92400e", nome: "Marrom" },
+	{ hex: "#059669", nome: "Verde" },
+	{ hex: "#2563eb", nome: "Azul" },
+	{ hex: "#ea580c", nome: "Laranja" },
+	{ hex: "#0891b2", nome: "Ciano" },
+	{ hex: "#64748b", nome: "Cinza" },
+] as const;
+
+/** Limite de marcadores lembrados na seção "Recentemente usado por mim". */
+export const MAX_MARCADORES_RECENTES = 6;
+
+/**
+ * Escolhe texto escuro ou claro conforme a luminância perceptiva do fundo
+ * hexadecimal para manter contraste legível nas pílulas de marcadores.
+ */
+export function corTextoEtiqueta(hex: string): "#0f172a" | "#ffffff" {
+	const limpo = hex.trim();
+
+	if (!/^#[0-9a-fA-F]{6}$/.test(limpo)) {
+		return "#ffffff";
+	}
+
+	const r = Number.parseInt(limpo.slice(1, 3), 16);
+	const g = Number.parseInt(limpo.slice(3, 5), 16);
+	const b = Number.parseInt(limpo.slice(5, 7), 16);
+	const luminancia = (r * 299 + g * 587 + b * 114) / 1000;
+
+	return luminancia >= 186 ? "#0f172a" : "#ffffff";
+}
+
+/** Chave do `localStorage` para marcadores recentes do usuário na página. */
+export function chaveMarcadoresRecentes(
+	userId: string,
+	pageId: string,
+): string {
+	return `np:task-recent-labels:${userId}:${pageId}`;
+}
+
+/** Lê os IDs de marcadores recentemente usados pelo usuário nesta página. */
+export function lerMarcadoresRecentes(
+	userId: string,
+	pageId: string,
+): string[] {
+	if (!userId || !pageId || typeof window === "undefined") return [];
+
+	try {
+		const bruto = window.localStorage.getItem(
+			chaveMarcadoresRecentes(userId, pageId),
+		);
+		if (!bruto) return [];
+
+		const parsed: unknown = JSON.parse(bruto);
+		if (!Array.isArray(parsed)) return [];
+
+		return parsed
+			.filter((item): item is string => typeof item === "string" && item !== "")
+			.slice(0, MAX_MARCADORES_RECENTES);
+	} catch {
+		return [];
+	}
+}
+
+/** Registra um marcador como usado recentemente pelo usuário na página. */
+export function registrarMarcadorRecente(
+	userId: string,
+	pageId: string,
+	labelId: string,
+	atual?: string[],
+): string[] {
+	const base = atual ?? lerMarcadoresRecentes(userId, pageId);
+	const proximos = [labelId, ...base.filter((item) => item !== labelId)].slice(
+		0,
+		MAX_MARCADORES_RECENTES,
+	);
+
+	if (userId && pageId && typeof window !== "undefined") {
+		try {
+			window.localStorage.setItem(
+				chaveMarcadoresRecentes(userId, pageId),
+				JSON.stringify(proximos),
+			);
+		} catch {
+			// Ignora falha de armazenamento (ex.: modo privado ou cota cheia).
+		}
+	}
+
+	return proximos;
 }
