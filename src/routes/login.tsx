@@ -47,7 +47,8 @@ function LoginPage() {
 				body: credentials,
 			}),
 		onSuccess: async () => {
-			// A sessão de verdade é lida de `/auth/me` (o cookie já foi gravado).
+			// Limpa cache de eventual conta anterior e recarrega a sessão de `/auth/me`.
+			queryClient.clear();
 			await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
 			await navigate({ to: "/dashboard" });
 		},

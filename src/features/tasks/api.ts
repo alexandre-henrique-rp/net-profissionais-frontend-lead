@@ -58,7 +58,6 @@ export function taskAccessQueryOptions() {
 		queryFn: () => apiFetch<TaskAccess>("/tasks/access/me"),
 		// Sem acesso é resposta válida; falha de rede não repete e o menu some.
 		retry: false,
-		staleTime: 60_000,
 	});
 }
 
@@ -273,8 +272,12 @@ export function useAddTaskPageMembers(pageId: string) {
 				method: "POST",
 				body: { user_ids: userIds },
 			}),
-		onSuccess: () =>
-			client.invalidateQueries({ queryKey: taskPageMembersQueryKey(pageId) }),
+		onSuccess: () => {
+			void client.invalidateQueries({
+				queryKey: taskPageMembersQueryKey(pageId),
+			});
+			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+		},
 	});
 }
 
@@ -288,8 +291,12 @@ export function useRemoveTaskPageMember(pageId: string) {
 				`/tasks/pages/${pageId}/members/${userId}`,
 				{ method: "DELETE" },
 			),
-		onSuccess: () =>
-			client.invalidateQueries({ queryKey: taskPageMembersQueryKey(pageId) }),
+		onSuccess: () => {
+			void client.invalidateQueries({
+				queryKey: taskPageMembersQueryKey(pageId),
+			});
+			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+		},
 	});
 }
 
@@ -315,8 +322,11 @@ export function useGrantTaskAccess() {
 				method: "POST",
 				body: { user_id: userId },
 			}),
-		onSuccess: () =>
-			client.invalidateQueries({ queryKey: taskAccessListQueryKey }),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: taskAccessListQueryKey });
+			void client.invalidateQueries({ queryKey: taskAccessQueryKey });
+			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+		},
 	});
 }
 

@@ -24,6 +24,7 @@ export const REALTIME_EVENT_TYPES = [
 	"agenda.changed",
 	"pipeline.changed",
 	"lead.task.changed",
+	"tasks.changed",
 ] as const;
 
 export type RealtimeEventType = (typeof REALTIME_EVENT_TYPES)[number];

@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { stopRealtime } from "#/lib/realtime";
 import {
 	envelope,
 	installApiMock,
@@ -8,6 +9,33 @@ import {
 	USERS_PAGE,
 } from "#/test/apiMock";
 import { renderRoute } from "#/test/renderRoute";
+
+class FakeEventSource {
+	static instancias: FakeEventSource[] = [];
+
+	onopen: (() => void) | null = null;
+	onerror: (() => void) | null = null;
+	private listeners = new Map<string, Array<(event: MessageEvent) => void>>();
+
+	constructor() {
+		FakeEventSource.instancias.push(this);
+	}
+
+	addEventListener(type: string, listener: (event: MessageEvent) => void) {
+		const lista = this.listeners.get(type) ?? [];
+		lista.push(listener);
+		this.listeners.set(type, lista);
+	}
+
+	emitir(type: string, payload: unknown) {
+		const evento = { data: JSON.stringify(payload) } as MessageEvent;
+		for (const listener of this.listeners.get(type) ?? []) {
+			listener(evento);
+		}
+	}
+
+	close() {}
+}
 
 const { sessaoAtual } = vi.hoisted(() => ({
 	sessaoAtual: {
@@ -587,5 +615,77 @@ describe("menu Tarefa (módulo Tarefas)", () => {
 		expect(
 			screen.queryByRole("button", { name: "Opções da página Implantação" }),
 		).not.toBeInTheDocument();
+	});
+
+	afterEach(() => {
+		stopRealtime();
+		FakeEventSource.instancias = [];
+		vi.unstubAllGlobals();
+	});
+
+	it("atualiza acesso e exibe nova subpágina na sidebar quando chega o evento SSE tasks.changed", async () => {
+		FakeEventSource.instancias = [];
+		vi.stubGlobal("EventSource", FakeEventSource);
+
+		let temAcesso = false;
+		let paginas: typeof TASK_PAGES = [];
+
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: temAcesso }),
+			"GET /tasks/pages": () => envelope(paginas),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		expect(
+			await screen.findByText("Dashboard do Vendedor"),
+		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: /Tarefa/ }),
+		).not.toBeInTheDocument();
+
+		await waitFor(() =>
+			expect(FakeEventSource.instancias.length).toBeGreaterThan(0),
+		);
+
+		temAcesso = true;
+		paginas = [TASK_PAGES[0]];
+		FakeEventSource.instancias[0].emitir("tasks.changed", {
+			scope: "members",
+			action: "added",
+			page_id: TASK_PAGES[0].id,
+		});
+
+		const botao = await screen.findByRole("button", { name: /Tarefa/ });
+		fireEvent.click(botao);
+
+		expect(
+			await screen.findByRole("link", { name: "Implantação" }),
+		).toBeInTheDocument();
+	});
+
+	it("revalida as subpáginas ao expandir o menu Tarefa para refletir membro adicionado", async () => {
+		let paginas: typeof TASK_PAGES = [];
+
+		installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(paginas),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/dashboard");
+
+		const botao = await screen.findByRole("button", { name: /Tarefa/ });
+		await waitFor(() =>
+			expect(botao).toHaveAttribute("aria-expanded", "false"),
+		);
+
+		paginas = [TASK_PAGES[0]];
+		fireEvent.click(botao);
+
+		expect(
+			await screen.findByRole("link", { name: "Implantação" }),
+		).toBeInTheDocument();
 	});
 });

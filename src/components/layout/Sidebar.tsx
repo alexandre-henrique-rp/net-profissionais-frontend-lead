@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { poolQueryOptions } from "../../features/leads-pool/api";
@@ -6,6 +6,8 @@ import { DEFAULT_POOL_FILTERS } from "../../features/leads-pool/data";
 import { pipelineQueryOptions } from "../../features/pipeline/api";
 import {
 	type TaskPage,
+	taskAccessQueryKey,
+	taskPagesQueryKey,
 	useDeleteTaskPage,
 	useRestoreTaskPage,
 	useTaskAccess,
@@ -14,6 +16,7 @@ import {
 import { TaskPageDialog } from "../../features/tasks/TaskPageDialog";
 import { usersQueryOptions } from "../../features/users/api";
 import { NAVIGATION, type NavItem } from "../../lib/navigation";
+import { subscribeRealtime } from "../../lib/realtime";
 import {
 	type OperationalRole,
 	ROLE_LABELS,
@@ -143,7 +146,13 @@ function TarefasMenu({
 				type="button"
 				aria-expanded={open}
 				aria-controls={listId}
-				onClick={() => setOpen((value) => !value)}
+				onClick={() => {
+					const abrindo = !open;
+					setOpen(abrindo);
+					if (abrindo) {
+						void pages.refetch();
+					}
+				}}
 				className={`flex min-h-11 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-[13px] transition-colors lg:min-h-9 ${
 					active
 						? "border-accent-200 bg-accent-50 font-bold text-accent-500 shadow-xs dark:border-accent-500 dark:text-accent-200"
@@ -333,9 +342,28 @@ export function Sidebar({
 	});
 	const groups = NAVIGATION[session.operationalRole];
 	const quickItems = MOBILE_QUICK_NAV[session.operationalRole];
+	const queryClient = useQueryClient();
+	const previousUserIdRef = useRef(session.userId);
 	// O menu "Tarefa" só existe para quem tem acesso ao módulo (etapa 2).
 	const taskAccess = useTaskAccess();
 	const hasTaskAccess = taskAccess.data?.has_access === true;
+
+	useEffect(() => {
+		return subscribeRealtime("tasks.changed", () => {
+			void queryClient.invalidateQueries({ queryKey: taskAccessQueryKey });
+			void queryClient.invalidateQueries({ queryKey: taskPagesQueryKey });
+		});
+	}, [queryClient]);
+
+	useEffect(() => {
+		const anterior = previousUserIdRef.current;
+		previousUserIdRef.current = session.userId;
+
+		if (anterior && session.userId && anterior !== session.userId) {
+			void queryClient.invalidateQueries({ queryKey: taskAccessQueryKey });
+			void queryClient.invalidateQueries({ queryKey: taskPagesQueryKey });
+		}
+	}, [queryClient, session.userId]);
 	const hasMobileExclusiveItems = groups.some((group) =>
 		group.items.some(
 			(item) =>
