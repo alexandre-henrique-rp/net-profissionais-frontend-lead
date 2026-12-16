@@ -1,5 +1,7 @@
 import { DRAG_MIME, ordenarEventosDoDia } from "./AgendaGrid";
 import {
+	AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
+	AGENDA_MONTH_TITLE_MAX_CHARS,
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	formatEventParticipants,
@@ -9,6 +11,7 @@ import {
 	PRIORITY_CARD_CLASSES,
 	priorityInk,
 	timeInDay,
+	truncateCardText,
 } from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
@@ -80,7 +83,7 @@ export function AgendaMonth({
 			aria-label="Calendário mensal da agenda"
 			className="flex min-h-0 flex-1 flex-col overflow-x-auto overscroll-x-contain rounded-xl border border-line bg-surface"
 		>
-			<div className="flex min-h-0 min-w-[560px] flex-1 flex-col sm:min-w-0">
+			<div className="flex min-h-0 min-w-[980px] flex-1 flex-col">
 				<div className="grid h-10 shrink-0 grid-cols-7 border-b border-line/70 bg-surface">
 					{DIAS_DA_SEMANA.map((dia) => (
 						<div
@@ -102,7 +105,7 @@ export function AgendaMonth({
 							// biome-ignore lint/a11y/noStaticElementInteractions: alvo de soltar do arrastar-e-soltar; o reagendamento por teclado é o botão "Reagendar" do evento
 							<div
 								key={chave}
-								className={`min-h-[84px] border-r border-b border-line/70 p-2 last:border-r-0 sm:min-h-0 ${
+								className={`min-h-[84px] min-w-0 border-r border-b border-line/70 p-2 last:border-r-0 sm:min-h-0 ${
 									dia === hoje ? "bg-today/35" : ""
 								}`}
 								onDragOver={(drag) => {
@@ -139,7 +142,16 @@ export function AgendaMonth({
 											const tinta = priorityInk(event.priority);
 											const horario = `${timeInDay(event.starts_at)}–${timeInDay(event.ends_at)}`;
 											const participantes = formatEventParticipants(event);
-											const previaDescricao = event.description?.trim() ?? "";
+											const tituloCompleto = event.title.trim();
+											const tituloExibido = truncateCardText(
+												tituloCompleto,
+												AGENDA_MONTH_TITLE_MAX_CHARS,
+											);
+											const descricaoCompleta = event.description?.trim() ?? "";
+											const previaDescricao = truncateCardText(
+												descricaoCompleta,
+												AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
+											);
 
 											return (
 												<button
@@ -155,29 +167,28 @@ export function AgendaMonth({
 													}}
 													onClick={() => onEventClick?.(event)}
 													data-priority={event.priority}
-													className={`mt-1 flex w-full flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left text-[11px] hover:underline ${
+													className={`mt-1 flex w-full min-w-0 max-w-full flex-col gap-0.5 overflow-hidden rounded-lg border px-2 py-1.5 text-left text-[11px] hover:underline ${
 														PRIORITY_CARD_CLASSES[event.priority ?? "NORMAL"]
 													} ${tinta?.title ?? (desativado ? "text-ink-muted" : "text-ink")} ${
 														desativado ? INACTIVE_CARD_CLASSES : ""
 													}`}
 												>
-													<span className="flex w-full items-center gap-1">
-														<span
-															aria-hidden="true"
-															className="size-1.5 shrink-0 rounded-full"
-															style={{
-																backgroundColor: event.owner.color_hex,
-															}}
-														/>
-														<span
-															className={`shrink-0 font-bold ${
-																tinta ? tinta.muted : "text-ink-muted"
-															}`}
-														>
-															{horario}
-														</span>
-														<span className="min-w-0 flex-1 truncate font-bold">
-															{event.title}
+													<span className="flex w-full min-w-0 items-center justify-between gap-1">
+														<span className="flex min-w-0 items-center gap-1">
+															<span
+																aria-hidden="true"
+																className="size-1.5 shrink-0 rounded-full"
+																style={{
+																	backgroundColor: event.owner.color_hex,
+																}}
+															/>
+															<span
+																className={`truncate whitespace-nowrap font-bold ${
+																	tinta ? tinta.muted : "text-ink-muted"
+																}`}
+															>
+																{horario}
+															</span>
 														</span>
 														{concluido ? (
 															<span
@@ -204,7 +215,18 @@ export function AgendaMonth({
 														) : null}
 													</span>
 													<span
-														className={`block w-full truncate text-[10px] ${
+														title={
+															tituloExibido !== tituloCompleto
+																? tituloCompleto
+																: undefined
+														}
+														className="block w-full min-w-0 truncate font-bold"
+													>
+														{tituloExibido}
+													</span>
+													<span
+														title={participantes}
+														className={`block w-full min-w-0 truncate text-[10px] ${
 															tinta ? tinta.muted : "text-ink-muted"
 														}`}
 													>
@@ -212,7 +234,12 @@ export function AgendaMonth({
 													</span>
 													{previaDescricao ? (
 														<span
-															className={`line-clamp-1 block w-full text-[10px] ${
+															title={
+																previaDescricao !== descricaoCompleta
+																	? descricaoCompleta
+																	: undefined
+															}
+															className={`block w-full min-w-0 truncate text-[10px] ${
 																tinta ? tinta.muted : "text-ink-muted"
 															}`}
 														>

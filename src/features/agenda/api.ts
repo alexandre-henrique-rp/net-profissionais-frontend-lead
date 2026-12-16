@@ -30,6 +30,34 @@ export const AGENDA_SUBTASK_MAX_LENGTH = 200;
 /** Limite máximo de caracteres de cada comentário. */
 export const AGENDA_COMMENT_MAX_LENGTH = 1000;
 
+/** Limite máximo de caracteres do título exibido no card da grade (Dia/Semana). */
+export const AGENDA_CARD_TITLE_MAX_CHARS = 45;
+
+/** Limite máximo de caracteres da prévia de descrição no card da grade (Dia/Semana). */
+export const AGENDA_CARD_DESCRIPTION_MAX_CHARS = 50;
+
+/** Limite máximo de caracteres do título exibido no card da visão mensal. */
+export const AGENDA_MONTH_TITLE_MAX_CHARS = 35;
+
+/** Limite máximo de caracteres da prévia de descrição no card da visão mensal. */
+export const AGENDA_MONTH_DESCRIPTION_MAX_CHARS = 50;
+
+/**
+ * Normaliza espaços/quebras de linha e trunca textos longos para exibição
+ * compacta nos cards da agenda, evitando distorção das colunas.
+ */
+export function truncateCardText(
+	text: string | null | undefined,
+	maxChars: number,
+): string {
+	const limpo = (text ?? "").trim().replace(/\s+/g, " ");
+
+	if (!limpo || maxChars <= 0) return "";
+	if (limpo.length <= maxChars) return limpo;
+
+	return `${limpo.slice(0, maxChars).trimEnd()}…`;
+}
+
 /** Tamanho máximo por anexo (10 MB). */
 export const AGENDA_ATTACHMENT_MAX_BYTES = 10 * 1024 * 1024;
 

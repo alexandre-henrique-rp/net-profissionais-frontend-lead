@@ -1,7 +1,19 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { type AgendaEventWithDay, AgendaGrid, partesDoDia } from "./AgendaGrid";
+import {
+	type AgendaEventWithDay,
+	AgendaGrid,
+	partesDoDia,
+	WEEK_COLUMN_MIN_WIDTH_PX,
+} from "./AgendaGrid";
 import { AgendaMonth } from "./AgendaMonth";
+import {
+	AGENDA_CARD_DESCRIPTION_MAX_CHARS,
+	AGENDA_CARD_TITLE_MAX_CHARS,
+	AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
+	AGENDA_MONTH_TITLE_MAX_CHARS,
+	truncateCardText,
+} from "./api";
 
 const AGORA = "2026-11-28T13:30:00.000Z";
 
@@ -633,5 +645,132 @@ describe("AgendaGrid — cabeçalho limpo, botão de agendamento e contraste", (
 			"text-[12px]",
 		);
 		expect(screen.getByText("👥 Ana Vendedora")).toHaveClass("text-[12px]");
+	});
+});
+
+describe("AgendaGrid e AgendaMonth — truncamento e anti-distorção do card", () => {
+	it("truncateCardText normaliza espaços, preserva textos curtos e trunca acima do limite", () => {
+		expect(truncateCardText(null, 20)).toBe("");
+		expect(truncateCardText(undefined, 20)).toBe("");
+		expect(truncateCardText("   \n  ", 20)).toBe("");
+		expect(truncateCardText("Texto curto", 0)).toBe("");
+		expect(truncateCardText("  Reunião   com\ncliente  ", 40)).toBe(
+			"Reunião com cliente",
+		);
+		expect(truncateCardText("ABCDEF ", 5)).toBe("ABCDE…");
+		expect(truncateCardText("Olá   mundo bonito", 10)).toBe("Olá mundo…");
+	});
+
+	it("trunca título e descrição longos no AgendaGrid preservando o texto completo no tooltip e largura mínima das colunas", () => {
+		const tituloLongo =
+			"Falar com Samuel da SMS Sistemas sobre renovação do contrato anual";
+		const descricaoLonga =
+			"Verificar todas as pendências financeiras, enviar boleto atualizado e confirmar assinatura com a diretoria";
+		const longo: AgendaEventWithDay = {
+			...evento(
+				"longo",
+				"2099-12-07T13:00:00.000Z",
+				"2099-12-07T14:00:00.000Z",
+			),
+			day: "2099-12-07",
+			title: tituloLongo,
+			description: descricaoLonga,
+		};
+
+		const tituloEsperado = truncateCardText(
+			tituloLongo,
+			AGENDA_CARD_TITLE_MAX_CHARS,
+		);
+		const descricaoEsperada = truncateCardText(
+			descricaoLonga,
+			AGENDA_CARD_DESCRIPTION_MAX_CHARS,
+		);
+
+		const semana = render(
+			<AgendaGrid
+				days={[
+					"2099-12-07",
+					"2099-12-08",
+					"2099-12-09",
+					"2099-12-10",
+					"2099-12-11",
+					"2099-12-12",
+					"2099-12-13",
+				]}
+				events={[longo]}
+			/>,
+		);
+
+		const tituloEl = screen.getByText(tituloEsperado);
+		expect(tituloEl).toHaveAttribute("title", tituloLongo);
+		expect(tituloEsperado.endsWith("…")).toBe(true);
+
+		const descricaoEl = screen.getByText(descricaoEsperada);
+		expect(descricaoEl).toHaveAttribute("title", descricaoLonga);
+		expect(descricaoEsperada.endsWith("…")).toBe(true);
+
+		const botaoCard = tituloEl.closest("button");
+		expect(botaoCard).toHaveClass("min-w-0", "overflow-hidden");
+
+		const weekRegion = screen.getByRole("region", {
+			name: "Grade semanal da agenda",
+		});
+		const wrapperSemana = weekRegion.firstElementChild as HTMLElement;
+		expect(wrapperSemana.style.minWidth).toBe(
+			`${7 * WEEK_COLUMN_MIN_WIDTH_PX}px`,
+		);
+		semana.unmount();
+
+		render(<AgendaGrid days={["2099-12-07"]} events={[longo]} />);
+		const dayRegion = screen.getByRole("region", {
+			name: "Grade diária da agenda",
+		});
+		const wrapperDia = dayRegion.firstElementChild as HTMLElement;
+		expect(wrapperDia.style.minWidth).toBe("");
+	});
+
+	it("trunca título e descrição longos no AgendaMonth e mantém largura mínima anti-esmagamento", () => {
+		const tituloLongo =
+			"Atualizar cadastro completo da Jandira com todos os anexos pendentes";
+		const descricaoLonga =
+			"Confirmar com o financeiro se a nota fiscal e o comprovante já foram encaminhados ao cliente";
+		const longo: AgendaEventWithDay = {
+			...evento(
+				"mes-longo",
+				"2099-12-07T13:00:00.000Z",
+				"2099-12-07T14:00:00.000Z",
+			),
+			day: "2099-12-07",
+			title: tituloLongo,
+			description: descricaoLonga,
+		};
+
+		const tituloEsperado = truncateCardText(
+			tituloLongo,
+			AGENDA_MONTH_TITLE_MAX_CHARS,
+		);
+		const descricaoEsperada = truncateCardText(
+			descricaoLonga,
+			AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
+		);
+
+		render(<AgendaMonth monthStart="2099-12-01" events={[longo]} />);
+
+		const tituloEl = screen.getByText(tituloEsperado);
+		expect(tituloEl).toHaveAttribute("title", tituloLongo);
+		expect(tituloEsperado.endsWith("…")).toBe(true);
+
+		const descricaoEl = screen.getByText(descricaoEsperada);
+		expect(descricaoEl).toHaveAttribute("title", descricaoLonga);
+		expect(descricaoEsperada.endsWith("…")).toBe(true);
+
+		const botaoCard = tituloEl.closest("button");
+		expect(botaoCard).toHaveClass("min-w-0", "overflow-hidden");
+
+		const monthRegion = screen.getByRole("region", {
+			name: "Calendário mensal da agenda",
+		});
+		const wrapperMes = monthRegion.firstElementChild as HTMLElement;
+		expect(wrapperMes).toHaveClass("min-w-[980px]");
 	});
 });

@@ -1,4 +1,6 @@
 import {
+	AGENDA_CARD_DESCRIPTION_MAX_CHARS,
+	AGENDA_CARD_TITLE_MAX_CHARS,
 	type AgendaEvent,
 	formatEventParticipants,
 	INACTIVE_CARD_CLASSES,
@@ -7,6 +9,7 @@ import {
 	PRIORITY_CARD_CLASSES,
 	priorityInk,
 	timeInDay,
+	truncateCardText,
 } from "./api";
 import { isPastAgendaEvent, useAgendaNow } from "./time";
 
@@ -29,6 +32,9 @@ export const HORA_MINIMA = `${String(GRID_START_HOUR).padStart(2, "0")}:00`;
 
 /** Horário mais tardio que a agenda aceita, em `HH:MM`. */
 export const HORA_MAXIMA = `${String(GRID_END_HOUR).padStart(2, "0")}:00`;
+
+/** Largura mínima de cada coluna na visão semanal para evitar distorção dos cards. */
+export const WEEK_COLUMN_MIN_WIDTH_PX = 210;
 
 /**
  * Rótulo curto de um dia, em pt-BR: "seg 24".
@@ -116,9 +122,12 @@ export function AgendaGrid({
 			className="flex min-h-0 flex-1 flex-col overflow-x-auto overscroll-x-contain rounded-xl border border-line bg-surface"
 		>
 			<div
-				className={`flex min-h-0 flex-1 flex-col ${
-					days.length > 1 ? "min-w-[900px]" : "w-full"
-				}`}
+				className="flex min-h-0 w-full flex-1 flex-col"
+				style={
+					days.length > 1
+						? { minWidth: `${days.length * WEEK_COLUMN_MIN_WIDTH_PX}px` }
+						: undefined
+				}
 			>
 				<div
 					className="grid shrink-0 border-b border-line/70 bg-surface"
@@ -137,7 +146,7 @@ export function AgendaGrid({
 								aria-label={`Selecionar ${rotuloDiaCurto(day)}`}
 								aria-pressed={selecionado}
 								onClick={() => onDayClick?.(day)}
-								className="flex flex-col items-start gap-1.5 border-r border-line/70 px-3 py-2.5 text-left outline-none transition-colors last:border-r-0 hover:bg-canvas/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-500"
+								className="flex min-w-0 flex-col items-start gap-1.5 border-r border-line/70 px-3 py-2.5 text-left outline-none transition-colors last:border-r-0 hover:bg-canvas/70 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-500"
 							>
 								<span className="text-[11px] font-semibold capitalize text-ink-muted">
 									{semana}
@@ -159,7 +168,7 @@ export function AgendaGrid({
 				<div
 					className={`grid min-h-0 flex-1 ${
 						days.length > 1
-							? "h-[calc(100dvh-260px)] min-h-[360px]"
+							? "h-[clamp(380px,calc(100dvh-300px),760px)] min-h-[360px] sm:h-[calc(100dvh-260px)]"
 							: "min-h-[360px]"
 					}`}
 					style={{
@@ -176,7 +185,7 @@ export function AgendaGrid({
 							<div
 								key={day}
 								data-day={day}
-								className={`flex min-h-0 flex-col border-r border-line/70 last:border-r-0 ${
+								className={`flex min-h-0 min-w-0 flex-col border-r border-line/70 last:border-r-0 ${
 									day === selectedDate ? "bg-today/35" : ""
 								}`}
 								onDragOver={(drag) => {
@@ -194,7 +203,7 @@ export function AgendaGrid({
 							>
 								<div
 									data-day-cards={day}
-									className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-y-contain p-2.5"
+									className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain p-2"
 								>
 									{doDia.map((evento) => {
 										const encerrado = isPastAgendaEvent(evento, agora);
@@ -203,7 +212,16 @@ export function AgendaGrid({
 										const tinta = priorityInk(evento.priority);
 										const horario = `${timeInDay(evento.starts_at)} – ${timeInDay(evento.ends_at)}`;
 										const participantes = formatEventParticipants(evento);
-										const previaDescricao = evento.description?.trim() ?? "";
+										const tituloCompleto = evento.title.trim();
+										const tituloExibido = truncateCardText(
+											tituloCompleto,
+											AGENDA_CARD_TITLE_MAX_CHARS,
+										);
+										const descricaoCompleta = evento.description?.trim() ?? "";
+										const previaDescricao = truncateCardText(
+											descricaoCompleta,
+											AGENDA_CARD_DESCRIPTION_MAX_CHARS,
+										);
 
 										return (
 											<button
@@ -224,16 +242,16 @@ export function AgendaGrid({
 												}}
 												onClick={() => onEventClick?.(evento)}
 												data-priority={evento.priority}
-												className={`flex w-full shrink-0 flex-col gap-1.5 rounded-lg border px-3 py-2.5 text-left shadow-xs transition-colors ${
+												className={`flex w-full min-w-0 max-w-full shrink-0 flex-col gap-1 overflow-hidden rounded-lg border px-2.5 py-2 text-left shadow-xs transition-colors ${
 													PRIORITY_CARD_CLASSES[evento.priority ?? "NORMAL"]
 												} ${desativado ? INACTIVE_CARD_CLASSES : ""}`}
 												style={{
 													borderLeft: `3px solid ${evento.owner.color_hex}`,
 												}}
 											>
-												<span className="flex w-full items-center justify-between gap-2">
+												<span className="flex w-full min-w-0 items-center justify-between gap-1.5">
 													<span
-														className={`block text-[12px] font-bold tracking-wide ${
+														className={`block min-w-0 truncate whitespace-nowrap text-[12px] font-bold tracking-wide ${
 															tinta
 																? tinta.muted
 																: desativado
@@ -268,7 +286,12 @@ export function AgendaGrid({
 													) : null}
 												</span>
 												<span
-													className={`line-clamp-2 block text-[14px] leading-snug font-bold ${
+													title={
+														tituloExibido !== tituloCompleto
+															? tituloCompleto
+															: undefined
+													}
+													className={`line-clamp-2 block w-full min-w-0 break-words [overflow-wrap:anywhere] text-[14px] leading-snug font-bold ${
 														tinta
 															? tinta.title
 															: desativado
@@ -276,10 +299,11 @@ export function AgendaGrid({
 																: "text-ink-strong"
 													}`}
 												>
-													{evento.title}
+													{tituloExibido}
 												</span>
 												<span
-													className={`block truncate text-[12px] font-medium ${
+													title={participantes}
+													className={`block w-full min-w-0 truncate text-[12px] font-medium ${
 														tinta ? tinta.muted : "text-ink-muted"
 													}`}
 												>
@@ -287,7 +311,12 @@ export function AgendaGrid({
 												</span>
 												{previaDescricao ? (
 													<span
-														className={`line-clamp-2 block text-[12px] leading-snug ${
+														title={
+															previaDescricao !== descricaoCompleta
+																? descricaoCompleta
+																: undefined
+														}
+														className={`line-clamp-1 block w-full min-w-0 break-words [overflow-wrap:anywhere] text-[12px] leading-snug ${
 															tinta ? tinta.muted : "text-ink-muted"
 														}`}
 													>
@@ -298,12 +327,13 @@ export function AgendaGrid({
 												(evento.comments_count ?? 0) > 0 ||
 												(evento.attachments_count ?? 0) > 0 ? (
 													<span
-														className={`mt-0.5 flex flex-wrap items-center gap-2.5 text-[11px] font-semibold ${
+														className={`mt-0.5 flex w-full min-w-0 flex-wrap items-center gap-2 text-[11px] font-semibold ${
 															tinta ? tinta.muted : "text-ink-muted"
 														}`}
 													>
 														{(evento.subtasks_count ?? 0) > 0 ? (
 															<span
+																className="whitespace-nowrap"
 																title={`${evento.subtasks_count} subtarefa(s)`}
 															>
 																☑ {evento.subtasks_count}
@@ -311,6 +341,7 @@ export function AgendaGrid({
 														) : null}
 														{(evento.comments_count ?? 0) > 0 ? (
 															<span
+																className="whitespace-nowrap"
 																title={`${evento.comments_count} comentário(s)`}
 															>
 																💬 {evento.comments_count}
@@ -318,6 +349,7 @@ export function AgendaGrid({
 														) : null}
 														{(evento.attachments_count ?? 0) > 0 ? (
 															<span
+																className="whitespace-nowrap"
 																title={`${evento.attachments_count} arquivo(s)`}
 															>
 																📎 {evento.attachments_count}
@@ -336,15 +368,15 @@ export function AgendaGrid({
 											type="button"
 											aria-label={`Agendar em ${day}`}
 											onClick={() => onSlotClick(day)}
-											className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong"
+											className="flex w-full min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong"
 										>
 											<span
 												aria-hidden="true"
-												className="text-[14px] leading-none"
+												className="shrink-0 text-[14px] leading-none"
 											>
 												+
 											</span>
-											<span>Adicionar agendamento</span>
+											<span className="truncate">Adicionar agendamento</span>
 										</button>
 									</div>
 								) : null}
