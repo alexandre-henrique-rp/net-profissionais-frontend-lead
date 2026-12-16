@@ -7,6 +7,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "#/components/ui/Toast";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import { AgendaEventExtras } from "#/features/agenda/AgendaEventExtras";
 import {
@@ -306,12 +307,14 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 
 		render(
 			<QueryClientProvider client={queryClient}>
-				<AgendaEventDialog
-					open
-					event={null}
-					date="2099-12-10"
-					onClose={onClose}
-				/>
+				<ToastProvider>
+					<AgendaEventDialog
+						open
+						event={null}
+						date="2099-12-10"
+						onClose={onClose}
+					/>
+				</ToastProvider>
 			</QueryClientProvider>,
 		);
 
@@ -416,12 +419,14 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 
 		render(
 			<QueryClientProvider client={queryClient}>
-				<AgendaEventDialog
-					open
-					event={eventoResumido}
-					date="2099-12-10"
-					onClose={() => {}}
-				/>
+				<ToastProvider>
+					<AgendaEventDialog
+						open
+						event={eventoResumido}
+						date="2099-12-10"
+						onClose={() => {}}
+					/>
+				</ToastProvider>
 			</QueryClientProvider>,
 		);
 

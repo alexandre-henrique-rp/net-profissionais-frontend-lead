@@ -18,15 +18,18 @@ import { useMemo, useState } from "react";
 import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
+import { ConfirmDialog } from "#/components/ui/ConfirmDialog";
 import { Dialog } from "#/components/ui/Dialog";
 import { TextInput } from "#/components/ui/Field";
 import { ProgressBar } from "#/components/ui/ProgressBar";
+import { useToast } from "#/components/ui/Toast";
 import { ApiError } from "#/lib/api";
 import {
 	useCreateTask,
 	useCreateTaskColumn,
 	useDeleteTaskColumn,
 	useMoveTask,
+	useRestoreTaskColumn,
 	useUpdateTaskColumn,
 } from "./api";
 import {
@@ -70,11 +73,14 @@ export function TaskBoard({
 	const createColumn = useCreateTaskColumn(pageId);
 	const updateColumn = useUpdateTaskColumn(pageId);
 	const deleteColumn = useDeleteTaskColumn(pageId);
+	const restoreColumn = useRestoreTaskColumn(pageId);
+	const toast = useToast();
 
 	const [criandoEm, setCriandoEm] = useState<string | null>(null);
 	const [menuAberto, setMenuAberto] = useState<string | null>(null);
 	const [novaColuna, setNovaColuna] = useState(false);
 	const [excluindo, setExcluindo] = useState<TaskBoardColumn | null>(null);
+	const [confirmando, setConfirmando] = useState<TaskBoardColumn | null>(null);
 	const [destino, setDestino] = useState("");
 	const [falha, setFalha] = useState("");
 
@@ -202,8 +208,9 @@ export function TaskBoard({
 		setMenuAberto(null);
 		setDestino("");
 
+		// Coluna vazia não precisa escolher destino, mas ainda pede confirmação.
 		if (coluna.tasks.length === 0) {
-			excluirColuna(coluna.id);
+			setConfirmando(coluna);
 			return;
 		}
 
@@ -215,7 +222,17 @@ export function TaskBoard({
 		deleteColumn.mutate(
 			{ id: colunaId, moveTo },
 			{
-				onSuccess: () => setExcluindo(null),
+				onSuccess: () => {
+					setExcluindo(null);
+					setConfirmando(null);
+					toast.show({
+						message: "Coluna excluída.",
+						action: {
+							label: "Desfazer",
+							onClick: () => restoreColumn.mutate(colunaId),
+						},
+					});
+				},
 				onError: (erro: unknown) =>
 					setFalha(mensagemDeErro(erro, "Não foi possível excluir a coluna.")),
 			},
@@ -338,6 +355,20 @@ export function TaskBoard({
 					</div>
 				</div>
 			</Dialog>
+
+			<ConfirmDialog
+				open={confirmando !== null}
+				title="Excluir coluna"
+				description={
+					confirmando
+						? `A coluna "${confirmando.name}" sai do quadro. Você pode desfazer logo depois.`
+						: undefined
+				}
+				confirmLabel="Excluir coluna"
+				pending={deleteColumn.isPending}
+				onConfirm={() => confirmando && excluirColuna(confirmando.id)}
+				onClose={() => setConfirmando(null)}
+			/>
 		</div>
 	);
 }

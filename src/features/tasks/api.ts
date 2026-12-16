@@ -178,6 +178,19 @@ export function useDeleteTaskColumn(pageId: string) {
 	});
 }
 
+/** `POST /tasks/columns/:id/restore` — o "Desfazer" da exclusão da coluna. */
+export function useRestoreTaskColumn(pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (columnId: string) =>
+			apiFetch<TaskColumn>(`/tasks/columns/${columnId}/restore`, {
+				method: "POST",
+			}),
+		onSuccess: () => invalidateBoard(client, pageId),
+	});
+}
+
 /** `POST /tasks/pages/:id/tasks` — criação rápida: só o título. */
 export function useCreateTask(pageId: string) {
 	const client = useQueryClient();
@@ -371,6 +384,17 @@ export function useDeleteTask(pageId: string) {
 			apiFetch<{ deleted: true; id: string }>(`/tasks/${taskId}`, {
 				method: "DELETE",
 			}),
+		onSuccess: () => invalidateBoard(client, pageId),
+	});
+}
+
+/** `POST /tasks/:id/restore` — o "Desfazer" da exclusão. */
+export function useRestoreTask(pageId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (taskId: string) =>
+			apiFetch<TaskDetail>(`/tasks/${taskId}/restore`, { method: "POST" }),
 		onSuccess: () => invalidateBoard(client, pageId),
 	});
 }
@@ -633,6 +657,17 @@ export function useDeleteTaskPage() {
 			apiFetch<{ deleted: true; id: string }>(`/tasks/pages/${id}`, {
 				method: "DELETE",
 			}),
+		onSuccess: () => client.invalidateQueries({ queryKey: taskPagesQueryKey }),
+	});
+}
+
+/** `POST /tasks/pages/:id/restore` — o "Desfazer" da exclusão da página. */
+export function useRestoreTaskPage() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (id: string) =>
+			apiFetch<TaskPage>(`/tasks/pages/${id}/restore`, { method: "POST" }),
 		onSuccess: () => client.invalidateQueries({ queryKey: taskPagesQueryKey }),
 	});
 }

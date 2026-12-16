@@ -1127,6 +1127,10 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				...AGENDA_EVENTS[0],
 				completed_at: "2026-12-05T13:00:00.000Z",
 			}),
+		"POST /agenda/:id/restore": ({ params }) =>
+			envelope({ ...AGENDA_EVENTS[0], id: params.id }),
+		"DELETE /agenda/:id": ({ params }) =>
+			envelope({ deleted: true, id: params.id }),
 		"POST /agenda/:id/reopen": () =>
 			envelope({ ...AGENDA_EVENTS[0], completed_at: null }),
 		"POST /agenda": () => ({ status: 201, ...envelope(AGENDA_EVENTS[0]) }),
@@ -1270,6 +1274,18 @@ export function defaultHandlers(): Record<string, MockHandler> {
 				...(body as Record<string, unknown> | undefined),
 			}),
 		"GET /tasks/:id": () => envelope(TASK_DETAIL),
+		"POST /tasks/:id/restore": () => envelope(TASK_DETAIL),
+		"POST /tasks/columns/:id/restore": ({ params }) =>
+			envelope({
+				id: params.id,
+				page_id: "task-page-1",
+				name: "Coluna restaurada",
+				position: 3,
+				color_hex: null,
+				is_done: false,
+			}),
+		"POST /tasks/pages/:id/restore": ({ params }) =>
+			envelope({ ...TASK_PAGES[0], id: params.id }),
 		"GET /tasks/:id/reminders": () => envelope([]),
 		"POST /tasks/:id/reminders": ({ body }) =>
 			envelope([

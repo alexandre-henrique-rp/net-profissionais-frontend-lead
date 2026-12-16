@@ -533,6 +533,43 @@ describe("menu Tarefa (módulo Tarefas)", () => {
 		);
 	});
 
+	it("@spec:AC-423 a página excluída mostra o aviso com Desfazer, que a restaura", async () => {
+		const api = installApiMock({
+			"GET /tasks/access/me": () => envelope({ has_access: true }),
+			"GET /tasks/pages": () => envelope(TASK_PAGES),
+		});
+		definirSessao(SESSAO_ADMIN);
+
+		renderRoute("/dashboard");
+
+		fireEvent.click(await screen.findByRole("button", { name: /Tarefa/ }));
+		fireEvent.click(
+			await screen.findByRole("button", {
+				name: "Opções da página Implantação",
+			}),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Excluir página" }),
+		);
+
+		expect(
+			await screen.findByText(/Página "Implantação" excluída/),
+		).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/pages/task-page-1/restore",
+				),
+			).toBe(true),
+		);
+	});
+
 	it("@spec:AC-388 quem não é Administrador não vê o menu da página", async () => {
 		installApiMock({
 			"GET /tasks/access/me": () => envelope({ has_access: true }),

@@ -7,6 +7,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "#/components/ui/Toast";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import type { AgendaEvent } from "#/features/agenda/api";
 import { queryClient } from "#/lib/query-client";
@@ -50,13 +51,15 @@ function renderDialog(
 ) {
 	return render(
 		<QueryClientProvider client={queryClient}>
-			<AgendaEventDialog
-				open
-				event={null}
-				date="2026-11-28"
-				onClose={() => {}}
-				{...props}
-			/>
+			<ToastProvider>
+				<AgendaEventDialog
+					open
+					event={null}
+					date="2026-11-28"
+					onClose={() => {}}
+					{...props}
+				/>
+			</ToastProvider>
 		</QueryClientProvider>,
 	);
 }

@@ -7,6 +7,7 @@ import { pipelineQueryOptions } from "../../features/pipeline/api";
 import {
 	type TaskPage,
 	useDeleteTaskPage,
+	useRestoreTaskPage,
 	useTaskAccess,
 	useTaskPages,
 } from "../../features/tasks/api";
@@ -22,6 +23,7 @@ import {
 import { Avatar } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
+import { useToast } from "../ui/Toast";
 
 export interface SidebarProps {
 	session: Session;
@@ -126,6 +128,8 @@ function TarefasMenu({
 	const listId = useId();
 	const pages = useTaskPages(hasAccess);
 	const deletePage = useDeleteTaskPage();
+	const restorePage = useRestoreTaskPage();
+	const toast = useToast();
 	const active = pathname.startsWith("/tarefas");
 	const isAdmin = session.operationalRole === "ADMIN";
 
@@ -277,8 +281,19 @@ function TarefasMenu({
 						onClick={() => {
 							if (!excluindo) return;
 
-							deletePage.mutate(excluindo.id, {
-								onSuccess: () => setExcluindo(null),
+							const { id, name } = excluindo;
+
+							deletePage.mutate(id, {
+								onSuccess: () => {
+									setExcluindo(null);
+									toast.show({
+										message: `Página "${name}" excluída.`,
+										action: {
+											label: "Desfazer",
+											onClick: () => restorePage.mutate(id),
+										},
+									});
+								},
 							});
 						}}
 					>

@@ -2,6 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "#/components/ui/Toast";
 import { queryClient } from "#/lib/query-client";
 import { installApiMock, LEAD_DETAIL } from "#/test/apiMock";
 import { LeadDrawer } from "./LeadDrawer";
@@ -35,13 +36,15 @@ vi.mock("#/lib/session", async (importOriginal) => {
 function renderGaveta() {
 	return render(
 		<QueryClientProvider client={queryClient}>
-			<LeadDrawer
-				leadId={LEAD_DETAIL.id}
-				onClose={() => {}}
-				onEditTerms={() => {}}
-				onMarkLost={() => {}}
-				onUnlinked={() => {}}
-			/>
+			<ToastProvider>
+				<LeadDrawer
+					leadId={LEAD_DETAIL.id}
+					onClose={() => {}}
+					onEditTerms={() => {}}
+					onMarkLost={() => {}}
+					onUnlinked={() => {}}
+				/>
+			</ToastProvider>
 		</QueryClientProvider>,
 	);
 }

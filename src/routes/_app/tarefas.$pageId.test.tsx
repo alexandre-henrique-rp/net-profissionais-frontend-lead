@@ -151,7 +151,7 @@ describe("quadro de tarefas", () => {
 		);
 	});
 
-	it("@spec:AC-375 exclui coluna vazia direto e exige destino quando há tarefa", async () => {
+	it("@spec:AC-375 exclui coluna vazia com confirmação e exige destino quando há tarefa", async () => {
 		const api = comAcesso();
 		definirSessao(SESSAO_VENDEDOR);
 
@@ -161,6 +161,14 @@ describe("quadro de tarefas", () => {
 			await screen.findByRole("button", { name: "Opções da coluna Fazendo" }),
 		);
 		fireEvent.click(screen.getByRole("button", { name: "Excluir" }));
+
+		const confirmacao = await screen.findByRole("dialog", {
+			name: "Excluir coluna",
+		});
+
+		fireEvent.click(
+			within(confirmacao).getByRole("button", { name: "Excluir coluna" }),
+		);
 
 		await waitFor(() =>
 			expect(
@@ -657,6 +665,14 @@ describe("painel da tarefa", () => {
 			within(dialogo).getByRole("button", { name: "Excluir tarefa" }),
 		);
 
+		const confirmacao = await screen.findByRole("dialog", {
+			name: "Excluir tarefa",
+		});
+
+		fireEvent.click(
+			within(confirmacao).getByRole("button", { name: "Excluir tarefa" }),
+		);
+
 		await waitFor(() =>
 			expect(
 				api.calls.some(
@@ -824,6 +840,56 @@ describe("painel da tarefa", () => {
 					(chamada) =>
 						chamada.method === "DELETE" &&
 						chamada.path === "/tasks/task-1/reminders/reminder-1",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("@spec:AC-422 a exclusão da tarefa pede confirmação e o aviso permite desfazer", async () => {
+		const { api, dialogo } = await abrirPainel(SESSAO_ADMIN);
+
+		fireEvent.click(
+			within(dialogo).getByRole("button", { name: "Excluir tarefa" }),
+		);
+
+		const confirmacao = await screen.findByRole("dialog", {
+			name: "Excluir tarefa",
+		});
+
+		expect(
+			within(confirmacao).getByText(/subtarefas, os comentários/),
+		).toBeInTheDocument();
+		// Nada é apagado antes da confirmação.
+		expect(
+			api.calls.some(
+				(chamada) =>
+					chamada.method === "DELETE" && chamada.path === "/tasks/task-1",
+			),
+		).toBe(false);
+
+		fireEvent.click(
+			within(confirmacao).getByRole("button", { name: "Excluir tarefa" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" && chamada.path === "/tasks/task-1",
+				),
+			).toBe(true),
+		);
+
+		expect(await screen.findByText("Tarefa excluída.")).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/tasks/task-1/restore",
 				),
 			).toBe(true),
 		);

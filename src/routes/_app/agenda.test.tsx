@@ -1,6 +1,6 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { installApiMock } from "#/test/apiMock";
+import { AGENDA_EVENTS, envelope, installApiMock } from "#/test/apiMock";
 import { renderRoute } from "#/test/renderRoute";
 
 describe("agenda compartilhada", () => {
@@ -318,5 +318,68 @@ describe("agenda compartilhada", () => {
 				api.calls.filter((call) => call.path === "/agenda/people"),
 			).toHaveLength(1);
 		});
+	});
+
+	it("@spec:AC-422 a exclusão do evento pede confirmação e o aviso permite desfazer", async () => {
+		const api = installApiMock({
+			"GET /agenda": () =>
+				envelope([
+					{
+						...AGENDA_EVENTS[0],
+						starts_at: "2027-03-10T17:00:00.000Z",
+						ends_at: "2027-03-10T18:00:00.000Z",
+					},
+				]),
+		});
+		renderRoute("/agenda?view=dia&date=2027-03-10");
+
+		const cartao = (await screen.findByText("Reunião com Solar Villa")).closest(
+			"button",
+		) as HTMLElement;
+
+		fireEvent.click(cartao);
+
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Excluir evento" }),
+		);
+
+		const confirmacao = await screen.findByRole("dialog", {
+			name: "Excluir evento",
+		});
+
+		// Nada é apagado antes da confirmação.
+		expect(
+			api.calls.some(
+				(chamada) =>
+					chamada.method === "DELETE" && chamada.path === "/agenda/evt-1",
+			),
+		).toBe(false);
+
+		fireEvent.click(
+			within(confirmacao).getByRole("button", { name: "Excluir evento" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" && chamada.path === "/agenda/evt-1",
+				),
+			).toBe(true),
+		);
+
+		expect(await screen.findByText("Evento excluído.")).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "POST" &&
+						chamada.path === "/agenda/evt-1/restore",
+				),
+			).toBe(true),
+		);
 	});
 });

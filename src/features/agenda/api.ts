@@ -418,6 +418,19 @@ export function useDeleteAgendaEvent() {
 	});
 }
 
+/** `POST /agenda/{id}/restore` — o "Desfazer" da exclusão do evento. */
+export function useRestoreAgendaEvent() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (id: string) =>
+			apiFetch<AgendaEvent>(`/agenda/${id}/restore`, { method: "POST" }),
+		onSuccess: () => {
+			void client.invalidateQueries({ queryKey: AGENDA_EVENTS_QUERY_KEY });
+		},
+	});
+}
+
 /** `POST /agenda/{id}/complete` ou `/reopen` — conclui ou desfaz a conclusão. */
 export function useSetAgendaEventCompleted() {
 	const client = useQueryClient();
