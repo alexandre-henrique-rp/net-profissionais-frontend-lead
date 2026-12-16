@@ -2,6 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router";
 import { PageHeader } from "#/components/layout/PageHeader";
 import { Card } from "#/components/ui/Card";
 import { taskPagesQueryOptions } from "#/features/tasks/api";
+import { TaskImportButton } from "#/features/tasks/TaskImportButton";
 import { queryClient } from "#/lib/query-client";
 
 /**
@@ -29,10 +30,13 @@ function TarefasSemPagina() {
 	return (
 		<>
 			<PageHeader eyebrow="✅ TAREFAS" title="Tarefas" />
-			<Card className="p-6">
+			<Card className="flex flex-col items-start gap-4 p-6">
 				<p className="text-sm text-ink-muted">
 					Nenhuma página de tarefas ainda.
 				</p>
+				<TaskImportButton variant="outline">
+					Importar CSV do sistema antigo
+				</TaskImportButton>
 			</Card>
 		</>
 	);

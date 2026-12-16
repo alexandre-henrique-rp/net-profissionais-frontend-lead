@@ -13,6 +13,7 @@ import {
 	useTaskAccess,
 	useTaskPages,
 } from "../../features/tasks/api";
+import { TaskImportButton } from "../../features/tasks/TaskImportButton";
 import { TaskPageDialog } from "../../features/tasks/TaskPageDialog";
 import { usersQueryOptions } from "../../features/users/api";
 import { NAVIGATION, type NavItem } from "../../lib/navigation";
@@ -183,6 +184,20 @@ function TarefasMenu({
 								</span>
 								<span className="truncate">Nova página</span>
 							</button>
+						</li>
+					) : null}
+
+					{isAdmin ? (
+						<li>
+							<TaskImportButton
+								aria-label="Importar CSV de tarefas"
+								className="w-full justify-start rounded-lg px-3 font-medium min-h-11 lg:min-h-9"
+							>
+								<span aria-hidden className="text-sm leading-none">
+									⇪
+								</span>
+								<span className="truncate">Importar CSV</span>
+							</TaskImportButton>
 						</li>
 					) : null}
 

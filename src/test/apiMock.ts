@@ -824,6 +824,17 @@ export const TASK_PAGES = [
 	},
 ];
 
+/** Resumo que o backend devolve depois de importar um CSV de tarefas. */
+export const TASK_IMPORT_SUMMARY = {
+	page_id: "task-page-imported",
+	page_name: "01b-Congelados",
+	columns: 3,
+	tasks: 51,
+	subtasks: 4,
+	comments: 25,
+	skipped: [{ line: 12, reason: "sem título" }],
+};
+
 /** Quadro da página de tarefas (Módulo 08): 3 colunas, 3 tarefas. */
 export const TASK_BOARD = {
 	page: {
@@ -1216,6 +1227,10 @@ export function defaultHandlers(): Record<string, MockHandler> {
 		// Módulo Tarefas: sem acesso por padrão — cada teste liga o que precisa.
 		"GET /tasks/access/me": () => envelope({ has_access: false }),
 		"GET /tasks/pages": () => envelope([]),
+		"POST /tasks/import": () => ({
+			status: 201,
+			...envelope(TASK_IMPORT_SUMMARY),
+		}),
 		"POST /tasks/pages": ({ body }) => ({
 			status: 201,
 			...envelope({
