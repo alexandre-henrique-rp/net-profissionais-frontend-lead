@@ -139,7 +139,7 @@ describe("Modal de evento da agenda", () => {
 			"Reunião com Solar Villa",
 		);
 		expect(
-			within(dialog).getByRole("button", { name: "Excluir evento" }),
+			await within(dialog).findByRole("button", { name: "Excluir evento" }),
 		).toBeInTheDocument();
 	});
 
@@ -446,7 +446,9 @@ describe("Modal de evento da agenda", () => {
 	});
 
 	it("reunião que já terminou abre só os dados essenciais, sem editar @spec:AC-316", async () => {
-		installApiMock();
+		const api = installApiMock({
+			"GET /auth/me": () => envelope(meResponse(CAPTADOR_USER)),
+		});
 		renderDialog({
 			event: {
 				...EVENTO,
@@ -459,12 +461,126 @@ describe("Modal de evento da agenda", () => {
 			name: "Reunião com Solar Villa",
 		});
 
+		await waitFor(() =>
+			expect(api.calls.some((call) => call.path === "/auth/me")).toBe(true),
+		);
+
 		expect(within(dialog).getByText(/Evento encerrado/)).toBeInTheDocument();
 		expect(within(dialog).getByText(/14:00 às 15:00/)).toBeInTheDocument();
 		expect(within(dialog).queryByLabelText("Título")).not.toBeInTheDocument();
 		expect(
 			within(dialog).queryByRole("button", { name: "Salvar" }),
 		).not.toBeInTheDocument();
+		expect(
+			within(dialog).queryByRole("button", { name: "Excluir evento" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("Administrador exclui qualquer agendamento antigo (inclusive concluído) com confirmação e desfazer @spec:AC-316", async () => {
+		const api = installApiMock({
+			"DELETE /agenda/:id": () => envelope({ deleted: true, id: EVENTO.id }),
+			"POST /agenda/:id/restore": () => envelope(EVENTO),
+		});
+		const onClose = vi.fn();
+		renderDialog({
+			event: {
+				...EVENTO,
+				starts_at: "2020-01-10T17:00:00.000Z",
+				ends_at: "2020-01-10T18:00:00.000Z",
+				completed_at: "2020-01-10T19:00:00.000Z",
+			},
+			onClose,
+		});
+
+		const dialog = await screen.findByRole("dialog", {
+			name: "Reunião com Solar Villa",
+		});
+
+		fireEvent.click(
+			await within(dialog).findByRole("button", { name: "Excluir evento" }),
+		);
+
+		const confirmacao = await screen.findByRole("dialog", {
+			name: "Excluir evento",
+		});
+		fireEvent.click(
+			within(confirmacao).getByRole("button", { name: "Excluir evento" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "DELETE" && call.path === `/agenda/${EVENTO.id}`,
+				),
+			).toBe(true),
+		);
+		expect(onClose).toHaveBeenCalled();
+
+		expect(await screen.findByText("Evento excluído.")).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "POST" &&
+						call.path === `/agenda/${EVENTO.id}/restore`,
+				),
+			).toBe(true),
+		);
+	});
+
+	it("criador do evento antigo também pode excluí-lo @spec:AC-316", async () => {
+		const api = installApiMock({
+			"GET /auth/me": () => envelope(meResponse(SELLER_USER)),
+			"DELETE /agenda/:id": () => envelope({ deleted: true, id: EVENTO.id }),
+		});
+		renderDialog({
+			event: {
+				...EVENTO,
+				starts_at: "2020-01-10T17:00:00.000Z",
+				ends_at: "2020-01-10T18:00:00.000Z",
+			},
+		});
+
+		const dialog = await screen.findByRole("dialog", {
+			name: "Reunião com Solar Villa",
+		});
+
+		fireEvent.click(
+			await within(dialog).findByRole("button", { name: "Excluir evento" }),
+		);
+
+		const confirmacao = await screen.findByRole("dialog", {
+			name: "Excluir evento",
+		});
+		fireEvent.click(
+			within(confirmacao).getByRole("button", { name: "Excluir evento" }),
+		);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "DELETE" && call.path === `/agenda/${EVENTO.id}`,
+				),
+			).toBe(true),
+		);
+	});
+
+	it("outro colaborador não vê o botão Excluir evento em agendamento futuro", async () => {
+		const api = installApiMock({
+			"GET /auth/me": () => envelope(meResponse(CAPTADOR_USER)),
+		});
+		renderDialog({ event: EVENTO });
+
+		const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+
+		await waitFor(() =>
+			expect(api.calls.some((call) => call.path === "/auth/me")).toBe(true),
+		);
+
 		expect(
 			within(dialog).queryByRole("button", { name: "Excluir evento" }),
 		).not.toBeInTheDocument();
@@ -839,6 +955,68 @@ describe("Modal de evento da agenda", () => {
 				);
 				expect(criacao?.body).toMatchObject({ notify_client: false });
 			});
+		});
+
+		it("não exibe o bloco de notificações nem consulta a API quando o usuário não participa do evento", async () => {
+			const api = installApiMock({
+				"GET /auth/me": () => envelope(meResponse(CAPTADOR_USER)),
+			});
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+
+			await waitFor(() =>
+				expect(api.calls.some((call) => call.path === "/auth/me")).toBe(true),
+			);
+
+			expect(
+				within(dialog).queryByRole("heading", { name: "Notificações" }),
+			).not.toBeInTheDocument();
+			expect(
+				within(dialog).queryByText(
+					"Não foi possível carregar as notificações deste evento.",
+				),
+			).not.toBeInTheDocument();
+			expect(
+				api.calls.some((call) =>
+					call.path.endsWith(`/agenda/${EVENTO.id}/notifications`),
+				),
+			).toBe(false);
+		});
+
+		it("oculta o bloco de notificações quando o backend responde 403", async () => {
+			installApiMock({
+				"GET /auth/me": () => envelope(meResponse(SELLER_USER)),
+				"GET /agenda/:id/notifications": () => ({
+					status: 403,
+					body: {
+						success: false,
+						error: {
+							code: "FORBIDDEN",
+							message:
+								"Só o dono, os participantes ou o Administrador podem ver as notificações deste evento.",
+						},
+					},
+				}),
+			});
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+
+			await waitFor(() => {
+				expect(
+					within(dialog).queryByRole("heading", { name: "Notificações" }),
+				).not.toBeInTheDocument();
+			});
+			expect(
+				within(dialog).queryByText(
+					"Não foi possível carregar as notificações deste evento.",
+				),
+			).not.toBeInTheDocument();
 		});
 	});
 });

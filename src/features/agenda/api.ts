@@ -745,6 +745,7 @@ export function useAgendaEventNotifications(
 		queryFn: () =>
 			apiFetch<AgendaEventNotifications>(`/agenda/${eventId}/notifications`),
 		staleTime: 30_000,
+		retry: false,
 		enabled: Boolean(eventId) && enabled,
 	});
 }

@@ -186,6 +186,7 @@ export function AgendaEventDialog({
 	onClose,
 }: AgendaEventDialogProps) {
 	const queryClient = useQueryClient();
+	const { data: session } = useQuery(sessionQueryOptions());
 	const createEvent = useCreateAgendaEvent();
 	const updateEvent = useUpdateAgendaEvent();
 	const deleteEvent = useDeleteAgendaEvent();
@@ -293,6 +294,10 @@ export function AgendaEventDialog({
 		updateEvent.isPending ||
 		deleteEvent.isPending ||
 		savingExtras;
+	const canDelete =
+		Boolean(event && session) &&
+		(session?.operationalRole === "ADMIN" ||
+			session?.userId === event?.owner.id);
 	const automaticIds = new Set(event ? [event.owner.id] : []);
 	const selectedIds = [...new Set([...automaticIds, ...participantIds])];
 	const peopleById = new Map((people.data ?? []).map((p) => [p.id, p]));
@@ -794,7 +799,7 @@ export function AgendaEventDialog({
 					) : null}
 
 					<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-						{event ? (
+						{canDelete ? (
 							<Button
 								type="button"
 								variant="ghost"
@@ -845,7 +850,11 @@ function AgendaEventDetails({
 	open: boolean;
 	onClose: () => void;
 }) {
+	const { data: session } = useQuery(sessionQueryOptions());
 	const updateEvent = useUpdateAgendaEvent();
+	const deleteEvent = useDeleteAgendaEvent();
+	const restoreEvent = useRestoreAgendaEvent();
+	const toast = useToast();
 	const details = useAgendaEventDetails(event.id, open);
 	const { headerAction, completionError, completed } = useCompletionAction(
 		event,
@@ -855,6 +864,12 @@ function AgendaEventDetails({
 	const [novoDia, setNovoDia] = useState("");
 	const [novoInicio, setNovoInicio] = useState("09:00");
 	const [erro, setErro] = useState<string | null>(null);
+	const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+	const [deleteError, setDeleteError] = useState<string | null>(null);
+	const canDelete =
+		Boolean(session) &&
+		(session?.operationalRole === "ADMIN" ||
+			session?.userId === event.owner.id);
 	const description = details.data?.event
 		? details.data.event.description
 		: event.description;
@@ -874,7 +889,29 @@ function AgendaEventDetails({
 		setNovoDia(slot.date);
 		setNovoInicio(slot.start);
 		setErro(null);
+		setConfirmandoExclusao(false);
+		setDeleteError(null);
 	}, [open]);
+
+	function remove() {
+		deleteEvent.mutate(event.id, {
+			onSuccess: () => {
+				setConfirmandoExclusao(false);
+				onClose();
+				toast.show({
+					message: "Evento excluído.",
+					action: {
+						label: "Desfazer",
+						onClick: () => restoreEvent.mutate(event.id),
+					},
+				});
+			},
+			onError: (error) => {
+				setConfirmandoExclusao(false);
+				setDeleteError(errorMessage(error));
+			},
+		});
+	}
 
 	function reagendar(formEvent: FormEvent<HTMLFormElement>) {
 		formEvent.preventDefault();
@@ -917,165 +954,205 @@ function AgendaEventDetails({
 	}).format(new Date(event.starts_at));
 
 	return (
-		<Dialog
-			open={open}
-			title={event.title}
-			description={`Evento encerrado · criado por ${event.owner.name}`}
-			onClose={onClose}
-			headerAction={headerAction}
-			className="sm:max-w-2xl"
-		>
-			<div className="grid gap-4 text-[13px] text-ink">
-				{completionError ? (
-					<p
-						role="alert"
-						className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
-					>
-						{completionError}
-					</p>
-				) : null}
-
-				<dl className="grid gap-3">
-					<div>
-						<dt className="text-[11px] font-bold text-ink-muted uppercase">
-							Quando
-						</dt>
-						<dd className="mt-0.5 font-semibold text-ink-strong">
-							{dia}, {timeInDay(event.starts_at)} às {timeInDay(event.ends_at)}
-						</dd>
-					</div>
-
-					{description ? (
-						<div>
-							<dt className="text-[11px] font-bold text-ink-muted uppercase">
-								Descrição
-							</dt>
-							<dd className="mt-0.5 whitespace-pre-line break-words">
-								{description}
-							</dd>
-						</div>
-					) : null}
-
-					{location ? (
-						<div>
-							<dt className="text-[11px] font-bold text-ink-muted uppercase">
-								Endereço
-							</dt>
-							<dd className="mt-0.5">{location}</dd>
-						</div>
-					) : null}
-
-					{videoLink ? (
-						<div>
-							<dt className="text-[11px] font-bold text-ink-muted uppercase">
-								Videoconferência
-							</dt>
-							<dd className="mt-0.5 break-all">
-								<a
-									href={videoLink}
-									target="_blank"
-									rel="noopener noreferrer"
-									className="text-info-700 underline"
-								>
-									{videoLink}
-								</a>
-							</dd>
-						</div>
-					) : null}
-
-					<div>
-						<dt className="text-[11px] font-bold text-ink-muted uppercase">
-							Participantes
-						</dt>
-						<dd className="mt-0.5">
-							{event.participants.length > 0
-								? event.participants.map((p) => p.name).join(", ")
-								: event.owner.name}
-						</dd>
-					</div>
-				</dl>
-
-				<AgendaEventNotifications
-					event={event}
-					open={open}
-					hasLead={Boolean(event.tenant_lead_id)}
-				/>
-
-				<AgendaEventExtras event={event} open={open} />
-
-				{reagendando ? (
-					<form
-						noValidate
-						className="grid gap-3 rounded-md border border-line bg-canvas p-3"
-						onSubmit={reagendar}
-					>
-						<div className="grid gap-3 sm:grid-cols-2">
-							<Field label="Nova data">
-								<TextInput
-									type="date"
-									value={novoDia}
-									min={dayKey(new Date().toISOString())}
-									onChange={(change) => setNovoDia(change.target.value)}
-								/>
-							</Field>
-							<Field label="Novo horário de início">
-								<TextInput
-									type="time"
-									value={novoInicio}
-									min={HORA_MINIMA}
-									max={HORA_MAXIMA}
-									onChange={(change) => setNovoInicio(change.target.value)}
-								/>
-							</Field>
-						</div>
-						<p className="text-[11px] text-ink-muted">
-							A duração original é mantida e o evento volta a ficar ativo.
+		<>
+			<Dialog
+				open={open}
+				title={event.title}
+				description={`Evento encerrado · criado por ${event.owner.name}`}
+				onClose={onClose}
+				headerAction={headerAction}
+				className="sm:max-w-2xl"
+			>
+				<div className="grid gap-4 text-[13px] text-ink">
+					{completionError ? (
+						<p
+							role="alert"
+							className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+						>
+							{completionError}
 						</p>
-						{erro ? (
-							<p
-								role="alert"
-								className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
-							>
-								{erro}
-							</p>
-						) : null}
-						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-							<Button
-								type="button"
-								variant="ghost"
-								onClick={() => setReagendando(false)}
-							>
-								Cancelar
-							</Button>
-							<Button type="submit" disabled={updateEvent.isPending}>
-								{updateEvent.isPending
-									? "Salvando…"
-									: "Confirmar reagendamento"}
-							</Button>
-						</div>
-					</form>
-				) : null}
+					) : null}
 
-				<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+					{deleteError ? (
+						<p
+							role="alert"
+							className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+						>
+							{deleteError}
+						</p>
+					) : null}
+
+					<dl className="grid gap-3">
+						<div>
+							<dt className="text-[11px] font-bold text-ink-muted uppercase">
+								Quando
+							</dt>
+							<dd className="mt-0.5 font-semibold text-ink-strong">
+								{dia}, {timeInDay(event.starts_at)} às{" "}
+								{timeInDay(event.ends_at)}
+							</dd>
+						</div>
+
+						{description ? (
+							<div>
+								<dt className="text-[11px] font-bold text-ink-muted uppercase">
+									Descrição
+								</dt>
+								<dd className="mt-0.5 whitespace-pre-line break-words">
+									{description}
+								</dd>
+							</div>
+						) : null}
+
+						{location ? (
+							<div>
+								<dt className="text-[11px] font-bold text-ink-muted uppercase">
+									Endereço
+								</dt>
+								<dd className="mt-0.5">{location}</dd>
+							</div>
+						) : null}
+
+						{videoLink ? (
+							<div>
+								<dt className="text-[11px] font-bold text-ink-muted uppercase">
+									Videoconferência
+								</dt>
+								<dd className="mt-0.5 break-all">
+									<a
+										href={videoLink}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="text-info-700 underline"
+									>
+										{videoLink}
+									</a>
+								</dd>
+							</div>
+						) : null}
+
+						<div>
+							<dt className="text-[11px] font-bold text-ink-muted uppercase">
+								Participantes
+							</dt>
+							<dd className="mt-0.5">
+								{event.participants.length > 0
+									? event.participants.map((p) => p.name).join(", ")
+									: event.owner.name}
+							</dd>
+						</div>
+					</dl>
+
+					<AgendaEventNotifications
+						event={event}
+						open={open}
+						hasLead={Boolean(event.tenant_lead_id)}
+					/>
+
+					<AgendaEventExtras event={event} open={open} />
+
+					{reagendando ? (
+						<form
+							noValidate
+							className="grid gap-3 rounded-md border border-line bg-canvas p-3"
+							onSubmit={reagendar}
+						>
+							<div className="grid gap-3 sm:grid-cols-2">
+								<Field label="Nova data">
+									<TextInput
+										type="date"
+										value={novoDia}
+										min={dayKey(new Date().toISOString())}
+										onChange={(change) => setNovoDia(change.target.value)}
+									/>
+								</Field>
+								<Field label="Novo horário de início">
+									<TextInput
+										type="time"
+										value={novoInicio}
+										min={HORA_MINIMA}
+										max={HORA_MAXIMA}
+										onChange={(change) => setNovoInicio(change.target.value)}
+									/>
+								</Field>
+							</div>
+							<p className="text-[11px] text-ink-muted">
+								A duração original é mantida e o evento volta a ficar ativo.
+							</p>
+							{erro ? (
+								<p
+									role="alert"
+									className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+								>
+									{erro}
+								</p>
+							) : null}
+							<div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+								<Button
+									type="button"
+									variant="ghost"
+									onClick={() => setReagendando(false)}
+								>
+									Cancelar
+								</Button>
+								<Button type="submit" disabled={updateEvent.isPending}>
+									{updateEvent.isPending
+										? "Salvando…"
+										: "Confirmar reagendamento"}
+								</Button>
+							</div>
+						</form>
+					) : null}
+
 					{completed ? (
 						<p className="text-[12px] text-ink-muted">
 							Evento concluído não pode ser reagendado.
 						</p>
-					) : (
-						<Button
-							type="button"
-							variant="primary"
-							disabled={reagendando}
-							onClick={() => setReagendando(true)}
-						>
-							Reagendar
-						</Button>
-					)}
-					<Button type="button" variant="ghost" onClick={onClose}>
-						Fechar
-					</Button>
+					) : null}
+
+					<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+						{canDelete ? (
+							<Button
+								type="button"
+								variant="ghost"
+								className="text-brand-600 hover:underline"
+								disabled={deleteEvent.isPending || updateEvent.isPending}
+								onClick={() => setConfirmandoExclusao(true)}
+							>
+								Excluir evento
+							</Button>
+						) : (
+							<span className="hidden sm:inline" />
+						)}
+
+						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
+							<Button type="button" variant="ghost" onClick={onClose}>
+								Fechar
+							</Button>
+							{!completed ? (
+								<Button
+									type="button"
+									variant="primary"
+									disabled={reagendando || deleteEvent.isPending}
+									onClick={() => setReagendando(true)}
+								>
+									Reagendar
+								</Button>
+							) : null}
+						</div>
+					</div>
 				</div>
-			</div>
-		</Dialog>
+			</Dialog>
+
+			<ConfirmDialog
+				open={confirmandoExclusao && open}
+				title="Excluir evento"
+				description="O evento sai da agenda com as subtarefas, os comentários, os anexos e as preferências de notificação. Você pode desfazer logo depois."
+				confirmLabel="Excluir evento"
+				pending={deleteEvent.isPending}
+				onConfirm={remove}
+				onClose={() => setConfirmandoExclusao(false)}
+			/>
+		</>
 	);
 }

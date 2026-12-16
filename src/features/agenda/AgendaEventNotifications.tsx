@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { Button } from "#/components/ui/Button";
+import { ApiError } from "#/lib/api";
 import { sessionQueryOptions } from "#/lib/session";
 import {
 	type AgendaEvent,
@@ -49,12 +50,35 @@ export function AgendaEventNotifications({
 	onNotifyClientChange,
 	disabled = false,
 }: AgendaEventNotificationsProps) {
-	const { data: session } = useQuery(sessionQueryOptions());
-	const notifications = useAgendaEventNotifications(event?.id, open);
+	const { data: session, isPending: sessionLoading } = useQuery(
+		sessionQueryOptions(),
+	);
+	const canSeeNotifications =
+		!event ||
+		session?.operationalRole === "ADMIN" ||
+		session?.userId === event.owner.id ||
+		event.participants.some(
+			(participant) => participant.id === session?.userId,
+		);
+	const notifications = useAgendaEventNotifications(
+		event?.id,
+		open && !sessionLoading && Boolean(session) && canSeeNotifications,
+	);
 	const updateMine = useUpdateAgendaEventNotifications(event?.id ?? "");
 	const setNotifyClient = useSetAgendaEventNotifyClient(event?.id ?? "");
 	const [erro, setErro] = useState<string | null>(null);
 	const headingId = useId();
+
+	const semAcessoOuInexistente =
+		notifications.error instanceof ApiError &&
+		(notifications.error.status === 403 || notifications.error.status === 404);
+
+	if (
+		event &&
+		(sessionLoading || !canSeeNotifications || semAcessoOuInexistente)
+	) {
+		return null;
+	}
 
 	// No evento novo quem cria é o dono; no evento salvo, só o dono ou o Admin.
 	const canManageClient =
