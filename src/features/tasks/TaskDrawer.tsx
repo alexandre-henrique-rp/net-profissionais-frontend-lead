@@ -1,4 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
 import { ConfirmDialog } from "#/components/ui/ConfirmDialog";
 import { Dialog } from "#/components/ui/Dialog";
@@ -34,13 +35,8 @@ import {
 	useUpdateTaskPageLabel,
 	useUpdateTaskSubtask,
 } from "./api";
-import {
-	agruparComentariosPorData,
-	dataHoraCurta,
-	horaCurta,
-	PRIORITY_LABEL,
-	type TaskPriority,
-} from "./data";
+import { dataHoraCurta, PRIORITY_LABEL, type TaskPriority } from "./data";
+import { TaskCommentChat } from "./TaskCommentChat";
 import { TaskLabelPicker } from "./TaskLabelPicker";
 
 export interface TaskDrawerProps {
@@ -113,27 +109,11 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const [descricao, setDescricao] = useState("");
 	const [novaSubtarefa, setNovaSubtarefa] = useState("");
 	const [novoParticipante, setNovoParticipante] = useState("");
-	const [novoComentario, setNovoComentario] = useState("");
 	const [novoLembrete, setNovoLembrete] = useState("");
-	const [editando, setEditando] = useState<{
-		id: string;
-		texto: string;
-	} | null>(null);
-	const listaRef = useRef<HTMLDivElement>(null);
 	const [falha, setFalha] = useState("");
 	const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 
 	const tarefa = detalhe.data;
-
-	// Chat: a conversa abre na última mensagem, como num mensageiro.
-	useEffect(() => {
-		if (aba !== "comentarios") return;
-
-		const lista = listaRef.current;
-		const ultima = tarefa?.comments.at(-1)?.id;
-
-		if (lista && ultima !== undefined) lista.scrollTop = lista.scrollHeight;
-	}, [aba, tarefa?.comments]);
 
 	// Abrir o painel registra a visualização uma vez por abertura.
 	useEffect(() => {
@@ -228,55 +208,9 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 		session.operationalRole === "ADMIN" ||
 		(tarefa?.created_by?.id !== undefined &&
 			tarefa?.created_by?.id === session.userId);
-	const grupos = agruparComentariosPorData(tarefa?.comments ?? []);
 
 	function podeAlterarComentario(authorId: string | null): boolean {
 		return session.operationalRole === "ADMIN" || authorId === session.userId;
-	}
-
-	function publicarComentario(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
-
-		const limpo = novoComentario.trim();
-
-		if (limpo === "") return;
-
-		setFalha("");
-		criarComentario.mutate(limpo, {
-			onSuccess: () => setNovoComentario(""),
-			onError: (erro: unknown) =>
-				setFalha(
-					mensagemDeErro(erro, "Não foi possível publicar o comentário."),
-				),
-		});
-	}
-
-	function salvarEdicaoComentario(comentarioId: string) {
-		const texto = (editando?.texto ?? "").trim();
-
-		if (texto === "") return;
-
-		setFalha("");
-		atualizarComentario.mutate(
-			{ id: comentarioId, content: texto },
-			{
-				onSuccess: () => setEditando(null),
-				onError: (erro: unknown) =>
-					setFalha(
-						mensagemDeErro(erro, "Não foi possível editar o comentário."),
-					),
-			},
-		);
-	}
-
-	function removerComentario(comentarioId: string) {
-		setFalha("");
-		excluirComentario.mutate(comentarioId, {
-			onError: (erro: unknown) =>
-				setFalha(
-					mensagemDeErro(erro, "Não foi possível excluir o comentário."),
-				),
-		});
 	}
 
 	/** Confirma a exclusão: o painel fecha e o aviso oferece o "Desfazer". */
@@ -327,15 +261,18 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 				) : null}
 
 				{tarefa ? (
-					<div className="flex flex-col gap-5">
+					<div className="flex min-h-full flex-col gap-4">
 						{falha ? (
 							<p role="alert" className="text-xs font-semibold text-brand-600">
 								{falha}
 							</p>
 						) : null}
 
-						<section aria-label="Visto por" className="flex flex-col gap-1">
-							<h3 className="text-[12px] font-bold text-ink-strong">
+						<section
+							aria-label="Visto por"
+							className="flex flex-wrap items-center gap-2 border-b border-line/70 pb-3"
+						>
+							<h3 className="text-[11px] font-bold text-ink-muted">
 								Visto por
 							</h3>
 							{tarefa.views.length === 0 ? (
@@ -343,17 +280,16 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 									Ninguém abriu esta tarefa ainda.
 								</p>
 							) : (
-								<ul className="flex flex-wrap gap-2">
+								<ul className="flex flex-wrap items-center gap-1.5">
 									{tarefa.views.map((visualizacao) => (
 										<li
 											key={visualizacao.user_id}
-											className="flex items-center gap-2 rounded-full border border-line px-2.5 py-1 text-[11px]"
+											title={`${visualizacao.name} · ${dataHoraCurta(visualizacao.last_viewed_at)}`}
+											className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px]"
 										>
+											<Avatar name={visualizacao.name} size="xs" />
 											<span className="font-semibold text-ink-strong">
 												{visualizacao.name}
-											</span>
-											<span className="text-ink-muted">
-												{dataHoraCurta(visualizacao.last_viewed_at)}
 											</span>
 										</li>
 									))}
@@ -844,166 +780,50 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 						) : null}
 
 						{aba === "comentarios" ? (
-							<section aria-label="Comentários" className="flex flex-col gap-3">
-								<div
-									ref={listaRef}
-									className="flex max-h-[380px] flex-col gap-3 overflow-y-auto pr-1"
-								>
-									{grupos.length === 0 ? (
-										<p className="py-4 text-center text-xs text-ink-muted">
-											Nenhum comentário ainda. Comece a conversa.
-										</p>
-									) : null}
-
-									{grupos.map((grupo) => (
-										<div key={grupo.data} className="flex flex-col gap-2">
-											<h3 className="text-center text-[11px] font-bold tracking-wider text-ink-muted uppercase">
-												{grupo.data}
-											</h3>
-
-											{grupo.comentarios.map((comentario) => {
-												const emEdicao = editando?.id === comentario.id;
-												const meu = comentario.author_id === session.userId;
-
-												return (
-													<div
-														key={comentario.id}
-														className={`flex max-w-[85%] flex-col gap-1 ${
-															meu ? "self-end" : "self-start"
-														}`}
-													>
-														<div
-															className={`flex flex-wrap items-center gap-2 text-[11px] text-ink-muted ${
-																meu ? "justify-end" : ""
-															}`}
-														>
-															<span className="font-bold text-ink-strong">
-																{comentario.author_name}
-															</span>
-															<span>{horaCurta(comentario.created_at)}</span>
-															{comentario.updated_at !==
-															comentario.created_at ? (
-																<span>editado</span>
-															) : null}
-														</div>
-
-														{emEdicao ? (
-															<div className="flex flex-col gap-2">
-																<textarea
-																	aria-label={`Editar comentário de ${comentario.author_name}`}
-																	value={editando?.texto ?? ""}
-																	onChange={(event) =>
-																		setEditando({
-																			id: comentario.id,
-																			texto: event.target.value,
-																		})
-																	}
-																	rows={3}
-																	maxLength={1000}
-																	className="w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-[13px] text-ink-strong outline-none focus:border-accent-500"
-																/>
-																<div className="flex gap-2">
-																	<Button
-																		onClick={() =>
-																			salvarEdicaoComentario(comentario.id)
-																		}
-																	>
-																		Salvar
-																	</Button>
-																	<Button
-																		variant="outline"
-																		onClick={() => setEditando(null)}
-																	>
-																		Cancelar
-																	</Button>
-																</div>
-															</div>
-														) : (
-															<p
-																className={`rounded-2xl px-3 py-2 text-[13px] ${
-																	meu
-																		? "bg-accent-500 text-white"
-																		: "border border-line bg-surface text-ink"
-																}`}
-															>
-																{comentario.content}
-															</p>
-														)}
-
-														{podeAlterarComentario(comentario.author_id) &&
-														!emEdicao ? (
-															<div
-																className={`flex gap-3 ${meu ? "justify-end" : ""}`}
-															>
-																<button
-																	type="button"
-																	onClick={() =>
-																		setEditando({
-																			id: comentario.id,
-																			texto: comentario.content,
-																		})
-																	}
-																	className="text-[11px] font-semibold text-ink-muted hover:text-ink-strong"
-																>
-																	Editar
-																</button>
-																<button
-																	type="button"
-																	aria-label={`Excluir comentário de ${comentario.author_name}`}
-																	onClick={() =>
-																		removerComentario(comentario.id)
-																	}
-																	className="text-[11px] font-semibold text-ink-muted hover:text-brand-600"
-																>
-																	Excluir
-																</button>
-															</div>
-														) : null}
-													</div>
-												);
-											})}
-										</div>
-									))}
-								</div>
-
-								<form
-									onSubmit={publicarComentario}
-									className="flex items-end gap-2 border-t border-line pt-3"
-								>
-									<div className="min-w-0 flex-1">
-										<label htmlFor="novo-comentario" className="sr-only">
-											Novo comentário
-										</label>
-										<textarea
-											id="novo-comentario"
-											aria-label="Novo comentário"
-											value={novoComentario}
-											onChange={(event) =>
-												setNovoComentario(event.target.value)
-											}
-											onKeyDown={(event) => {
-												// Enter envia; Shift+Enter quebra a linha — o padrão de um chat.
-												if (event.key === "Enter" && !event.shiftKey) {
-													event.preventDefault();
-													event.currentTarget.form?.requestSubmit();
-												}
-											}}
-											rows={2}
-											maxLength={1000}
-											placeholder="Escreva uma mensagem"
-											className="w-full rounded-md border border-line-strong bg-canvas px-3 py-2 text-[13px] text-ink-strong outline-none focus:border-accent-500"
-										/>
-									</div>
-									<Button
-										type="submit"
-										disabled={
-											novoComentario.trim() === "" || criarComentario.isPending
-										}
-									>
-										Comentar
-									</Button>
-								</form>
-							</section>
+							<TaskCommentChat
+								comments={tarefa.comments}
+								views={tarefa.views}
+								creating={criarComentario.isPending}
+								canModify={podeAlterarComentario}
+								onCreate={(content, callbacks) => {
+									setFalha("");
+									criarComentario.mutate(content, {
+										onSuccess: () => callbacks?.onSuccess?.(),
+										onError: (erro: unknown) =>
+											setFalha(
+												mensagemDeErro(
+													erro,
+													"Não foi possível publicar o comentário.",
+												),
+											),
+									});
+								}}
+								onUpdate={(input, callbacks) => {
+									setFalha("");
+									atualizarComentario.mutate(input, {
+										onSuccess: () => callbacks?.onSuccess?.(),
+										onError: (erro: unknown) =>
+											setFalha(
+												mensagemDeErro(
+													erro,
+													"Não foi possível editar o comentário.",
+												),
+											),
+									});
+								}}
+								onDelete={(commentId) => {
+									setFalha("");
+									excluirComentario.mutate(commentId, {
+										onError: (erro: unknown) =>
+											setFalha(
+												mensagemDeErro(
+													erro,
+													"Não foi possível excluir o comentário.",
+												),
+											),
+									});
+								}}
+							/>
 						) : null}
 					</div>
 				) : null}

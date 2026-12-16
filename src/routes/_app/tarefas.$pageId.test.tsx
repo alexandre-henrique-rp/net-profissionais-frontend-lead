@@ -582,19 +582,26 @@ describe("painel da tarefa", () => {
 			name: "Comentários",
 		});
 
-		// A minha mensagem fica à direita; a das outras pessoas, à esquerda.
-		const minha = within(comentarios)
-			.getByText("Cliente pediu para revisar os valores.")
-			.closest("div");
-		const outra = within(comentarios)
-			.getByText("Revisei e está ok.")
-			.closest("div");
-
-		expect(minha?.className).toContain("self-end");
-		expect(outra?.className).toContain("self-start");
-		// A conversa mantém autor, hora e o campo de escrever.
+		// Feed de conversa com divisor de data em pílula, autor, hora e visto por.
+		expect(within(comentarios).getByText("14/12/2026")).toBeInTheDocument();
+		expect(within(comentarios).getByText("15/12/2026")).toBeInTheDocument();
+		expect(
+			within(comentarios).getByText("Cliente pediu para revisar os valores."),
+		).toBeInTheDocument();
+		expect(
+			within(comentarios).getByText("Revisei e está ok."),
+		).toBeInTheDocument();
 		expect(within(comentarios).getByText("Ana Vendedora")).toBeInTheDocument();
 		expect(within(comentarios).getByText("10:00")).toBeInTheDocument();
+		expect(within(comentarios).getByText("Visto por")).toBeInTheDocument();
+		expect(
+			within(comentarios).getByRole("toolbar", {
+				name: "Formatação da mensagem",
+			}),
+		).toBeInTheDocument();
+		expect(
+			within(comentarios).getByLabelText("Pressione Enter para enviar"),
+		).toBeChecked();
 		expect(
 			within(comentarios).getByLabelText("Novo comentário"),
 		).toBeInTheDocument();
@@ -915,7 +922,7 @@ describe("painel da tarefa", () => {
 
 		const campo = within(dialogo).getByLabelText("Novo comentário");
 		fireEvent.change(campo, { target: { value: "Posso enviar hoje?" } });
-		fireEvent.click(within(dialogo).getByRole("button", { name: "Comentar" }));
+		fireEvent.click(within(dialogo).getByRole("button", { name: "Enviar" }));
 
 		await waitFor(() =>
 			expect(
