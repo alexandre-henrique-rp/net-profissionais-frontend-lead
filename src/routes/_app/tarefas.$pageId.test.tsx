@@ -1,11 +1,16 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { taskAccessListQueryKey } from "#/features/tasks/api";
+import { queryClient } from "#/lib/query-client";
 import {
+	ADMIN_USER,
 	envelope,
 	installApiMock,
 	type MockHandler,
+	SELLER_USER,
 	TASK_BOARD,
 	TASK_DETAIL,
+	USERS_PAGE,
 } from "#/test/apiMock";
 import { renderRoute } from "#/test/renderRoute";
 
@@ -365,8 +370,6 @@ describe("quadro de tarefas", () => {
 		expect(
 			await within(dialogo).findByText("Ana Vendedora"),
 		).toBeInTheDocument();
-		// A lista de quem pode entrar vem de `GET /tasks/access` e dos
-		// Administradores, que têm acesso implícito.
 		await within(dialogo).findByRole("option", { name: /Mariana Costa/ });
 
 		fireEvent.click(
@@ -385,6 +388,8 @@ describe("quadro de tarefas", () => {
 			).toBe(true),
 		);
 
+		queryClient.setQueryData(taskAccessListQueryKey, []);
+
 		fireEvent.change(within(dialogo).getByLabelText("Adicionar pessoa"), {
 			target: { value: "user-captador" },
 		});
@@ -399,10 +404,37 @@ describe("quadro de tarefas", () => {
 				),
 			).toBe(true),
 		);
+		await waitFor(() =>
+			expect(
+				queryClient.getQueryState(taskAccessListQueryKey)?.isInvalidated,
+			).toBe(true),
+		);
 	});
 
-	it("@spec:AC-430 o seletor de membros lista quem pode entrar, sem quem já é membro", async () => {
-		comAcesso();
+	it("@spec:AC-430 o seletor de membros lista todos os colaboradores ativos, sem o usuário logado e sem quem já é membro", async () => {
+		comAcesso({
+			"GET /users": () =>
+				envelope({
+					...USERS_PAGE,
+					items: [
+						...USERS_PAGE.items,
+						{
+							...SELLER_USER,
+							id: "user-sem-acesso",
+							name: "Bruno Vendedor",
+							email: "bruno@netprofissional.com.br",
+							status: "ACTIVE",
+						},
+						{
+							...ADMIN_USER,
+							id: "user-admin-2",
+							name: "Tiago Admin",
+							email: "tiago@netprofissional.com.br",
+							status: "ACTIVE",
+						},
+					],
+				}),
+		});
 		definirSessao(SESSAO_ADMIN);
 
 		renderRoute("/tarefas/task-page-1");
@@ -411,18 +443,29 @@ describe("quadro de tarefas", () => {
 
 		const dialogo = await screen.findByRole("dialog");
 
-		// Quem tem acesso ao módulo e o Administrador (acesso implícito).
+		// Todos os ativos elegíveis aparecem, mesmo sem acesso prévio ao módulo,
+		// inclusive outro Administrador.
 		await within(dialogo).findByRole("option", { name: /Mariana Costa/ });
 		expect(
-			within(dialogo).getByRole("option", { name: /Alexandre Henrique/ }),
+			within(dialogo).getByRole("option", { name: /Bruno Vendedor/ }),
 		).toBeInTheDocument();
+		expect(
+			within(dialogo).getByRole("option", { name: /Tiago Admin/ }),
+		).toBeInTheDocument();
+		// O próprio usuário logado não entra no seletor.
+		expect(
+			within(dialogo).queryByRole("option", { name: /Alexandre Henrique/ }),
+		).not.toBeInTheDocument();
 		// Quem já é membro da página não entra no seletor.
 		expect(
 			within(dialogo).queryByRole("option", { name: /Ana Vendedora/ }),
 		).not.toBeInTheDocument();
-		// Quem está pendente ou bloqueado não pode receber acesso.
+		// Quem está pendente ou bloqueado não entra no seletor.
 		expect(
 			within(dialogo).queryByRole("option", { name: /Juliana Prado/ }),
+		).not.toBeInTheDocument();
+		expect(
+			within(dialogo).queryByRole("option", { name: /Felipe Santos/ }),
 		).not.toBeInTheDocument();
 	});
 

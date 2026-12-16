@@ -277,6 +277,7 @@ export function useAddTaskPageMembers(pageId: string) {
 				queryKey: taskPageMembersQueryKey(pageId),
 			});
 			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+			void client.invalidateQueries({ queryKey: taskAccessListQueryKey });
 		},
 	});
 }
@@ -296,6 +297,7 @@ export function useRemoveTaskPageMember(pageId: string) {
 				queryKey: taskPageMembersQueryKey(pageId),
 			});
 			void client.invalidateQueries({ queryKey: taskPagesQueryKey });
+			void client.invalidateQueries({ queryKey: taskAccessListQueryKey });
 		},
 	});
 }

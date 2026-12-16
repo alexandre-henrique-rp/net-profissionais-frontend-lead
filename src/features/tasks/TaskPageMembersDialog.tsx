@@ -4,10 +4,10 @@ import { Button } from "#/components/ui/Button";
 import { Dialog } from "#/components/ui/Dialog";
 import { usersQueryOptions } from "#/features/users/api";
 import { ApiError } from "#/lib/api";
+import { useSession } from "#/lib/session";
 import {
 	useAddTaskPageMembers,
 	useRemoveTaskPageMember,
-	useTaskAccessList,
 	useTaskPageMembers,
 } from "./api";
 
@@ -20,19 +20,17 @@ export interface TaskPageMembersDialogProps {
 /**
  * Membros da página (Administrador).
  *
- * Pode entrar quem é pessoa ativa da corporação **e** tem acesso ao módulo
- * Tarefas — o Administrador tem acesso implícito e por isso entra na lista
- * mesmo sem linha em `TaskAccess`. É a mesma regra que o backend aplica ao
- * adicionar: sem ela, a lista ficaria vazia numa corporação onde só o
- * Administrador ainda não concedeu acesso a ninguém.
+ * Lista todos os colaboradores ativos da corporação, exceto o próprio usuário
+ * logado e quem já é membro desta página. Ao adicionar alguém que ainda não
+ * tinha acesso ao módulo Tarefas, o backend libera esse acesso automaticamente.
  */
 export function TaskPageMembersDialog({
 	pageId,
 	open,
 	onClose,
 }: TaskPageMembersDialogProps) {
+	const session = useSession();
 	const membros = useTaskPageMembers(pageId, open);
-	const acesso = useTaskAccessList(open);
 	const colaboradores = useQuery({
 		...usersQueryOptions({ status: "ACTIVE", limit: 100 }),
 		enabled: open,
@@ -44,12 +42,10 @@ export function TaskPageMembersDialog({
 
 	const lista = membros.data ?? [];
 	const idsMembros = new Set(lista.map((membro) => membro.user_id));
-	const idsComAcesso = new Set(
-		(acesso.data ?? []).map((pessoa) => pessoa.user_id),
-	);
 	const disponiveis = (colaboradores.data?.items ?? []).filter(
 		(pessoa) =>
-			(pessoa.operationalRole === "ADMIN" || idsComAcesso.has(pessoa.id)) &&
+			pessoa.status === "ACTIVE" &&
+			pessoa.id !== session.userId &&
 			!idsMembros.has(pessoa.id),
 	);
 
