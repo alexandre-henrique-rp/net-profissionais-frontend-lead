@@ -1,7 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { installApiMock, type MockResponse, USERS_PAGE } from "#/test/apiMock";
+import {
+	installApiMock,
+	type MockResponse,
+	TASK_ACCESS_LIST,
+	USERS_PAGE,
+} from "#/test/apiMock";
 import { renderRoute } from "#/test/renderRoute";
 
 const { sessaoAtual } = vi.hoisted(() => ({
@@ -652,5 +657,58 @@ describe("gestão de usuários", () => {
 		expect(
 			within(dialog).getByText(/notas que ele escreveu na linha do tempo/),
 		).toBeInTheDocument();
+	});
+
+	it("@spec:AC-429 a chave Tarefas concede e revoga o acesso ao módulo", async () => {
+		const api = installApiMock({
+			"GET /tasks/access": () => envelope([TASK_ACCESS_LIST[0]]),
+		});
+
+		renderRoute("/users");
+
+		// O Administrador tem acesso implícito: não há chave para ligar.
+		expect(await screen.findByText("Sempre")).toBeInTheDocument();
+
+		const comAcesso = screen.getByRole("switch", {
+			name: "Acesso ao módulo Tarefas de Rafael Nunes",
+		});
+
+		expect(comAcesso).toHaveAttribute("aria-checked", "true");
+
+		fireEvent.click(comAcesso);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "DELETE" &&
+						chamada.path === "/tasks/access/user-seller",
+				),
+			).toBe(true),
+		);
+
+		const semAcesso = screen.getByRole("switch", {
+			name: "Acesso ao módulo Tarefas de Mariana Costa",
+		});
+
+		expect(semAcesso).toHaveAttribute("aria-checked", "false");
+
+		fireEvent.click(semAcesso);
+
+		await waitFor(() => {
+			const concessao = api.calls.find(
+				(chamada) =>
+					chamada.method === "POST" && chamada.path === "/tasks/access",
+			);
+
+			expect(concessao?.body).toEqual({ user_id: "user-captador" });
+		});
+
+		// Só colaborador ativo pode receber acesso.
+		expect(
+			screen.getByRole("switch", {
+				name: "Acesso ao módulo Tarefas de Juliana Prado",
+			}),
+		).toBeDisabled();
 	});
 });

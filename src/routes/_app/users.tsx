@@ -7,6 +7,11 @@ import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { DataTable, type TableColumn } from "#/components/ui/DataTable";
 import {
+	useGrantTaskAccess,
+	useRevokeTaskAccess,
+	useTaskAccessList,
+} from "#/features/tasks/api";
+import {
 	useBlockUser,
 	useDeleteUser,
 	useInviteUser,
@@ -44,6 +49,57 @@ const STATUS_TONE: Record<StatusUsuario, BadgeTone> = {
 	BLOQUEADO: "brand",
 };
 
+interface ChaveTarefasProps {
+	user: Usuario;
+	idsComAcesso: Set<string>;
+	pendente: boolean;
+	onAlternar: (user: Usuario) => void;
+}
+
+/**
+ * Chave do módulo Tarefas na linha do colaborador.
+ *
+ * O Administrador tem acesso implícito (não há o que ligar) e só colaborador
+ * ativo pode receber acesso — a mesma regra do backend.
+ */
+function ChaveTarefas({
+	user,
+	idsComAcesso,
+	pendente,
+	onAlternar,
+}: ChaveTarefasProps) {
+	if (user.subfuncao === "ADMIN") {
+		return <span className="text-xs font-semibold text-ink-muted">Sempre</span>;
+	}
+
+	const temAcesso = idsComAcesso.has(user.id);
+	const bloqueado = user.statusApi !== "ACTIVE";
+
+	return (
+		<button
+			type="button"
+			role="switch"
+			aria-checked={temAcesso}
+			aria-label={`Acesso ao módulo Tarefas de ${user.nome}`}
+			disabled={bloqueado || pendente}
+			title={
+				bloqueado ? "Só colaborador ativo pode receber acesso." : undefined
+			}
+			onClick={() => onAlternar(user)}
+			className={`inline-flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+				temAcesso ? "bg-accent-500" : "bg-line-strong"
+			}`}
+		>
+			<span
+				aria-hidden="true"
+				className={`size-5 rounded-full bg-surface shadow-xs transition-transform ${
+					temAcesso ? "translate-x-5" : "translate-x-0"
+				}`}
+			/>
+		</button>
+	);
+}
+
 function UsuariosPage() {
 	const session = useSession();
 	const usersQuery = useUsers({ limit: 20 });
@@ -52,6 +108,9 @@ function UsuariosPage() {
 	const update = useUpdateUser();
 	const block = useBlockUser();
 	const deleteUser = useDeleteUser();
+	const acessoTarefas = useTaskAccessList();
+	const concederTarefas = useGrantTaskAccess();
+	const revogarTarefas = useRevokeTaskAccess();
 
 	const [mode, setMode] = useState<UserDialogMode | null>(null);
 	const [notice, setNotice] = useState("");
@@ -62,6 +121,46 @@ function UsuariosPage() {
 		[usersQuery.data],
 	);
 	const pending = invite.isPending || update.isPending || block.isPending;
+	const idsComAcesso = useMemo(
+		() => new Set((acessoTarefas.data ?? []).map((item) => item.user_id)),
+		[acessoTarefas.data],
+	);
+
+	/** Liga ou desliga o acesso ao módulo Tarefas da pessoa. */
+	const alternarTarefas = useCallback(
+		(user: Usuario) => {
+			setFailure("");
+
+			if (idsComAcesso.has(user.id)) {
+				revogarTarefas.mutate(user.id, {
+					onSuccess: (resposta) => {
+						setNotice(
+							`${user.nome} perdeu o acesso ao módulo Tarefas${
+								resposta.memberships_removed > 0
+									? ` e saiu de ${resposta.memberships_removed} página(s)`
+									: ""
+							}.`,
+						);
+					},
+					onError: (error) =>
+						setFailure(
+							userErrorMessage(error, "Não foi possível revogar o acesso."),
+						),
+				});
+				return;
+			}
+
+			concederTarefas.mutate(user.id, {
+				onSuccess: () =>
+					setNotice(`${user.nome} agora tem acesso ao módulo Tarefas.`),
+				onError: (error) =>
+					setFailure(
+						userErrorMessage(error, "Não foi possível conceder o acesso."),
+					),
+			});
+		},
+		[idsComAcesso, concederTarefas, revogarTarefas],
+	);
 
 	const openDialog = useCallback((next: UserDialogMode) => {
 		setFailure("");
@@ -200,6 +299,18 @@ function UsuariosPage() {
 				),
 			},
 			{
+				key: "tarefas",
+				header: "Tarefas",
+				render: (user) => (
+					<ChaveTarefas
+						user={user}
+						idsComAcesso={idsComAcesso}
+						pendente={concederTarefas.isPending || revogarTarefas.isPending}
+						onAlternar={alternarTarefas}
+					/>
+				),
+			},
+			{
 				key: "data",
 				header: "Data",
 				render: (user) => (
@@ -257,7 +368,15 @@ function UsuariosPage() {
 			},
 		],
 		// `openDialog` é estável (`useCallback`); `session.userId` decide quem pode ser bloqueado.
-		[session.userId, openDialog, resendInvite],
+		[
+			session.userId,
+			openDialog,
+			resendInvite,
+			alternarTarefas,
+			idsComAcesso,
+			concederTarefas.isPending,
+			revogarTarefas.isPending,
+		],
 	);
 
 	return (
