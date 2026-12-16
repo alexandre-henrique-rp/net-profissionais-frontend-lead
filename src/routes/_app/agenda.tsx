@@ -190,7 +190,7 @@ function AgendaPage() {
 			 * Faixa de abertura — o bloco do board `Tela 07-A`: emblema,
 			 * frase de apoio e a ação principal do módulo.
 			 */}
-			<div className="mb-1 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-4 py-3 sm:px-5 sm:pt-2 sm:pb-1.5">
+			<div className="mb-3 flex flex-wrap items-end justify-between gap-3 rounded-lg border border-info-200 bg-info-50 px-4 py-3 sm:px-5 sm:pt-2 sm:pb-1.5">
 				<div className="min-w-0">
 					<h1 className="text-[12px] leading-[15px] font-bold tracking-wide text-info-700">
 						📅 AGENDA COMPARTILHADA DO TIME
@@ -212,19 +212,6 @@ function AgendaPage() {
 				>
 					+ Novo evento
 				</Button>
-			</div>
-
-			{/* Faixa de dica — o que o usuário pode fazer com a grade. */}
-			<div className="mb-3 flex items-center gap-2 rounded-md border border-info-200 bg-info-50 px-3.5 py-1">
-				<p className="text-[11px] leading-[14px] font-semibold text-info-700">
-					💡 Clique no dia para selecioná-lo. As setas mudam{" "}
-					{view === "semana"
-						? "uma semana"
-						: view === "mes"
-							? "um mês"
-							: "um dia"}
-					; eventos concluídos ou encerrados ficam desativados.
-				</p>
 			</div>
 
 			{/*

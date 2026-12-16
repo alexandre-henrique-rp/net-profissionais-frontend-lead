@@ -280,12 +280,10 @@ describe("agenda compartilhada", () => {
 			),
 		).toBeInTheDocument();
 
-		// Faixa de dica da grade.
+		// A faixa de dica da grade não é exibida.
 		expect(
-			screen.getByText(
-				/Clique no dia para selecioná-lo\. As setas mudam uma semana; eventos concluídos ou encerrados ficam desativados\./,
-			),
-		).toBeInTheDocument();
+			screen.queryByText(/Clique no dia para selecioná-lo/),
+		).not.toBeInTheDocument();
 
 		// Barra de ferramentas: navegação do período, seletor de visão e
 		// rótulo do período.
