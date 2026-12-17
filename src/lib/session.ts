@@ -91,7 +91,7 @@ export function sessionQueryOptions() {
 	return queryOptions({
 		queryKey: sessionQueryKey,
 		queryFn: async () => toSession(await apiFetch<MeResponse>("/auth/me")),
-		// Sessão expira no servidor (8h); não adianta repetir um 401.
+		// Sessão expira no servidor (15 dias); não adianta repetir um 401.
 		retry: false,
 		staleTime: 60_000,
 	});
