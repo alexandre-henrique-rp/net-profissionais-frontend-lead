@@ -168,8 +168,7 @@ export function useUpdateTaskColumn(pageId: string) {
 				return undefined;
 			}
 
-			await client.cancelQueries({ queryKey: key });
-
+			const cancelamento = client.cancelQueries({ queryKey: key });
 			const anterior = client.getQueryData<TaskBoard>(key);
 
 			if (anterior) {
@@ -178,6 +177,8 @@ export function useUpdateTaskColumn(pageId: string) {
 					reordenarColunaNoBoard(anterior, input),
 				);
 			}
+
+			await cancelamento;
 
 			return { anterior };
 		},
@@ -253,13 +254,14 @@ export function useMoveTask(pageId: string) {
 				body: { column_id: input.column_id, position: input.position },
 			}),
 		onMutate: async (input) => {
-			await client.cancelQueries({ queryKey: key });
-
+			const cancelamento = client.cancelQueries({ queryKey: key });
 			const anterior = client.getQueryData<TaskBoard>(key);
 
 			if (anterior) {
 				client.setQueryData<TaskBoard>(key, moverCardNoBoard(anterior, input));
 			}
+
+			await cancelamento;
 
 			return { anterior };
 		},

@@ -2,7 +2,11 @@ import type { Active, DroppableContainer } from "@dnd-kit/core";
 import { describe, expect, it } from "vitest";
 import { TASK_BOARD } from "#/test/apiMock";
 import { reordenarColunaNoBoard } from "./data";
-import { detectarColisaoNoQuadro, resolverDestinoColuna } from "./TaskBoard";
+import {
+	calcularPreviewArrastoCard,
+	detectarColisaoNoQuadro,
+	resolverDestinoColuna,
+} from "./TaskBoard";
 
 function retangulo(left: number, top: number, width: number, height: number) {
 	return {
@@ -160,5 +164,64 @@ describe("detectarColisaoNoQuadro", () => {
 		});
 
 		expect(naAreaVazia.map((item) => item.id)).toEqual(["task-col-2"]);
+	});
+});
+
+describe("calcularPreviewArrastoCard", () => {
+	it("retorna null quando o card continua dentro da mesma coluna", () => {
+		expect(
+			calcularPreviewArrastoCard(TASK_BOARD, "task-1", "task-2", true),
+		).toBeNull();
+		expect(
+			calcularPreviewArrastoCard(TASK_BOARD, "task-1", "task-col-1", false),
+		).toBeNull();
+	});
+
+	it("move o card imediatamente para coluna vazia ou antes/depois de um card alvo em outra coluna", () => {
+		const paraVazia = calcularPreviewArrastoCard(
+			TASK_BOARD,
+			"task-1",
+			"task-col-2",
+			false,
+		);
+		expect(paraVazia?.columns[0].tasks.map((t) => t.id)).toEqual(["task-2"]);
+		expect(paraVazia?.columns[1].tasks.map((t) => t.id)).toEqual(["task-1"]);
+
+		const antesDoAlvo = calcularPreviewArrastoCard(
+			TASK_BOARD,
+			"task-1",
+			"task-3",
+			false,
+		);
+		expect(antesDoAlvo?.columns[2].tasks.map((t) => t.id)).toEqual([
+			"task-1",
+			"task-3",
+		]);
+		expect(antesDoAlvo?.columns[2].tasks[0].completed_at).not.toBeNull();
+
+		const depoisDoAlvo = calcularPreviewArrastoCard(
+			TASK_BOARD,
+			"task-1",
+			"task-3",
+			true,
+		);
+		expect(depoisDoAlvo?.columns[2].tasks.map((t) => t.id)).toEqual([
+			"task-3",
+			"task-1",
+		]);
+
+		// Sair da coluna concluída limpa completed_at no preview.
+		const saindoDaConcluida = calcularPreviewArrastoCard(
+			TASK_BOARD,
+			"task-3",
+			"task-2",
+			false,
+		);
+		expect(saindoDaConcluida?.columns[0].tasks.map((t) => t.id)).toEqual([
+			"task-1",
+			"task-3",
+			"task-2",
+		]);
+		expect(saindoDaConcluida?.columns[0].tasks[1].completed_at).toBeNull();
 	});
 });

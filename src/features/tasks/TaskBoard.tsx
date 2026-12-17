@@ -4,7 +4,13 @@ import {
 	closestCorners,
 	DndContext,
 	type DragEndEvent,
+	type DragOverEvent,
+	DragOverlay,
+	type DragStartEvent,
+	type DropAnimation,
+	defaultDropAnimationSideEffects,
 	KeyboardSensor,
+	MeasuringStrategy,
 	PointerSensor,
 	pointerWithin,
 	useSensor,
@@ -18,7 +24,7 @@ import {
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import type { CSSProperties, FormEvent } from "react";
-import { useMemo, useRef, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
@@ -40,6 +46,7 @@ import {
 	corTextoEtiqueta,
 	envolvidos,
 	formatarDataCurta,
+	moverCardNoBoard,
 	PRIORITY_CLASS,
 	PRIORITY_LABEL,
 	type TaskBoardCard,
@@ -110,6 +117,64 @@ export function resolverDestinoColuna(
 }
 
 /**
+ * Calcula o estado temporário do quadro enquanto um card cruza para outra
+ * coluna durante o arrasto (`onDragOver`). Na mesma coluna retorna `null` para
+ * o `verticalListSortingStrategy` animar via GPU sem mutar a lista.
+ */
+export function calcularPreviewArrastoCard(
+	board: TaskBoardData,
+	ativoId: string,
+	alvoId: string,
+	abaixoDoCentro: boolean,
+): TaskBoardData | null {
+	const colunaOrigem = board.columns.find((coluna) =>
+		coluna.tasks.some((tarefa) => tarefa.id === ativoId),
+	);
+	const colunaDestino = board.columns.find(
+		(coluna) =>
+			coluna.id === alvoId ||
+			coluna.tasks.some((tarefa) => tarefa.id === alvoId),
+	);
+
+	if (!colunaOrigem || !colunaDestino || colunaOrigem.id === colunaDestino.id) {
+		return null;
+	}
+
+	let posicao = colunaDestino.tasks.length;
+	if (alvoId !== colunaDestino.id) {
+		const indice = colunaDestino.tasks.findIndex(
+			(tarefa) => tarefa.id === alvoId,
+		);
+		if (indice >= 0) {
+			posicao = abaixoDoCentro ? indice + 1 : indice;
+		}
+	}
+
+	return moverCardNoBoard(board, {
+		id: ativoId,
+		column_id: colunaDestino.id,
+		position: posicao,
+	});
+}
+
+const MEDICAO_DROPPABLE = {
+	droppable: { strategy: MeasuringStrategy.Always },
+} as const;
+
+const ANIMACAO_SOLTURA: DropAnimation = {
+	duration: 180,
+	easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+	sideEffects: defaultDropAnimationSideEffects({
+		styles: { active: { opacity: "0.35" } },
+	}),
+};
+
+type ItemArrastado =
+	| { tipo: "card"; id: string }
+	| { tipo: "coluna"; id: string }
+	| null;
+
+/**
  * Quadro da página: colunas com rolagem própria, criação rápida pelo `+` do
  * cabeçalho, card arrastável e o menu da coluna (renomear, subir, descer,
  * excluir). A coluna de concluído recolhe as tarefas prontas atrás do rodapé.
@@ -135,39 +200,143 @@ export function TaskBoard({
 	const [confirmando, setConfirmando] = useState<TaskBoardColumn | null>(null);
 	const [destino, setDestino] = useState("");
 	const [falha, setFalha] = useState("");
-	const [arrastando, setArrastando] = useState(false);
+	const [itemAtivo, setItemAtivo] = useState<ItemArrastado>(null);
+	const [rascunhoBoard, setRascunhoBoard] = useState<TaskBoardData | null>(
+		null,
+	);
+	const origemCardRef = useRef<{
+		cardId: string;
+		columnId: string;
+		position: number;
+	} | null>(null);
+	const boardRef = useRef(board);
+	boardRef.current = board;
 
-	const colunas = board.columns;
+	const quadroExibido = rascunhoBoard ?? board;
+	const colunas = quadroExibido.columns;
+	const arrastando = itemAtivo !== null;
+	const temColunaConcluida = useMemo(
+		() => colunas.some((coluna) => coluna.is_done),
+		[colunas],
+	);
 	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
 		useSensor(KeyboardSensor, {
 			coordinateGetter: sortableKeyboardCoordinates,
 		}),
 	);
 
-	function mover(cardId: string, colunaId: string, posicao: number) {
-		setFalha("");
-		moveTask.mutate(
-			{ id: cardId, column_id: colunaId, position: posicao },
-			{
-				onError: (erro: unknown) =>
-					setFalha(mensagemDeErro(erro, "Não foi possível mover a tarefa.")),
-			},
-		);
+	const moveMutate = moveTask.mutate;
+	const mover = useCallback(
+		(cardId: string, colunaId: string, posicao: number) => {
+			setFalha("");
+			moveMutate(
+				{ id: cardId, column_id: colunaId, position: posicao },
+				{
+					onError: (erro: unknown) =>
+						setFalha(mensagemDeErro(erro, "Não foi possível mover a tarefa.")),
+				},
+			);
+		},
+		[moveMutate],
+	);
+
+	const alternarConclusaoCard = useCallback(
+		(tarefa: TaskBoardCard) => {
+			const colunasAtuais = boardRef.current.columns;
+			const colunaConcluida = colunasAtuais.find((coluna) => coluna.is_done);
+			if (!colunaConcluida) return;
+
+			const concluida = tarefa.completed_at !== null;
+			const alvo = concluida
+				? colunasAtuais.find((coluna) => !coluna.is_done)
+				: colunaConcluida;
+
+			if (!alvo) return;
+
+			const posicao = alvo.tasks.filter((item) => item.id !== tarefa.id).length;
+
+			mover(tarefa.id, alvo.id, posicao);
+		},
+		[mover],
+	);
+
+	function handleDragStart(event: DragStartEvent) {
+		const ativoId = String(event.active.id);
+
+		if (event.active.data.current?.tipo === "coluna") {
+			setItemAtivo({ tipo: "coluna", id: ativoId });
+			return;
+		}
+
+		for (const coluna of board.columns) {
+			const indice = coluna.tasks.findIndex((tarefa) => tarefa.id === ativoId);
+			if (indice >= 0) {
+				origemCardRef.current = {
+					cardId: ativoId,
+					columnId: coluna.id,
+					position: indice,
+				};
+				break;
+			}
+		}
+
+		setItemAtivo({ tipo: "card", id: ativoId });
+	}
+
+	function handleDragOver(event: DragOverEvent) {
+		const { active, over } = event;
+		if (!over || active.data.current?.tipo === "coluna") return;
+
+		const rectAtivo = active.rect.current.translated;
+		const rectAlvo = over.rect;
+		const abaixoDoCentro = rectAtivo
+			? rectAtivo.top + rectAtivo.height / 2 >
+				rectAlvo.top + rectAlvo.height / 2
+			: false;
+
+		setRascunhoBoard((atual) => {
+			const proximo = calcularPreviewArrastoCard(
+				atual ?? board,
+				String(active.id),
+				String(over.id),
+				abaixoDoCentro,
+			);
+
+			return proximo ?? atual;
+		});
+	}
+
+	function handleDragCancel() {
+		setItemAtivo(null);
+		setRascunhoBoard(null);
+		origemCardRef.current = null;
 	}
 
 	function handleDragEnd(event: DragEndEvent) {
 		const { active, over } = event;
+		const origemOriginal = origemCardRef.current;
+		const quadroAtual = rascunhoBoard ?? board;
 
-		if (!over) return;
+		setItemAtivo(null);
+		origemCardRef.current = null;
+
+		if (!over) {
+			setRascunhoBoard(null);
+			return;
+		}
 
 		const ativoId = String(active.id);
 		const alvoId = String(over.id);
 
 		// Arrasto de coluna: o cabeçalho é a alça.
 		if (active.data.current?.tipo === "coluna") {
-			const origem = colunas.findIndex((coluna) => coluna.id === ativoId);
-			const destino = resolverDestinoColuna(colunas, alvoId);
+			setRascunhoBoard(null);
+
+			const origem = quadroAtual.columns.findIndex(
+				(coluna) => coluna.id === ativoId,
+			);
+			const destino = resolverDestinoColuna(quadroAtual.columns, alvoId);
 
 			if (origem < 0 || destino < 0 || origem === destino) return;
 
@@ -186,35 +355,53 @@ export function TaskBoard({
 		}
 
 		const cardId = ativoId;
-		const card = colunas
+		const card = quadroAtual.columns
 			.flatMap((coluna) => coluna.tasks)
 			.find((tarefa) => tarefa.id === cardId);
 
-		if (!card) return;
+		if (!card) {
+			setRascunhoBoard(null);
+			return;
+		}
 
 		const colunaDestino =
-			colunas.find((coluna) => coluna.id === alvoId) ??
-			colunas.find((coluna) =>
+			quadroAtual.columns.find((coluna) => coluna.id === alvoId) ??
+			quadroAtual.columns.find((coluna) =>
 				coluna.tasks.some((tarefa) => tarefa.id === alvoId),
 			);
 
-		if (!colunaDestino) return;
+		if (!colunaDestino) {
+			setRascunhoBoard(null);
+			return;
+		}
 
 		const semCard = colunaDestino.tasks.filter(
 			(tarefa) => tarefa.id !== cardId,
 		);
-		const indice = colunaDestino.tasks.findIndex(
+		const indiceAtual = colunaDestino.tasks.findIndex(
+			(tarefa) => tarefa.id === cardId,
+		);
+		const indiceAlvo = colunaDestino.tasks.findIndex(
 			(tarefa) => tarefa.id === alvoId,
 		);
 		const posicao =
 			alvoId === colunaDestino.id
 				? semCard.length
-				: Math.min(indice < 0 ? semCard.length : indice, semCard.length);
-		const indiceAtual = colunaDestino.tasks.findIndex(
-			(tarefa) => tarefa.id === cardId,
-		);
+				: alvoId === cardId && indiceAtual >= 0
+					? indiceAtual
+					: Math.min(
+							indiceAlvo < 0 ? semCard.length : indiceAlvo,
+							semCard.length,
+						);
 
-		if (colunaDestino.id === card.column_id && posicao === indiceAtual) return;
+		const mudouDeLugar = origemOriginal
+			? colunaDestino.id !== origemOriginal.columnId ||
+				posicao !== origemOriginal.position
+			: colunaDestino.id !== card.column_id || posicao !== indiceAtual;
+
+		setRascunhoBoard(null);
+
+		if (!mudouDeLugar) return;
 
 		mover(cardId, colunaDestino.id, posicao);
 	}
@@ -306,6 +493,17 @@ export function TaskBoard({
 		);
 	}
 
+	const tarefaAtiva =
+		itemAtivo?.tipo === "card"
+			? (colunas
+					.flatMap((coluna) => coluna.tasks)
+					.find((tarefa) => tarefa.id === itemAtivo.id) ?? null)
+			: null;
+	const colunaAtiva =
+		itemAtivo?.tipo === "coluna"
+			? (colunas.find((coluna) => coluna.id === itemAtivo.id) ?? null)
+			: null;
+
 	return (
 		<div className="flex min-h-0 flex-1 flex-col gap-2">
 			{falha ? (
@@ -317,12 +515,11 @@ export function TaskBoard({
 			<DndContext
 				sensors={sensors}
 				collisionDetection={detectarColisaoNoQuadro}
-				onDragStart={() => setArrastando(true)}
-				onDragCancel={() => setArrastando(false)}
-				onDragEnd={(event) => {
-					setArrastando(false);
-					handleDragEnd(event);
-				}}
+				measuring={MEDICAO_DROPPABLE}
+				onDragStart={handleDragStart}
+				onDragOver={handleDragOver}
+				onDragCancel={handleDragCancel}
+				onDragEnd={handleDragEnd}
 			>
 				<nav
 					aria-label="Atalhos das listas de tarefas"
@@ -377,7 +574,9 @@ export function TaskBoard({
 								onRenomear={(nome) => renomearColuna(coluna.id, nome)}
 								onMoverColuna={(direcao) => moverColuna(coluna, direcao)}
 								onExcluir={() => pedirExclusao(coluna)}
-								onMoverCard={mover}
+								arrastandoCard={itemAtivo?.tipo === "card"}
+								temColunaConcluida={temColunaConcluida}
+								onAlternarConclusao={alternarConclusaoCard}
 								onOpenTask={onOpenTask}
 							/>
 						))}
@@ -401,6 +600,11 @@ export function TaskBoard({
 						)}
 					</div>
 				</div>
+
+				<DragOverlay dropAnimation={ANIMACAO_SOLTURA}>
+					{tarefaAtiva ? <TaskCardOverlay tarefa={tarefaAtiva} /> : null}
+					{colunaAtiva ? <TaskColumnOverlay coluna={colunaAtiva} /> : null}
+				</DragOverlay>
 			</DndContext>
 
 			<Dialog
@@ -481,7 +685,9 @@ interface TaskColumnViewProps {
 	onRenomear: (nome: string) => void;
 	onMoverColuna: (direcao: -1 | 1) => void;
 	onExcluir: () => void;
-	onMoverCard: (cardId: string, colunaId: string, posicao: number) => void;
+	arrastandoCard: boolean;
+	temColunaConcluida: boolean;
+	onAlternarConclusao: (tarefa: TaskBoardCard) => void;
 	onOpenTask?: (taskId: string) => void;
 }
 
@@ -498,7 +704,9 @@ function TaskColumnView({
 	onRenomear,
 	onMoverColuna,
 	onExcluir,
-	onMoverCard,
+	arrastandoCard,
+	temColunaConcluida,
+	onAlternarConclusao,
 	onOpenTask,
 }: TaskColumnViewProps) {
 	const {
@@ -513,13 +721,16 @@ function TaskColumnView({
 		id: coluna.id,
 		data: { tipo: "coluna" },
 	});
-	const estilo: CSSProperties = {
-		...(transform
-			? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-			: {}),
-		...(transition ? { transition } : {}),
-		...(isDragging ? { zIndex: 30 } : {}),
-	};
+	// Com DragOverlay o slot original permanece fixo como placeholder enquanto
+	// apenas as colunas vizinhas animam a troca de posição.
+	const estilo: CSSProperties = isDragging
+		? {}
+		: {
+				...(transform
+					? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+					: {}),
+				...(transition ? { transition } : {}),
+			};
 	const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
 	const [renomeando, setRenomeando] = useState<string | null>(null);
 
@@ -544,8 +755,10 @@ function TaskColumnView({
 			ref={setNodeRef}
 			style={estilo}
 			aria-label={coluna.name}
-			className={`flex h-full min-h-[300px] max-h-[calc(100dvh-16rem)] w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border border-line bg-ink-soft/40 sm:min-h-0 sm:max-h-none sm:w-[280px] ${
-				isDragging ? "opacity-85 shadow-lg ring-2 ring-accent-500" : ""
+			className={`flex h-full min-h-[300px] max-h-[calc(100dvh-16rem)] w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border sm:min-h-0 sm:max-h-none sm:w-[280px] ${
+				isDragging
+					? "border-dashed border-accent-400 bg-accent-50/30 opacity-35 dark:bg-accent-950/20"
+					: "border-line bg-ink-soft/40"
 			}`}
 		>
 			<header
@@ -646,7 +859,11 @@ function TaskColumnView({
 
 			<div
 				className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 transition-colors ${
-					isOver ? "bg-accent-50/60" : ""
+					arrastandoCard && isOver
+						? "bg-accent-50/50 ring-2 ring-inset ring-accent-400/70 dark:bg-accent-950/20"
+						: isOver
+							? "bg-accent-50/40"
+							: ""
 				}`}
 			>
 				<SortableContext items={ids} strategy={verticalListSortingStrategy}>
@@ -654,8 +871,8 @@ function TaskColumnView({
 						<TaskCardView
 							key={tarefa.id}
 							tarefa={tarefa}
-							colunas={colunas}
-							onMover={onMoverCard}
+							temColunaConcluida={temColunaConcluida}
+							onAlternarConclusao={onAlternarConclusao}
 							onOpenTask={onOpenTask}
 						/>
 					))}
@@ -773,15 +990,15 @@ function NovaColunaForm({
 	);
 }
 
-function TaskCardView({
+const TaskCardView = memo(function TaskCardView({
 	tarefa,
-	colunas,
-	onMover,
+	temColunaConcluida,
+	onAlternarConclusao,
 	onOpenTask,
 }: {
 	tarefa: TaskBoardCard;
-	colunas: TaskBoardColumn[];
-	onMover: (cardId: string, colunaId: string, posicao: number) => void;
+	temColunaConcluida: boolean;
+	onAlternarConclusao: (tarefa: TaskBoardCard) => void;
 	onOpenTask?: (taskId: string) => void;
 }) {
 	const {
@@ -795,17 +1012,119 @@ function TaskCardView({
 		id: tarefa.id,
 		data: { tipo: "card", columnId: tarefa.column_id },
 	});
-	const style: CSSProperties = {
-		...(transform
-			? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-			: {}),
-		...(transition ? { transition } : {}),
-		...(isDragging ? { zIndex: 20 } : {}),
-	};
+	// Com DragOverlay o card original vira placeholder fixo; só os cards
+	// vizinhos recebem transform/transition para abrir espaço suavemente.
+	const style: CSSProperties = isDragging
+		? {}
+		: {
+				...(transform
+					? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+					: {}),
+				...(transition ? { transition } : {}),
+			};
+	const inicioPonteiro = useRef<{ x: number; y: number } | null>(null);
+
+	return (
+		<div
+			ref={setNodeRef}
+			style={style}
+			{...listeners}
+			{...attributes}
+			className="mb-2 cursor-grab select-none last:mb-0 active:cursor-grabbing"
+		>
+			<Card
+				className={`relative cursor-pointer p-3 ${
+					isDragging
+						? "border-dashed border-accent-400 bg-accent-50/40 opacity-30 shadow-none dark:bg-accent-950/30"
+						: "shadow-xs transition-shadow hover:shadow-sm"
+				}`}
+			>
+				<TaskCardBody
+					tarefa={tarefa}
+					temColunaConcluida={temColunaConcluida}
+					onAlternarConclusao={() => onAlternarConclusao(tarefa)}
+					onPointerDown={(event) => {
+						inicioPonteiro.current = { x: event.clientX, y: event.clientY };
+					}}
+					onClick={(event) => {
+						const inicio = inicioPonteiro.current;
+
+						// Arrastar o card não abre a tarefa: só o clique parado abre.
+						if (
+							inicio &&
+							Math.hypot(event.clientX - inicio.x, event.clientY - inicio.y) > 6
+						) {
+							return;
+						}
+
+						onOpenTask?.(tarefa.id);
+					}}
+				/>
+			</Card>
+		</div>
+	);
+});
+
+function TaskCardOverlay({ tarefa }: { tarefa: TaskBoardCard }) {
+	return (
+		<Card className="pointer-events-none relative w-[258px] rotate-[1.5deg] cursor-grabbing p-3 shadow-2xl ring-2 ring-accent-500">
+			<TaskCardBody tarefa={tarefa} temColunaConcluida={false} />
+		</Card>
+	);
+}
+
+function TaskColumnOverlay({ coluna }: { coluna: TaskBoardColumn }) {
+	const amostra = coluna.tasks
+		.filter((tarefa) => tarefa.completed_at === null)
+		.slice(0, 3);
+	const restantes = Math.max(0, coluna.tasks.length - amostra.length);
+
+	return (
+		<section
+			aria-hidden="true"
+			className="pointer-events-none flex w-[min(85vw,300px)] rotate-[1deg] cursor-grabbing flex-col rounded-xl border border-accent-500 bg-surface/95 shadow-2xl ring-2 ring-accent-500 sm:w-[280px]"
+		>
+			<header className="flex items-center gap-2 border-b border-line px-3 py-2.5">
+				<h2 className="truncate text-[12px] font-black tracking-wider text-ink-strong uppercase">
+					{coluna.name}
+				</h2>
+				<span className="rounded-full bg-line px-2 py-0.5 text-[11px] font-bold text-ink">
+					{coluna.tasks.length}
+				</span>
+			</header>
+			<div className="flex flex-col gap-2 p-2.5">
+				{amostra.map((tarefa) => (
+					<Card key={tarefa.id} className="p-2.5 shadow-xs">
+						<p className="truncate text-[13px] font-bold text-ink-strong">
+							{tarefa.title}
+						</p>
+					</Card>
+				))}
+				{restantes > 0 ? (
+					<p className="text-center text-[11px] font-semibold text-ink-muted">
+						+{restantes} {restantes === 1 ? "tarefa" : "tarefas"}
+					</p>
+				) : null}
+			</div>
+		</section>
+	);
+}
+
+function TaskCardBody({
+	tarefa,
+	temColunaConcluida,
+	onAlternarConclusao,
+	onPointerDown,
+	onClick,
+}: {
+	tarefa: TaskBoardCard;
+	temColunaConcluida: boolean;
+	onAlternarConclusao?: () => void;
+	onPointerDown?: React.PointerEventHandler<HTMLButtonElement>;
+	onClick?: React.MouseEventHandler<HTMLButtonElement>;
+}) {
 	const pessoas = envolvidos(tarefa);
 	const vencimento = formatarDataCurta(tarefa.due_at);
-	const inicioPonteiro = useRef<{ x: number; y: number } | null>(null);
-	const colunaConcluida = colunas.find((coluna) => coluna.is_done);
 	const concluida = tarefa.completed_at !== null;
 	const percentual =
 		tarefa.subtasks_total > 0
@@ -815,160 +1134,117 @@ function TaskCardView({
 				)
 			: 0;
 
-	// Marcar conclusão move o card para a coluna de concluído (e volta para a
-	// primeira coluna em aberto ao desmarcar) — o mesmo caminho do arrasto.
-	function alternarConclusao() {
-		if (!colunaConcluida) return;
-
-		const alvo = concluida
-			? colunas.find((coluna) => !coluna.is_done)
-			: colunaConcluida;
-
-		if (!alvo) return;
-
-		const posicao = alvo.tasks.filter((item) => item.id !== tarefa.id).length;
-
-		onMover(tarefa.id, alvo.id, posicao);
-	}
-
 	return (
-		<div
-			ref={setNodeRef}
-			style={style}
-			{...listeners}
-			{...attributes}
-			className="mb-2 last:mb-0"
-		>
-			<Card
-				className={`relative cursor-pointer p-3 shadow-xs transition-all hover:shadow-sm ${
-					isDragging ? "opacity-50 ring-2 ring-accent-500" : ""
-				}`}
-			>
-				<div className="flex items-start gap-2">
-					<label
-						onPointerDown={(event) => event.stopPropagation()}
-						className="relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center"
+		<>
+			<div className="flex items-start gap-2">
+				<label
+					onPointerDown={(event) => event.stopPropagation()}
+					className="relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center"
+				>
+					<input
+						type="checkbox"
+						checked={concluida}
+						disabled={!temColunaConcluida || !onAlternarConclusao}
+						aria-label={`Marcar ${tarefa.title} como concluída`}
+						onChange={onAlternarConclusao}
+						className="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-line-strong bg-surface transition-colors checked:border-success-500 checked:bg-success-500 disabled:cursor-not-allowed disabled:opacity-40"
+					/>
+					<span
+						aria-hidden
+						className="pointer-events-none absolute text-[10px] font-black text-white opacity-0 peer-checked:opacity-100"
 					>
-						<input
-							type="checkbox"
-							checked={concluida}
-							disabled={!colunaConcluida}
-							aria-label={`Marcar ${tarefa.title} como concluída`}
-							onChange={alternarConclusao}
-							className="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-line-strong bg-surface transition-colors checked:border-success-500 checked:bg-success-500 disabled:cursor-not-allowed disabled:opacity-40"
-						/>
-						<span
-							aria-hidden
-							className="pointer-events-none absolute text-[10px] font-black text-white opacity-0 peer-checked:opacity-100"
-						>
-							✓
-						</span>
-					</label>
-
-					{/* O botão do título cobre o card inteiro: um clique em qualquer
-					    ponto abre a tarefa, sem transformar o card num elemento
-					    interativo aninhado. */}
-					<button
-						type="button"
-						onPointerDown={(event) => {
-							inicioPonteiro.current = { x: event.clientX, y: event.clientY };
-						}}
-						onClick={(event) => {
-							const inicio = inicioPonteiro.current;
-
-							// Arrastar o card não abre a tarefa: só o clique parado abre.
-							if (
-								inicio &&
-								Math.hypot(event.clientX - inicio.x, event.clientY - inicio.y) >
-									6
-							) {
-								return;
-							}
-
-							onOpenTask?.(tarefa.id);
-						}}
-						aria-label={`Abrir ${tarefa.title}`}
-						className="block min-w-0 flex-1 touch-manipulation text-left after:absolute after:inset-0 after:content-[]"
-					>
-						<p className="text-[13px] font-bold leading-tight text-ink-strong">
-							{tarefa.title}
-						</p>
-
-						{tarefa.description ? (
-							<p className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
-								{tarefa.description}
-							</p>
-						) : null}
-					</button>
-				</div>
-
-				{tarefa.labels.length > 0 ? (
-					<div className="mt-2 flex flex-wrap gap-1">
-						{tarefa.labels.map((etiqueta) => (
-							<span
-								key={etiqueta.id}
-								title={etiqueta.name}
-								className="max-w-[160px] truncate rounded-full px-2 py-0.5 text-[10px] font-bold"
-								style={{
-									backgroundColor: etiqueta.color_hex,
-									color: corTextoEtiqueta(etiqueta.color_hex),
-								}}
-							>
-								{etiqueta.name}
-							</span>
-						))}
-					</div>
-				) : null}
-
-				{tarefa.subtasks_total > 0 ? (
-					<div className="mt-2">
-						<div className="flex items-baseline justify-between gap-2 text-[11px]">
-							<span className="font-bold text-ink-strong">
-								{percentual}% Completados
-							</span>
-							<span className="font-semibold text-ink-muted">
-								{tarefa.subtasks_done}/{tarefa.subtasks_total} subtarefas
-							</span>
-						</div>
-						<ProgressBar
-							className="mt-1"
-							tone="success"
-							value={tarefa.subtasks_done}
-							max={tarefa.subtasks_total}
-							label={`${tarefa.subtasks_done} de ${tarefa.subtasks_total} subtarefas concluídas`}
-						/>
-					</div>
-				) : null}
-
-				<div className="mt-2.5 flex items-center gap-2 border-t border-line/60 pt-2 text-[11px] text-ink-muted">
-					<span className={`font-semibold ${PRIORITY_CLASS[tarefa.priority]}`}>
-						⚑ {PRIORITY_LABEL[tarefa.priority]}
+						✓
 					</span>
-					{vencimento ? <span>📅 {vencimento}</span> : null}
-					{tarefa.comments_total > 0 ? (
-						<span className="ml-auto">💬 {tarefa.comments_total}</span>
+				</label>
+
+				{/* O botão do título cobre o card inteiro: um clique em qualquer
+				    ponto abre a tarefa, sem transformar o card num elemento
+				    interativo aninhado. */}
+				<button
+					type="button"
+					onPointerDown={onPointerDown}
+					onClick={onClick}
+					aria-label={`Abrir ${tarefa.title}`}
+					className="block min-w-0 flex-1 touch-manipulation text-left after:absolute after:inset-0 after:content-[]"
+				>
+					<p className="text-[13px] font-bold leading-tight text-ink-strong">
+						{tarefa.title}
+					</p>
+
+					{tarefa.description ? (
+						<p className="mt-1 line-clamp-2 text-[11px] text-ink-muted">
+							{tarefa.description}
+						</p>
+					) : null}
+				</button>
+			</div>
+
+			{tarefa.labels.length > 0 ? (
+				<div className="mt-2 flex flex-wrap gap-1">
+					{tarefa.labels.map((etiqueta) => (
+						<span
+							key={etiqueta.id}
+							title={etiqueta.name}
+							className="max-w-[160px] truncate rounded-full px-2 py-0.5 text-[10px] font-bold"
+							style={{
+								backgroundColor: etiqueta.color_hex,
+								color: corTextoEtiqueta(etiqueta.color_hex),
+							}}
+						>
+							{etiqueta.name}
+						</span>
+					))}
+				</div>
+			) : null}
+
+			{tarefa.subtasks_total > 0 ? (
+				<div className="mt-2">
+					<div className="flex items-baseline justify-between gap-2 text-[11px]">
+						<span className="font-bold text-ink-strong">
+							{percentual}% Completados
+						</span>
+						<span className="font-semibold text-ink-muted">
+							{tarefa.subtasks_done}/{tarefa.subtasks_total} subtarefas
+						</span>
+					</div>
+					<ProgressBar
+						className="mt-1"
+						tone="success"
+						value={tarefa.subtasks_done}
+						max={tarefa.subtasks_total}
+						label={`${tarefa.subtasks_done} de ${tarefa.subtasks_total} subtarefas concluídas`}
+					/>
+				</div>
+			) : null}
+
+			<div className="mt-2.5 flex items-center gap-2 border-t border-line/60 pt-2 text-[11px] text-ink-muted">
+				<span className={`font-semibold ${PRIORITY_CLASS[tarefa.priority]}`}>
+					⚑ {PRIORITY_LABEL[tarefa.priority]}
+				</span>
+				{vencimento ? <span>📅 {vencimento}</span> : null}
+				{tarefa.comments_total > 0 ? (
+					<span className="ml-auto">💬 {tarefa.comments_total}</span>
+				) : null}
+			</div>
+
+			{pessoas.length > 0 ? (
+				<div className="mt-2 flex flex-wrap items-center gap-1">
+					{pessoas.slice(0, 3).map((pessoa) => (
+						<span
+							key={pessoa.id}
+							className="flex max-w-full items-center gap-1 rounded-full border border-line bg-canvas py-0.5 pl-0.5 pr-2 text-[10px] font-semibold text-ink"
+						>
+							<Avatar name={pessoa.name} size="xs" />
+							<span className="truncate">{pessoa.name}</span>
+						</span>
+					))}
+					{pessoas.length > 3 ? (
+						<span className="text-[10px] font-bold text-ink-muted">
+							+{pessoas.length - 3}
+						</span>
 					) : null}
 				</div>
-
-				{pessoas.length > 0 ? (
-					<div className="mt-2 flex flex-wrap items-center gap-1">
-						{pessoas.slice(0, 3).map((pessoa) => (
-							<span
-								key={pessoa.id}
-								className="flex max-w-full items-center gap-1 rounded-full border border-line bg-canvas py-0.5 pl-0.5 pr-2 text-[10px] font-semibold text-ink"
-							>
-								<Avatar name={pessoa.name} size="xs" />
-								<span className="truncate">{pessoa.name}</span>
-							</span>
-						))}
-						{pessoas.length > 3 ? (
-							<span className="text-[10px] font-bold text-ink-muted">
-								+{pessoas.length - 3}
-							</span>
-						) : null}
-					</div>
-				) : null}
-			</Card>
-		</div>
+			) : null}
+		</>
 	);
 }
