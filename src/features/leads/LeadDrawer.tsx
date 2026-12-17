@@ -3,6 +3,8 @@ import { Badge } from "#/components/ui/Badge";
 import { Button } from "#/components/ui/Button";
 import { Drawer } from "#/components/ui/Drawer";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
+import { BillingSection } from "#/features/finance/BillingSection";
+import { isWonStageCode } from "#/features/finance/data";
 import { LeadEditDialog } from "#/features/leads/LeadEditDialog";
 import { LeadTaskList } from "#/features/leads/LeadTaskList";
 import {
@@ -74,6 +76,8 @@ export function LeadDrawer({
 	const updateNote = useUpdateTimelineNote();
 	const unlink = useUnlinkLead();
 	const session = useSession();
+	// Financeiro: só lê o lead ganho, edita valor e anota (ASM-172).
+	const isFinance = session.operationalRole === "FINANCEIRO";
 
 	// Cada lead aberto começa com o formulário limpo.
 	useEffect(() => {
@@ -117,6 +121,13 @@ export function LeadDrawer({
 	// A nota recém-criada já entra no cache da ficha com o ID real do servidor
 	// (useAddTimelineNote), então não há cópia local com ID provisório.
 	const timeline = lead ? leadTimeline : [];
+	// Faturamento do negócio ganho: Financeiro e Administrador (ADR-011).
+	const showBilling = Boolean(
+		lead &&
+			(isFinance ||
+				(session.operationalRole === "ADMIN" &&
+					isWonStageCode(lead.stage.code))),
+	);
 
 	function handleUnlink() {
 		if (!lead) return;
@@ -247,14 +258,16 @@ export function LeadDrawer({
 						>
 							📅 Novo evento
 						</Button>
-						<Button
-							variant="outline"
-							size="sm"
-							className="w-full sm:w-auto"
-							onClick={() => setEditOpen(true)}
-						>
-							Editar dados
-						</Button>
+						{isFinance ? null : (
+							<Button
+								variant="outline"
+								size="sm"
+								className="w-full sm:w-auto"
+								onClick={() => setEditOpen(true)}
+							>
+								Editar dados
+							</Button>
+						)}
 						<Button
 							variant="outline"
 							size="sm"
@@ -263,23 +276,27 @@ export function LeadDrawer({
 						>
 							Editar valor
 						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							className="w-full text-brand-600 hover:bg-brand-50 sm:w-auto"
-							onClick={() => onMarkLost(alvoDaFicha(lead))}
-						>
-							Marcar como perdido
-						</Button>
-						<Button
-							variant="ghost"
-							size="sm"
-							className="col-span-2 w-full sm:col-span-1 sm:w-auto"
-							disabled={unlink.isPending}
-							onClick={handleUnlink}
-						>
-							Devolver ao pool
-						</Button>
+						{isFinance ? null : (
+							<>
+								<Button
+									variant="ghost"
+									size="sm"
+									className="w-full text-brand-600 hover:bg-brand-50 sm:w-auto"
+									onClick={() => onMarkLost(alvoDaFicha(lead))}
+								>
+									Marcar como perdido
+								</Button>
+								<Button
+									variant="ghost"
+									size="sm"
+									className="col-span-2 w-full sm:col-span-1 sm:w-auto"
+									disabled={unlink.isPending}
+									onClick={handleUnlink}
+								>
+									Devolver ao pool
+								</Button>
+							</>
+						)}
 					</div>
 
 					{actionError ? (
@@ -289,6 +306,13 @@ export function LeadDrawer({
 						>
 							{actionError}
 						</p>
+					) : null}
+
+					{showBilling ? (
+						<BillingSection
+							leadId={lead.id}
+							onEditValue={() => onEditTerms(termosDaFicha(lead))}
+						/>
 					) : null}
 
 					<section className="rounded-xl border border-line bg-canvas p-4 shadow-xs">

@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
+import { wonDealsQueryOptions } from "../../features/finance/api";
 import { poolQueryOptions } from "../../features/leads-pool/api";
 import { DEFAULT_POOL_FILTERS } from "../../features/leads-pool/data";
 import { pipelineQueryOptions } from "../../features/pipeline/api";
@@ -66,6 +67,17 @@ const MOBILE_QUICK_NAV: Record<OperationalRole, NavItem[]> = {
 			icon: "🏢",
 			search: { novo: "1" },
 		},
+	],
+	FINANCEIRO: [
+		{ to: "/dashboard", label: "Início", icon: "💰" },
+		{
+			to: "/faturamento",
+			label: "Ganhos",
+			icon: "🧾",
+			badgeKey: "to-bill",
+		},
+		{ to: "/comissoes", label: "Comissões", icon: "🎯" },
+		{ to: "/agenda", label: "Agenda", icon: "📅" },
 	],
 };
 
@@ -420,6 +432,13 @@ export function Sidebar({
 		...usersQueryOptions({ status: "PENDING", limit: 1 }),
 		enabled: session.operationalRole === "ADMIN",
 	});
+	// Negócios ganhos ainda sem parcela (ADR-011): Financeiro e Administrador.
+	const toBillCount = useQuery({
+		...wonDealsQueryOptions({ status: "A_FATURAR", page: 1, perPage: 1 }),
+		enabled:
+			session.operationalRole === "FINANCEIRO" ||
+			session.operationalRole === "ADMIN",
+	});
 
 	const badgeValue = (item: NavItem): number | undefined => {
 		if (item.badgeKey === "pool") {
@@ -430,6 +449,9 @@ export function Sidebar({
 		}
 		if (item.badgeKey === "users-pending") {
 			return pendingCount.data?.meta.total;
+		}
+		if (item.badgeKey === "to-bill") {
+			return toBillCount.data?.meta.total;
 		}
 		return item.badge;
 	};

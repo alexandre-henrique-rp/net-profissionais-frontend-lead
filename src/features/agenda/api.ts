@@ -68,7 +68,11 @@ export const AGENDA_ATTACHMENT_ACCEPT =
 /** Duração padrão de um evento novo, em minutos. */
 export const DEFAULT_EVENT_MINUTES = 30;
 
-export type AgendaOperationalRole = "ADMIN" | "VENDEDOR" | "CAPTADOR";
+export type AgendaOperationalRole =
+	| "ADMIN"
+	| "VENDEDOR"
+	| "CAPTADOR"
+	| "FINANCEIRO";
 
 /** Prioridade do evento: define a cor de fundo do card. */
 export type AgendaPriority = "NORMAL" | "ATENCAO" | "URGENTE";

@@ -143,6 +143,15 @@ export const CAPTADOR_USER = {
 	operationalRole: "CAPTADOR",
 };
 
+export const FINANCE_USER = {
+	...ADMIN_USER,
+	id: "user-finance",
+	name: "Ana Vieira",
+	email: "ana.vieira@netprofissional.com.br",
+	role: "USUARIO",
+	operationalRole: "FINANCEIRO",
+};
+
 /** Eventos da agenda compartilhada (Módulo 07). */
 export const AGENDA_EVENTS = [
 	{
@@ -1072,6 +1081,179 @@ export const CNPJ_LOOKUP = {
 // ---------------------------------------------------------------------------
 
 /** Rotas que existem em qualquer teste. Ordem: específicas antes das genéricas. */
+// ---------------------------------------------------------------------------
+// Financeiro (doc/mvp/09 — ADR-011)
+// ---------------------------------------------------------------------------
+
+function wonDeal(
+	id: string,
+	company: string,
+	overrides: Record<string, unknown> = {},
+) {
+	return {
+		id,
+		version: 3,
+		company_name: company,
+		person_type: "PJ",
+		document: "33.456.789/0001-02",
+		seller: { id: "user-seller", name: "Rafael Nunes" },
+		won_at: "2026-10-14T15:00:00.000Z",
+		ticket_value: 42000,
+		invoices_total: 0,
+		invoices_paid: 0,
+		invoiced_amount: 0,
+		received_amount: 0,
+		next_due_date: null,
+		commission: { rate: 0, amount: 0, source: "DEFAULT", paid: false },
+		...overrides,
+	};
+}
+
+export const WON_DEALS = [
+	wonDeal("deal-1", "Solar Tech Engenharia LTDA"),
+	wonDeal("deal-2", "Galpão Logístico BR", {
+		ticket_value: 74000,
+		invoices_total: 2,
+		invoices_paid: 0,
+		invoiced_amount: 74000,
+		next_due_date: "2026-10-20",
+		commission: { rate: 2, amount: 1480, source: "USER", paid: false },
+	}),
+	wonDeal("deal-3", "Construtora Alfa S/A", {
+		ticket_value: 48000,
+		invoices_total: 2,
+		invoices_paid: 1,
+		invoiced_amount: 32000,
+		received_amount: 16000,
+		next_due_date: "2099-12-02",
+	}),
+	wonDeal("deal-4", "Metalúrgica Sul LTDA", {
+		ticket_value: 31000,
+		invoices_total: 2,
+		invoices_paid: 2,
+		invoiced_amount: 31000,
+		received_amount: 31000,
+	}),
+];
+
+export const WON_DEALS_PAGE = {
+	items: WON_DEALS,
+	meta: { total: 3, page: 1, per_page: 20 },
+	totals: { won_amount: 195000, received_amount: 47000 },
+	counts: {
+		ALL: 4,
+		A_FATURAR: 3,
+		PARCIAL: 1,
+		FATURADO: 0,
+		VENCIDO: 1,
+		PAGO: 1,
+	},
+	sellers: [{ id: "user-seller", name: "Rafael Nunes" }],
+};
+
+export const DEAL_INVOICES = {
+	deal: WON_DEALS[2],
+	invoices: [
+		{
+			id: "inv-1",
+			installment: 1,
+			invoice_number: "1.270",
+			issued_at: "2026-10-02",
+			due_date: "2026-11-02",
+			amount: 16000,
+			status: "PAGA",
+			paid_at: "2026-11-01",
+			paid_amount: 16000,
+			cancel_reason: null,
+			notes: null,
+		},
+		{
+			id: "inv-2",
+			installment: 2,
+			invoice_number: "1.270",
+			issued_at: "2026-10-02",
+			due_date: "2099-12-02",
+			amount: 16000,
+			status: "EM_ABERTO",
+			paid_at: null,
+			paid_amount: null,
+			cancel_reason: null,
+			notes: null,
+		},
+	],
+};
+
+const COMMISSION_ROWS = [
+	{
+		user: { id: "user-seller", name: "Rafael Nunes" },
+		rate: 0,
+		rate_source: "DEFAULT",
+		goal_amount: 200000,
+		won_amount: 190000,
+		commission_amount: 0,
+		payout: null,
+		diverged: false,
+	},
+	{
+		user: { id: "user-mariana", name: "Mariana Costa" },
+		rate: 2,
+		rate_source: "USER",
+		goal_amount: 150000,
+		won_amount: 142500,
+		commission_amount: 2850,
+		payout: null,
+		diverged: false,
+	},
+	{
+		user: { id: "user-vitor", name: "Vitor Santos" },
+		rate: 3,
+		rate_source: "USER",
+		goal_amount: null,
+		won_amount: 64000,
+		commission_amount: 1920,
+		payout: {
+			paid_at: "2026-11-05",
+			amount: 1920,
+			rate: 3,
+			base_amount: 64000,
+		},
+		diverged: false,
+	},
+];
+
+export const COMMISSIONS_MONTH = {
+	month: "2026-10",
+	default_rate: 0,
+	team_goal: 500000,
+	rows: COMMISSION_ROWS,
+	totals: {
+		goal_amount: 350000,
+		won_amount: 396500,
+		commission_amount: 4770,
+		pending_amount: 2850,
+	},
+};
+
+export const DASHBOARD_FINANCE = {
+	period: { from: "2026-10-01", to: "2026-10-31", label: "Outubro de 2026" },
+	kpis: {
+		won_amount: 492500,
+		won_count: 18,
+		to_bill_amount: 84000,
+		to_bill_without_invoice: 3,
+		partial_count: 1,
+		receivable_amount: 212000,
+		overdue_installments: 2,
+		received_amount: 196500,
+		received_installments: 11,
+	},
+	team_goal: { amount: 500000, achieved: 492500 },
+	default_rate: 0,
+	sellers: COMMISSION_ROWS,
+	commissions: { pending_amount: 2850, pending_count: 1 },
+	recent: WON_DEALS,
+};
+
 export function defaultHandlers(): Record<string, MockHandler> {
 	return {
 		"GET /auth/me": () => envelope(meResponse()),
@@ -1085,6 +1267,23 @@ export function defaultHandlers(): Record<string, MockHandler> {
 		"GET /dashboard/admin": () => envelope(DASHBOARD_ADMIN),
 		"GET /dashboard/seller": () => envelope(DASHBOARD_SELLER),
 		"GET /dashboard/captador": () => envelope(DASHBOARD_CAPTADOR),
+		"GET /dashboard/finance": () => envelope(DASHBOARD_FINANCE),
+
+		"GET /finance/deals": () => envelope(WON_DEALS_PAGE),
+		"GET /finance/deals/:id/invoices": () => envelope(DEAL_INVOICES),
+		"PUT /finance/deals/:id/invoices": () => envelope(DEAL_INVOICES),
+		"POST /finance/invoices/:id/pay": () => envelope(DEAL_INVOICES),
+		"POST /finance/invoices/:id/cancel": () => envelope(DEAL_INVOICES),
+		"GET /finance/commissions": () => envelope(COMMISSIONS_MONTH),
+		"PUT /finance/commission-settings": () => envelope({ default_rate: 0 }),
+		"PUT /finance/commissions/:userId/rate": () => envelope({ ok: true }),
+		"POST /finance/commissions/:userId/payouts": () => ({
+			status: 201,
+			...envelope({ ok: true }),
+		}),
+		"DELETE /finance/commissions/:userId/payouts/:month": () =>
+			envelope({ ok: true }),
+		"PUT /finance/goals/:userId": () => envelope({ ok: true }),
 
 		"GET /leads/pool": () => envelope(POOL_PAGE),
 		"POST /leads/manual": () => ({ status: 201, ...envelope(POOL_ITEMS[0]) }),

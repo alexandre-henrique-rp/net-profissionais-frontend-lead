@@ -29,6 +29,7 @@ import {
 	LEAD_STATUS_LABELS,
 } from "#/features/dashboard/data";
 import { PeriodFilter } from "#/features/dashboard/PeriodFilter";
+import { FinanceDashboardPage } from "#/features/finance/FinanceDashboardPage";
 import { ApiError } from "#/lib/api";
 import { displayText, finiteNumberOr, firstNonBlankText } from "#/lib/display";
 import { type OperationalRole, useSession } from "#/lib/session";
@@ -56,8 +57,17 @@ function DashboardPage() {
 export function DashboardContent({ role }: { role: OperationalRole }) {
 	if (role === "CAPTADOR") return <CaptadorDashboardPage />;
 	if (role === "VENDEDOR") return <SellerDashboardPage />;
+	if (role === "FINANCEIRO") return <FinanceDashboardPage />;
+	if (role === "ADMIN") return <AdminDashboardPage />;
 
-	return <AdminDashboardPage />;
+	// Papel desconhecido não herda o dashboard do Administrador (ADR-011).
+	return (
+		<Card className="p-8 text-center">
+			<p role="alert" className="text-sm text-ink-muted">
+				Seu perfil ainda não tem um dashboard.
+			</p>
+		</Card>
+	);
 }
 
 function DashboardLoading({ label }: { label: string }) {

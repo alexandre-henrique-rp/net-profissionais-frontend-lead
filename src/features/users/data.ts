@@ -52,6 +52,7 @@ export const OPERATIONAL_ROLE_LABEL: Record<OperationalRole, string> = {
 	ADMIN: "Administrador",
 	CAPTADOR: "Captador",
 	VENDEDOR: "Vendedor",
+	FINANCEIRO: "Financeiro",
 };
 
 const DATE_FORMATTER = new Intl.DateTimeFormat("pt-BR", {

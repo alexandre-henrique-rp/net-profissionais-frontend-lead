@@ -15,7 +15,9 @@ import { Route as AtivarContaRouteImport } from './routes/ativar-conta'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecuperarSenhaRouteImport } from './routes/recuperar-senha'
 import { Route as AppAgendaRouteImport } from './routes/_app/agenda'
+import { Route as AppComissoesRouteImport } from './routes/_app/comissoes'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
+import { Route as AppFaturamentoRouteImport } from './routes/_app/faturamento'
 import { Route as AppLeadsPoolRouteImport } from './routes/_app/leads-pool'
 import { Route as AppNotificacoesRouteImport } from './routes/_app/notificacoes'
 import { Route as AppPipelineRouteImport } from './routes/_app/pipeline'
@@ -57,9 +59,19 @@ const AppAgendaRoute = AppAgendaRouteImport.update({
   path: '/agenda',
   getParentRoute: () => AppRoute,
 } as any)
+const AppComissoesRoute = AppComissoesRouteImport.update({
+  id: '/comissoes',
+  path: '/comissoes',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppFaturamentoRoute = AppFaturamentoRouteImport.update({
+  id: '/faturamento',
+  path: '/faturamento',
   getParentRoute: () => AppRoute,
 } as any)
 const AppLeadsPoolRoute = AppLeadsPoolRouteImport.update({
@@ -124,7 +136,9 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
+  '/comissoes': typeof AppComissoesRoute
   '/dashboard': typeof AppDashboardRoute
+  '/faturamento': typeof AppFaturamentoRoute
   '/leads-pool': typeof AppLeadsPoolRoute
   '/notificacoes': typeof AppNotificacoesRoute
   '/pipeline': typeof AppPipelineRoute
@@ -143,7 +157,9 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
+  '/comissoes': typeof AppComissoesRoute
   '/dashboard': typeof AppDashboardRoute
+  '/faturamento': typeof AppFaturamentoRoute
   '/leads-pool': typeof AppLeadsPoolRoute
   '/notificacoes': typeof AppNotificacoesRoute
   '/pipeline': typeof AppPipelineRoute
@@ -162,7 +178,9 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/_app/agenda': typeof AppAgendaRoute
+  '/_app/comissoes': typeof AppComissoesRoute
   '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/faturamento': typeof AppFaturamentoRoute
   '/_app/leads-pool': typeof AppLeadsPoolRoute
   '/_app/notificacoes': typeof AppNotificacoesRoute
   '/_app/pipeline': typeof AppPipelineRoute
@@ -183,7 +201,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/recuperar-senha'
     | '/agenda'
+    | '/comissoes'
     | '/dashboard'
+    | '/faturamento'
     | '/leads-pool'
     | '/notificacoes'
     | '/pipeline'
@@ -202,7 +222,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/recuperar-senha'
     | '/agenda'
+    | '/comissoes'
     | '/dashboard'
+    | '/faturamento'
     | '/leads-pool'
     | '/notificacoes'
     | '/pipeline'
@@ -220,7 +242,9 @@ export interface FileRouteTypes {
     | '/login'
     | '/recuperar-senha'
     | '/_app/agenda'
+    | '/_app/comissoes'
     | '/_app/dashboard'
+    | '/_app/faturamento'
     | '/_app/leads-pool'
     | '/_app/notificacoes'
     | '/_app/pipeline'
@@ -286,11 +310,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAgendaRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/comissoes': {
+      id: '/_app/comissoes'
+      path: '/comissoes'
+      fullPath: '/comissoes'
+      preLoaderRoute: typeof AppComissoesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/dashboard': {
       id: '/_app/dashboard'
       path: '/dashboard'
       fullPath: '/dashboard'
       preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/faturamento': {
+      id: '/_app/faturamento'
+      path: '/faturamento'
+      fullPath: '/faturamento'
+      preLoaderRoute: typeof AppFaturamentoRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/leads-pool': {
@@ -405,7 +443,9 @@ const AppTarefasRouteWithChildren = AppTarefasRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAgendaRoute: typeof AppAgendaRoute
+  AppComissoesRoute: typeof AppComissoesRoute
   AppDashboardRoute: typeof AppDashboardRoute
+  AppFaturamentoRoute: typeof AppFaturamentoRoute
   AppLeadsPoolRoute: typeof AppLeadsPoolRoute
   AppNotificacoesRoute: typeof AppNotificacoesRoute
   AppPipelineRoute: typeof AppPipelineRoute
@@ -416,7 +456,9 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAgendaRoute: AppAgendaRoute,
+  AppComissoesRoute: AppComissoesRoute,
   AppDashboardRoute: AppDashboardRoute,
+  AppFaturamentoRoute: AppFaturamentoRoute,
   AppLeadsPoolRoute: AppLeadsPoolRoute,
   AppNotificacoesRoute: AppNotificacoesRoute,
   AppPipelineRoute: AppPipelineRoute,

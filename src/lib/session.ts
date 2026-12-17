@@ -19,7 +19,7 @@ import { hideManifest } from "./push";
 import { queryClient } from "./query-client";
 
 export type UserRole = "ADMIN" | "USUARIO";
-export type OperationalRole = "ADMIN" | "CAPTADOR" | "VENDEDOR";
+export type OperationalRole = "ADMIN" | "CAPTADOR" | "VENDEDOR" | "FINANCEIRO";
 
 export interface Session {
 	/** Identificador do colaborador (`User.id`). */
@@ -40,6 +40,7 @@ export const ROLE_LABELS: Record<OperationalRole, string> = {
 	ADMIN: "Administrador Geral",
 	CAPTADOR: "Captador Oficial",
 	VENDEDOR: "Vendedor Especialista",
+	FINANCEIRO: "Analista Financeiro",
 };
 
 /**

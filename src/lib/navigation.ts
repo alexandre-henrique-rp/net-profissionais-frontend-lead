@@ -13,8 +13,11 @@ export interface NavItem {
 	label: string;
 	icon: string;
 	badge?: number;
-	/** Chave de contador real resolvida pela sidebar (pool, leads do meu funil, usuários pendentes). */
-	badgeKey?: "pool" | "my-pipeline" | "users-pending";
+	/**
+	 * Chave de contador real resolvida pela sidebar (pool, leads do meu funil,
+	 * usuários pendentes, negócios ganhos a faturar).
+	 */
+	badgeKey?: "pool" | "my-pipeline" | "users-pending" | "to-bill";
 	/** Parâmetros de URL que o item exige para contar como ativo. */
 	search?: Record<string, string>;
 	/**
@@ -49,6 +52,19 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					icon: "✅",
 					submenuKey: "task-pages",
 				},
+			],
+		},
+		{
+			// Faturamento, comissões e metas (ADR-011, ASM-173).
+			title: "FINANCEIRO",
+			items: [
+				{
+					to: "/faturamento",
+					label: "Negócios Ganhos",
+					icon: "🧾",
+					badgeKey: "to-bill",
+				},
+				{ to: "/comissoes", label: "Comissões & Metas", icon: "🎯" },
 			],
 		},
 		{
@@ -120,6 +136,40 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					label: "Novo Lead (Busca CNPJ)",
 					icon: "🏢",
 					search: { novo: "1" },
+				},
+			],
+		},
+	],
+	FINANCEIRO: [
+		{
+			// Board `09-D-L.Palette-Finance` (F0) — doc/mvp/09 §6.
+			title: "FINANCEIRO",
+			items: [
+				{ to: "/dashboard", label: "Dashboard Financeiro", icon: "💰" },
+				{
+					to: "/faturamento",
+					label: "Negócios Ganhos",
+					icon: "🧾",
+					badgeKey: "to-bill",
+				},
+				{ to: "/comissoes", label: "Comissões & Metas", icon: "🎯" },
+			],
+		},
+		{
+			title: "OPERAÇÃO COMERCIAL",
+			items: [
+				{
+					to: "/leads-pool",
+					label: "Pool de Leads",
+					icon: "📥",
+					badgeKey: "pool",
+				},
+				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{
+					to: "/tarefas",
+					label: "Tarefa",
+					icon: "✅",
+					submenuKey: "task-pages",
 				},
 			],
 		},

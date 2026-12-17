@@ -73,6 +73,7 @@ const ROLE_LABELS: Record<AgendaOperationalRole, string> = {
 	ADMIN: "Administrador",
 	VENDEDOR: "Vendedor",
 	CAPTADOR: "Captador",
+	FINANCEIRO: "Financeiro",
 };
 
 /** Erro de negócio da API (mensagem pronta para a tela). */
