@@ -251,7 +251,7 @@ export function InvoicesDialog({
 			title={`🧾 Faturar negócio • ${deal.company_name}`}
 			description={`Ganho em ${formatDateBR(deal.won_at)} · Valor ${formatBRL(deal.ticket_value)} · Vendedor ${deal.seller?.name ?? "—"}`}
 			onClose={onClose}
-			className="sm:max-w-[760px]"
+			className="sm:max-w-190"
 		>
 			<form id={formId} onSubmit={submit} className="grid gap-4" noValidate>
 				<fieldset className="grid gap-3 rounded-md border border-line bg-canvas p-3 sm:grid-cols-[90px_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">

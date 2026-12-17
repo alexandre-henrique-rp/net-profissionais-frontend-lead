@@ -999,7 +999,7 @@ function AgendaEventDetails({
 								<dt className="text-[11px] font-bold text-ink-muted uppercase">
 									Descrição
 								</dt>
-								<dd className="mt-0.5 whitespace-pre-line break-words">
+								<dd className="mt-0.5 whitespace-pre-line wrap-break-word">
 									{description}
 								</dd>
 							</div>
