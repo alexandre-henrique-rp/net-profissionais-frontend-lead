@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("useMediaQuery", () => {
-	it("retorna false com segurança quando matchMedia não existe", () => {
+	it("@spec:AC-465 retorna false com segurança quando matchMedia não existe", () => {
 		Object.defineProperty(window, "matchMedia", {
 			writable: true,
 			configurable: true,
@@ -24,7 +24,7 @@ describe("useMediaQuery", () => {
 		expect(result.current).toBe(false);
 	});
 
-	it("lê o estado inicial e acompanha mudanças de viewport", () => {
+	it("@spec:AC-465 lê o estado inicial e acompanha mudanças de viewport", () => {
 		let matches = true;
 		const listeners = new Set<(event: MediaQueryListEvent) => void>();
 

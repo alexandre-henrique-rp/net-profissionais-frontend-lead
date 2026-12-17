@@ -108,7 +108,7 @@ function montar(overrides: Partial<TaskAttachmentsTabProps> = {}) {
 }
 
 describe("helpers de anexos de tarefas", () => {
-	it("formata tamanho, classifica tipo de preview e quebra linhas CSV", () => {
+	it("@spec:AC-464 formata tamanho, classifica tipo de preview e quebra linhas CSV", () => {
 		expect(formatarTamanhoArquivo(500)).toBe("500 B");
 		expect(formatarTamanhoArquivo(2048)).toBe("2.0 KB");
 		expect(formatarTamanhoArquivo(2 * 1024 * 1024)).toBe("2.0 MB");
@@ -144,7 +144,7 @@ describe("helpers de anexos de tarefas", () => {
 });
 
 describe("TaskAttachmentsTab", () => {
-	it("renderiza previews de imagem, 1ª página de PDF e documentos e abre modal ampliado", async () => {
+	it("@spec:AC-464 renderiza previews de imagem, 1ª página de PDF e documentos e abre modal ampliado", async () => {
 		montar();
 
 		const img = await screen.findByRole("img", { name: "fachada.png" });
@@ -190,7 +190,7 @@ describe("TaskAttachmentsTab", () => {
 		expect(within(dialogCsv).getByText("VPS24GBM")).toBeInTheDocument();
 	});
 
-	it("envia arquivos válidos, bloqueia arquivo > 10 MB e respeita permissão de exclusão", () => {
+	it("@spec:AC-460 @spec:AC-461 @spec:AC-462 envia arquivos válidos, bloqueia arquivo > 10 MB e respeita permissão de exclusão", () => {
 		const { props } = montar();
 
 		const input = screen.getByLabelText("Selecionar arquivos");
