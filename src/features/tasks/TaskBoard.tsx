@@ -1,8 +1,12 @@
 import {
+	type CollisionDetection,
+	closestCenter,
+	closestCorners,
 	DndContext,
 	type DragEndEvent,
 	KeyboardSensor,
 	PointerSensor,
+	pointerWithin,
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
@@ -59,6 +63,53 @@ function mensagemDeErro(erro: unknown, padrao: string): string {
 }
 
 /**
+ * Detecção de colisão separada por tipo de item arrastado:
+ * - Ao arrastar uma coluna pelo cabeçalho, considera apenas outras colunas
+ *   (evita que cards internos em quadros importados do CSV capturem o `over.id`).
+ * - Ao arrastar um card, prioriza o card sob o ponteiro e aceita a coluna como
+ *   destino quando o ponteiro está na área vazia (com fallback `closestCorners`).
+ */
+export const detectarColisaoNoQuadro: CollisionDetection = (args) => {
+	if (args.active.data.current?.tipo === "coluna") {
+		const apenasColunas = args.droppableContainers.filter(
+			(container) => container.data.current?.tipo === "coluna",
+		);
+
+		return closestCenter({ ...args, droppableContainers: apenasColunas });
+	}
+
+	const porPonteiro = pointerWithin(args);
+
+	if (porPonteiro.length > 0) {
+		const porId = new Map(
+			args.droppableContainers.map((container) => [container.id, container]),
+		);
+		const cards = porPonteiro.filter(
+			(colisao) => porId.get(colisao.id)?.data.current?.tipo === "card",
+		);
+
+		return cards.length > 0 ? cards : porPonteiro;
+	}
+
+	return closestCorners(args);
+};
+
+/**
+ * Resolve o índice da coluna de destino mesmo quando `alvoId` vier de um card
+ * interno (defesa em profundidade para quadros com muitas tarefas, como CSV).
+ */
+export function resolverDestinoColuna(
+	colunas: TaskBoardColumn[],
+	alvoId: string,
+): number {
+	return colunas.findIndex(
+		(coluna) =>
+			coluna.id === alvoId ||
+			coluna.tasks.some((tarefa) => tarefa.id === alvoId),
+	);
+}
+
+/**
  * Quadro da página: colunas com rolagem própria, criação rápida pelo `+` do
  * cabeçalho, card arrastável e o menu da coluna (renomear, subir, descer,
  * excluir). A coluna de concluído recolhe as tarefas prontas atrás do rodapé.
@@ -84,6 +135,7 @@ export function TaskBoard({
 	const [confirmando, setConfirmando] = useState<TaskBoardColumn | null>(null);
 	const [destino, setDestino] = useState("");
 	const [falha, setFalha] = useState("");
+	const [arrastando, setArrastando] = useState(false);
 
 	const colunas = board.columns;
 	const sensors = useSensors(
@@ -115,7 +167,7 @@ export function TaskBoard({
 		// Arrasto de coluna: o cabeçalho é a alça.
 		if (active.data.current?.tipo === "coluna") {
 			const origem = colunas.findIndex((coluna) => coluna.id === ativoId);
-			const destino = colunas.findIndex((coluna) => coluna.id === alvoId);
+			const destino = resolverDestinoColuna(colunas, alvoId);
 
 			if (origem < 0 || destino < 0 || origem === destino) return;
 
@@ -158,9 +210,11 @@ export function TaskBoard({
 			alvoId === colunaDestino.id
 				? semCard.length
 				: Math.min(indice < 0 ? semCard.length : indice, semCard.length);
+		const indiceAtual = colunaDestino.tasks.findIndex(
+			(tarefa) => tarefa.id === cardId,
+		);
 
-		if (colunaDestino.id === card.column_id && posicao === card.position)
-			return;
+		if (colunaDestino.id === card.column_id && posicao === indiceAtual) return;
 
 		mover(cardId, colunaDestino.id, posicao);
 	}
@@ -260,7 +314,16 @@ export function TaskBoard({
 				</p>
 			) : null}
 
-			<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
+			<DndContext
+				sensors={sensors}
+				collisionDetection={detectarColisaoNoQuadro}
+				onDragStart={() => setArrastando(true)}
+				onDragCancel={() => setArrastando(false)}
+				onDragEnd={(event) => {
+					setArrastando(false);
+					handleDragEnd(event);
+				}}
+			>
 				<nav
 					aria-label="Atalhos das listas de tarefas"
 					className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden"
@@ -288,7 +351,11 @@ export function TaskBoard({
 					))}
 				</nav>
 
-				<div className="flex min-h-0 flex-1 snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none">
+				<div
+					className={`flex min-h-0 flex-1 ${
+						arrastando ? "" : "snap-x snap-mandatory"
+					} scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none`}
+				>
 					<SortableContext
 						items={colunas.map((coluna) => coluna.id)}
 						strategy={horizontalListSortingStrategy}
@@ -434,13 +501,25 @@ function TaskColumnView({
 	onMoverCard,
 	onOpenTask,
 }: TaskColumnViewProps) {
-	const { attributes, listeners, setNodeRef, transform, isOver } = useSortable({
+	const {
+		attributes,
+		listeners,
+		setNodeRef,
+		transform,
+		transition,
+		isDragging,
+		isOver,
+	} = useSortable({
 		id: coluna.id,
 		data: { tipo: "coluna" },
 	});
-	const estilo: CSSProperties = transform
-		? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-		: {};
+	const estilo: CSSProperties = {
+		...(transform
+			? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+			: {}),
+		...(transition ? { transition } : {}),
+		...(isDragging ? { zIndex: 30 } : {}),
+	};
 	const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
 	const [renomeando, setRenomeando] = useState<string | null>(null);
 
@@ -465,12 +544,14 @@ function TaskColumnView({
 			ref={setNodeRef}
 			style={estilo}
 			aria-label={coluna.name}
-			className="flex h-full min-h-[300px] max-h-[calc(100dvh-16rem)] w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border border-line bg-ink-soft/40 sm:min-h-0 sm:max-h-none sm:w-[280px]"
+			className={`flex h-full min-h-[300px] max-h-[calc(100dvh-16rem)] w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border border-line bg-ink-soft/40 sm:min-h-0 sm:max-h-none sm:w-[280px] ${
+				isDragging ? "opacity-85 shadow-lg ring-2 ring-accent-500" : ""
+			}`}
 		>
 			<header
 				{...listeners}
 				{...attributes}
-				className="flex shrink-0 items-center gap-2 border-b border-line px-3 py-2.5"
+				className="flex shrink-0 cursor-grab touch-none select-none items-center gap-2 border-b border-line px-3 py-2.5 active:cursor-grabbing"
 			>
 				{renomeando === null ? (
 					<h2 className="truncate text-[12px] font-black tracking-wider text-ink-strong uppercase">
@@ -703,11 +784,24 @@ function TaskCardView({
 	onMover: (cardId: string, colunaId: string, posicao: number) => void;
 	onOpenTask?: (taskId: string) => void;
 }) {
-	const { attributes, listeners, setNodeRef, transform, isDragging } =
-		useSortable({ id: tarefa.id, data: { tipo: "card" } });
-	const style: CSSProperties = transform
-		? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
-		: {};
+	const {
+		attributes,
+		listeners,
+		setNodeRef,
+		transform,
+		transition,
+		isDragging,
+	} = useSortable({
+		id: tarefa.id,
+		data: { tipo: "card", columnId: tarefa.column_id },
+	});
+	const style: CSSProperties = {
+		...(transform
+			? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` }
+			: {}),
+		...(transition ? { transition } : {}),
+		...(isDragging ? { zIndex: 20 } : {}),
+	};
 	const pessoas = envolvidos(tarefa);
 	const vencimento = formatarDataCurta(tarefa.due_at);
 	const inicioPonteiro = useRef<{ x: number; y: number } | null>(null);

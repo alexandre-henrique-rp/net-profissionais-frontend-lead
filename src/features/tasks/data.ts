@@ -166,6 +166,50 @@ export function moverCardNoBoard(
 	};
 }
 
+/**
+ * Reordena (ou renomeia) uma coluna no quadro local, sem tocar no servidor.
+ *
+ * Espelha `ordenarColunas` do backend: reinsere a coluna na posição pedida e
+ * normaliza `position` em `0..n-1` para dar resposta imediata ao arrasto.
+ */
+export function reordenarColunaNoBoard(
+	board: TaskBoard,
+	input: { id: string; position?: number; name?: string },
+): TaskBoard {
+	const indiceAtual = board.columns.findIndex(
+		(coluna) => coluna.id === input.id,
+	);
+
+	if (indiceAtual < 0) return board;
+
+	const atualizada = {
+		...board.columns[indiceAtual],
+		...(input.name !== undefined ? { name: input.name } : {}),
+	};
+
+	if (input.position === undefined) {
+		return {
+			...board,
+			columns: board.columns.map((coluna, index) =>
+				index === indiceAtual ? atualizada : coluna,
+			),
+		};
+	}
+
+	const semMovida = board.columns.filter((coluna) => coluna.id !== input.id);
+	const posicao = Math.min(Math.max(input.position, 0), semMovida.length);
+	const reordenadas = [...semMovida];
+	reordenadas.splice(posicao, 0, atualizada);
+
+	return {
+		...board,
+		columns: reordenadas.map((coluna, index) => ({
+			...coluna,
+			position: index,
+		})),
+	};
+}
+
 /** Tarefas da coluna depois da busca e do recolhimento das concluídas. */
 export function tarefasVisiveis(
 	coluna: TaskBoardColumn,

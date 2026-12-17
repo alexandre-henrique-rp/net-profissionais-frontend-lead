@@ -1,0 +1,164 @@
+import type { Active, DroppableContainer } from "@dnd-kit/core";
+import { describe, expect, it } from "vitest";
+import { TASK_BOARD } from "#/test/apiMock";
+import { reordenarColunaNoBoard } from "./data";
+import { detectarColisaoNoQuadro, resolverDestinoColuna } from "./TaskBoard";
+
+function retangulo(left: number, top: number, width: number, height: number) {
+	return {
+		left,
+		top,
+		right: left + width,
+		bottom: top + height,
+		width,
+		height,
+	};
+}
+
+function criarDroppable(
+	id: string,
+	tipo: "coluna" | "card",
+	rect: ReturnType<typeof retangulo>,
+): DroppableContainer {
+	return {
+		id,
+		key: id,
+		disabled: false,
+		node: { current: null },
+		rect: { current: rect },
+		data: { current: { tipo } },
+	} as unknown as DroppableContainer;
+}
+
+describe("reordenarColunaNoBoard", () => {
+	it("move coluna para frente e para trás normalizando position em 0..n-1", () => {
+		const movidaFrente = reordenarColunaNoBoard(TASK_BOARD, {
+			id: "task-col-1",
+			position: 2,
+		});
+
+		expect(movidaFrente.columns.map((coluna) => coluna.id)).toEqual([
+			"task-col-2",
+			"task-col-3",
+			"task-col-1",
+		]);
+		expect(movidaFrente.columns.map((coluna) => coluna.position)).toEqual([
+			0, 1, 2,
+		]);
+
+		const movidaInicio = reordenarColunaNoBoard(movidaFrente, {
+			id: "task-col-1",
+			position: 0,
+		});
+
+		expect(movidaInicio.columns.map((coluna) => coluna.id)).toEqual([
+			"task-col-1",
+			"task-col-2",
+			"task-col-3",
+		]);
+		expect(movidaInicio.columns.map((coluna) => coluna.position)).toEqual([
+			0, 1, 2,
+		]);
+	});
+
+	it("atualiza o nome da coluna sem quebrar a ordem e ignora id inexistente", () => {
+		const renomeada = reordenarColunaNoBoard(TASK_BOARD, {
+			id: "task-col-2",
+			name: "Em execução",
+		});
+
+		expect(renomeada.columns[1].name).toBe("Em execução");
+		expect(renomeada.columns.map((coluna) => coluna.id)).toEqual([
+			"task-col-1",
+			"task-col-2",
+			"task-col-3",
+		]);
+
+		expect(
+			reordenarColunaNoBoard(TASK_BOARD, { id: "inexistente", position: 0 }),
+		).toBe(TASK_BOARD);
+	});
+});
+
+describe("resolverDestinoColuna", () => {
+	it("resolve o índice tanto pelo id da coluna quanto pelo id de uma tarefa interna", () => {
+		expect(resolverDestinoColuna(TASK_BOARD.columns, "task-col-2")).toBe(1);
+		// Cenário de quadro importado do CSV com tarefas na coluna de destino.
+		expect(resolverDestinoColuna(TASK_BOARD.columns, "task-1")).toBe(0);
+		expect(resolverDestinoColuna(TASK_BOARD.columns, "task-3")).toBe(2);
+		expect(resolverDestinoColuna(TASK_BOARD.columns, "desconhecido")).toBe(-1);
+	});
+});
+
+describe("detectarColisaoNoQuadro", () => {
+	const rectColuna1 = retangulo(0, 0, 280, 500);
+	const rectColuna2 = retangulo(300, 0, 280, 500);
+	const rectCardColuna2 = retangulo(310, 60, 260, 100);
+
+	const containers = [
+		criarDroppable("task-col-1", "coluna", rectColuna1),
+		criarDroppable("task-col-2", "coluna", rectColuna2),
+		criarDroppable("card-csv-1", "card", rectCardColuna2),
+	];
+
+	const droppableRects = new Map(
+		containers.map((container) => [
+			container.id,
+			container.rect.current ?? rectColuna1,
+		]),
+	);
+
+	it("ignora droppables de cards ao arrastar uma coluna mesmo com ponteiro sobre o card", () => {
+		const colisoes = detectarColisaoNoQuadro({
+			active: {
+				id: "task-col-1",
+				data: { current: { tipo: "coluna" } },
+				rect: {
+					current: { initial: rectColuna1, translated: rectCardColuna2 },
+				},
+			} as unknown as Active,
+			collisionRect: rectCardColuna2,
+			droppableRects,
+			droppableContainers: containers,
+			pointerCoordinates: { x: 440, y: 110 },
+		});
+
+		expect(colisoes.length).toBeGreaterThan(0);
+		expect(colisoes[0].id).toBe("task-col-2");
+		expect(colisoes.some((item) => item.id === "card-csv-1")).toBe(false);
+	});
+
+	it("prioriza o card sob o ponteiro ao arrastar um card e usa a coluna na área vazia", () => {
+		const sobreCard = detectarColisaoNoQuadro({
+			active: {
+				id: "task-1",
+				data: { current: { tipo: "card" } },
+				rect: {
+					current: { initial: rectCardColuna2, translated: rectCardColuna2 },
+				},
+			} as unknown as Active,
+			collisionRect: rectCardColuna2,
+			droppableRects,
+			droppableContainers: containers,
+			pointerCoordinates: { x: 440, y: 110 },
+		});
+
+		expect(sobreCard.map((item) => item.id)).toEqual(["card-csv-1"]);
+
+		const naAreaVazia = detectarColisaoNoQuadro({
+			active: {
+				id: "task-1",
+				data: { current: { tipo: "card" } },
+				rect: {
+					current: { initial: rectCardColuna2, translated: rectColuna2 },
+				},
+			} as unknown as Active,
+			collisionRect: rectColuna2,
+			droppableRects,
+			droppableContainers: containers,
+			pointerCoordinates: { x: 440, y: 400 },
+		});
+
+		expect(naAreaVazia.map((item) => item.id)).toEqual(["task-col-2"]);
+	});
+});

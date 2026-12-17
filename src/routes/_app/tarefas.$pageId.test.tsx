@@ -1294,3 +1294,128 @@ describe("exclusão em tempo real da página aberta", () => {
 		).toBeUndefined();
 	});
 });
+
+describe("reordenação e persistência de colunas no quadro", () => {
+	it("atualiza a ordem imediatamente, faz rollback em erro e persiste ao entrar novamente na página", async () => {
+		let colunasPersistidas = TASK_BOARD.columns.map((coluna) => ({
+			...coluna,
+		}));
+		let falharProxima = true;
+		let liberarFalha: (() => void) | undefined;
+
+		const nomesDasColunas = () =>
+			Array.from(document.querySelectorAll('section[id^="task-col-"]')).map(
+				(el) => el.getAttribute("aria-label"),
+			);
+
+		comAcesso({
+			"GET /tasks/pages/:id/board": () =>
+				envelope({
+					...TASK_BOARD,
+					columns: colunasPersistidas,
+				}),
+			"PATCH /tasks/columns/:id": async ({ params, body }) => {
+				if (falharProxima) {
+					falharProxima = false;
+					await new Promise<void>((resolve) => {
+						liberarFalha = resolve;
+					});
+
+					return {
+						status: 500,
+						body: {
+							success: false,
+							error: {
+								code: "INTERNAL_ERROR",
+								message: "Falhou ao reordenar.",
+							},
+						},
+					};
+				}
+
+				const payload = (body ?? {}) as { position?: number };
+				if (payload.position !== undefined) {
+					const alvo = colunasPersistidas.find((item) => item.id === params.id);
+					const semAlvo = colunasPersistidas.filter(
+						(item) => item.id !== params.id,
+					);
+
+					if (alvo) {
+						const indice = Math.min(
+							Math.max(payload.position, 0),
+							semAlvo.length,
+						);
+						semAlvo.splice(indice, 0, alvo);
+						colunasPersistidas = semAlvo.map((item, pos) => ({
+							...item,
+							position: pos,
+						}));
+					}
+				}
+
+				const atualizada = colunasPersistidas.find(
+					(item) => item.id === params.id,
+				);
+				return envelope({
+					id: params.id,
+					page_id: "task-page-1",
+					name: atualizada?.name ?? "Coluna",
+					position: atualizada?.position ?? 0,
+					color_hex: null,
+					is_done: atualizada?.is_done ?? false,
+				});
+			},
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		const primeiraMontagem = renderRoute("/tarefas/task-page-1");
+
+		await screen.findByRole("region", { name: "A fazer" });
+
+		// 1) Erro do servidor: otimista muda na hora e rollback restaura a ordem original.
+		fireEvent.click(
+			screen.getByRole("button", { name: "Opções da coluna A fazer" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Descer" }));
+		// Fecha o menu para reabri-lo na próxima etapa.
+		fireEvent.click(
+			screen.getByRole("button", { name: "Opções da coluna A fazer" }),
+		);
+
+		await waitFor(() => {
+			expect(nomesDasColunas()).toEqual(["Fazendo", "A fazer", "Concluído"]);
+		});
+
+		await waitFor(() => expect(liberarFalha).toBeDefined());
+		liberarFalha?.();
+
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Falhou ao reordenar.",
+		);
+		await waitFor(() => {
+			expect(nomesDasColunas()).toEqual(["A fazer", "Fazendo", "Concluído"]);
+		});
+
+		// 2) Sucesso: persiste no backend e mantém a nova ordem ao entrar de novo na rota.
+		fireEvent.click(
+			screen.getByRole("button", { name: "Opções da coluna A fazer" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Descer" }));
+
+		await waitFor(() => {
+			expect(colunasPersistidas.map((c) => c.name)).toEqual([
+				"Fazendo",
+				"A fazer",
+				"Concluído",
+			]);
+		});
+
+		primeiraMontagem.unmount();
+		queryClient.clear();
+
+		renderRoute("/tarefas/task-page-1");
+		await screen.findByRole("region", { name: "Fazendo" });
+
+		expect(nomesDasColunas()).toEqual(["Fazendo", "A fazer", "Concluído"]);
+	});
+});

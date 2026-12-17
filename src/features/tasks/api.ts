@@ -19,6 +19,7 @@ import {
 import { apiDownload, apiFetch, saveDownloadedFile } from "#/lib/api";
 import {
 	moverCardNoBoard,
+	reordenarColunaNoBoard,
 	type TaskAccessItem,
 	type TaskAttachmentItem,
 	type TaskAttachmentTextPreview,
@@ -146,6 +147,7 @@ export function useCreateTaskColumn(pageId: string) {
 /** `PATCH /tasks/columns/:id` — renomear, reordenar e marcar como concluído. */
 export function useUpdateTaskColumn(pageId: string) {
 	const client = useQueryClient();
+	const key = taskBoardQueryKey(pageId);
 
 	return useMutation({
 		mutationFn: (input: {
@@ -161,7 +163,30 @@ export function useUpdateTaskColumn(pageId: string) {
 				body,
 			});
 		},
-		onSuccess: () => invalidateBoard(client, pageId),
+		onMutate: async (input) => {
+			if (input.position === undefined && input.name === undefined) {
+				return undefined;
+			}
+
+			await client.cancelQueries({ queryKey: key });
+
+			const anterior = client.getQueryData<TaskBoard>(key);
+
+			if (anterior) {
+				client.setQueryData<TaskBoard>(
+					key,
+					reordenarColunaNoBoard(anterior, input),
+				);
+			}
+
+			return { anterior };
+		},
+		onError: (_erro, _input, contexto) => {
+			if (contexto?.anterior) {
+				client.setQueryData(key, contexto.anterior);
+			}
+		},
+		onSettled: () => invalidateBoard(client, pageId),
 	});
 }
 
