@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import {
 	type AgendaEvent,
 	addDays,
-	addMinutesToTime,
 	dayKey,
 	localToIso,
 	minutesInDay,
@@ -37,19 +36,15 @@ export function useAgendaNow(): Date {
 /** Antecedência mínima de um evento novo, para a equipe se organizar. */
 export const MIN_NOTICE_MINUTES = 30;
 
-/** Janela da grade (mesma de `AgendaGrid`: 06:00–22:00). */
-const JANELA_INICIO = "06:00";
-const JANELA_FIM = "22:00";
-
 /** Início padrão quando o dia escolhido não é hoje. */
 const DEFAULT_START = "09:00";
 
 /**
  * Dia e hora iniciais de um evento novo.
  *
- * Hoje: sempre `agora + 30 min`, limitado à janela da grade (06:00–22:00).
- * Se não sobra janela hoje, vai para as 09:00 do dia seguinte. Outro dia
- * futuro: 09:00 daquele dia.
+ * Hoje: sempre `agora + 30 min`, aceitando qualquer horário do dia (00:00–23:59).
+ * Se `agora + 30 min` já virar o dia (ou atingir 23:59 sem margem para término),
+ * avança para o dia seguinte no horário resultante. Outro dia futuro: 09:00 daquele dia.
  */
 export function nextEventSlot(
 	now: Date,
@@ -64,18 +59,25 @@ export function nextEventSlot(
 	const earliestDay = dayKey(earliest.toISOString());
 	const time = timeInDay(earliest.toISOString());
 
-	if (earliestDay !== today || time > JANELA_FIM) {
-		return { date: addDays(today, 1), start: DEFAULT_START };
+	if (earliestDay !== today) {
+		return { date: earliestDay, start: time };
 	}
 
-	return { date: today, start: time < JANELA_INICIO ? JANELA_INICIO : time };
+	if (time >= "23:59") {
+		return { date: addDays(today, 1), start: "00:00" };
+	}
+
+	return { date: today, start: time };
 }
 
 /** Menor `HH:MM` aceito para um evento novo em `day` (vazio = sem mínimo). */
 export function earliestStartFor(now: Date, day: string): string {
 	if (day !== dayKey(now.toISOString())) return "";
 
-	return addMinutesToTime(timeInDay(now.toISOString()), MIN_NOTICE_MINUTES);
+	const earliest = new Date(now.getTime() + MIN_NOTICE_MINUTES * 60_000);
+	if (dayKey(earliest.toISOString()) !== day) return "24:00";
+
+	return timeInDay(earliest.toISOString());
 }
 
 /**

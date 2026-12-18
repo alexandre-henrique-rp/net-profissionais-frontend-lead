@@ -20,7 +20,6 @@ import {
 	type DraftSubtaskItem,
 } from "./AgendaEventExtras";
 import { AgendaEventNotifications } from "./AgendaEventNotifications";
-import { HORA_MAXIMA, HORA_MINIMA } from "./AgendaGrid";
 import {
 	AGENDA_DESCRIPTION_MAX_LENGTH,
 	AGENDA_EVENTS_QUERY_KEY,
@@ -566,16 +565,11 @@ export function AgendaEventDialog({
 					</Field>
 
 					<div className="grid gap-3 sm:grid-cols-2">
-						<Field
-							label="Início"
-							hint={`A agenda cobre das ${HORA_MINIMA} às ${HORA_MAXIMA}.`}
-						>
+						<Field label="Início">
 							<TextInput
 								type="time"
 								disabled={completed}
 								value={start}
-								min={HORA_MINIMA}
-								max={HORA_MAXIMA}
 								onChange={(change) => {
 									setStart(change.target.value);
 									// Evento novo mantém a duração padrão de 30 min.
@@ -595,8 +589,6 @@ export function AgendaEventDialog({
 								type="time"
 								disabled={completed}
 								value={end}
-								min={HORA_MINIMA}
-								max={HORA_MAXIMA}
 								onChange={(event) => setEnd(event.target.value)}
 							/>
 						</Field>
@@ -1071,8 +1063,6 @@ function AgendaEventDetails({
 									<TextInput
 										type="time"
 										value={novoInicio}
-										min={HORA_MINIMA}
-										max={HORA_MAXIMA}
 										onChange={(change) => setNovoInicio(change.target.value)}
 									/>
 								</Field>

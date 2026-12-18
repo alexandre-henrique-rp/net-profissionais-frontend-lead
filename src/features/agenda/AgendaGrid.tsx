@@ -22,17 +22,17 @@ export interface AgendaEventWithDay extends AgendaEvent {
 /** Tipo do dado carregado pelo arrastar-e-soltar de um evento. */
 export const DRAG_MIME = "application/x-agenda-event";
 
-/** A hora mínima aceita pelos formulários da agenda (06:00). */
-export const GRID_START_HOUR = 6;
+/** A hora mínima aceita pelos formulários da agenda (00:00). */
+export const GRID_START_HOUR = 0;
 
-/** A hora máxima aceita pelos formulários da agenda (22:00). */
-export const GRID_END_HOUR = 22;
+/** A hora máxima aceita pelos formulários da agenda (23:59). */
+export const GRID_END_HOUR = 23;
 
-/** Horário mais cedo que a agenda aceita, em `HH:MM`. */
+/** Horário mais cedo do dia na agenda, em `HH:MM`. */
 export const HORA_MINIMA = `${String(GRID_START_HOUR).padStart(2, "0")}:00`;
 
-/** Horário mais tardio que a agenda aceita, em `HH:MM`. */
-export const HORA_MAXIMA = `${String(GRID_END_HOUR).padStart(2, "0")}:00`;
+/** Horário mais tardio do dia na agenda, em `HH:MM`. */
+export const HORA_MAXIMA = `${String(GRID_END_HOUR).padStart(2, "0")}:59`;
 
 /** Largura mínima de cada coluna na visão semanal para evitar distorção dos cards. */
 export const WEEK_COLUMN_MIN_WIDTH_PX = 210;

@@ -427,22 +427,129 @@ describe("Modal de evento da agenda", () => {
 		}
 	});
 
-	it("depois das 21:30, o evento novo vai para o dia seguinte @spec:AC-315", async () => {
+	it("aceita qualquer horário do dia sem limite das 06:00 às 22:00 @spec:AC-315", async () => {
 		vi.useFakeTimers({ toFake: ["Date"] });
-		vi.setSystemTime(new Date("2026-12-04T00:50:00.000Z")); // 21:50 em SP
 
 		try {
+			// Às 21:50 em SP, 30 min depois é 22:20 do mesmo dia (não pula mais para amanhã).
+			vi.setSystemTime(new Date("2026-12-04T00:50:00.000Z"));
 			installApiMock();
-			renderDialog({ date: "2026-12-03" });
+			const primeira = renderDialog({ date: "2026-12-03" });
 
-			const dialog = await screen.findByRole("dialog", {
+			const dialogNoite = await screen.findByRole("dialog", {
 				name: "Novo evento",
 			});
-			expect(within(dialog).getByLabelText("Data")).toHaveValue("2026-12-04");
-			expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("09:00");
+			expect(within(dialogNoite).getByLabelText("Data")).toHaveValue(
+				"2026-12-03",
+			);
+			expect(within(dialogNoite).getByLabelText(/^Início/)).toHaveValue(
+				"22:20",
+			);
+			expect(within(dialogNoite).getByLabelText("Término")).toHaveValue(
+				"22:50",
+			);
+			primeira.unmount();
+
+			// Às 01:00 em SP, 30 min depois é 01:30 da madrugada no mesmo dia.
+			vi.setSystemTime(new Date("2026-12-03T04:00:00.000Z"));
+			const segunda = renderDialog({ date: "2026-12-03" });
+
+			const dialogMadrugada = await screen.findByRole("dialog", {
+				name: "Novo evento",
+			});
+			expect(within(dialogMadrugada).getByLabelText("Data")).toHaveValue(
+				"2026-12-03",
+			);
+			expect(within(dialogMadrugada).getByLabelText(/^Início/)).toHaveValue(
+				"01:30",
+			);
+			expect(within(dialogMadrugada).getByLabelText("Término")).toHaveValue(
+				"02:00",
+			);
+			segunda.unmount();
+
+			// Às 23:40 em SP, 30 min depois vira a meia-noite para 00:10 do dia seguinte.
+			vi.setSystemTime(new Date("2026-12-04T02:40:00.000Z"));
+			renderDialog({ date: "2026-12-03" });
+
+			const dialogVirada = await screen.findByRole("dialog", {
+				name: "Novo evento",
+			});
+			expect(within(dialogVirada).getByLabelText("Data")).toHaveValue(
+				"2026-12-04",
+			);
+			expect(within(dialogVirada).getByLabelText(/^Início/)).toHaveValue(
+				"00:10",
+			);
+			expect(within(dialogVirada).getByLabelText("Término")).toHaveValue(
+				"00:40",
+			);
 		} finally {
 			vi.useRealTimers();
 		}
+	});
+
+	it("permite criar eventos na madrugada (02:00) e após 22:00 (23:15)", async () => {
+		const api = installApiMock({
+			"POST /agenda": () => ({
+				status: 201,
+				body: { success: true, data: EVENTO },
+			}),
+		});
+
+		const primeira = renderDialog({ date: "2099-11-28" });
+		const dialogMadrugada = await screen.findByRole("dialog", {
+			name: "Novo evento",
+		});
+
+		fireEvent.change(within(dialogMadrugada).getByLabelText("Título"), {
+			target: { value: "Plantão madrugada" },
+		});
+		fireEvent.change(within(dialogMadrugada).getByLabelText(/^Início/), {
+			target: { value: "02:00" },
+		});
+		fireEvent.click(
+			within(dialogMadrugada).getByRole("button", { name: "Criar evento" }),
+		);
+
+		await waitFor(() => {
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "POST" &&
+						call.path === "/agenda" &&
+						(call.body as { title?: string })?.title === "Plantão madrugada",
+				),
+			).toBe(true);
+		});
+		primeira.unmount();
+
+		renderDialog({ date: "2099-11-28" });
+		const dialogNoite = await screen.findByRole("dialog", {
+			name: "Novo evento",
+		});
+
+		fireEvent.change(within(dialogNoite).getByLabelText("Título"), {
+			target: { value: "Reunião tarde da noite" },
+		});
+		fireEvent.change(within(dialogNoite).getByLabelText(/^Início/), {
+			target: { value: "23:15" },
+		});
+		fireEvent.click(
+			within(dialogNoite).getByRole("button", { name: "Criar evento" }),
+		);
+
+		await waitFor(() => {
+			expect(
+				api.calls.some(
+					(call) =>
+						call.method === "POST" &&
+						call.path === "/agenda" &&
+						(call.body as { title?: string })?.title ===
+							"Reunião tarde da noite",
+				),
+			).toBe(true);
+		});
 	});
 
 	it("reunião que já terminou abre só os dados essenciais, sem editar @spec:AC-316", async () => {
@@ -603,9 +710,12 @@ describe("Modal de evento da agenda", () => {
 		fireEvent.click(within(dialog).getByRole("button", { name: "Reagendar" }));
 
 		expect(within(dialog).getByLabelText("Nova data")).toBeInTheDocument();
-		expect(
-			within(dialog).getByLabelText("Novo horário de início"),
-		).toBeInTheDocument();
+		const campoNovoInicio = within(dialog).getByLabelText(
+			"Novo horário de início",
+		);
+		expect(campoNovoInicio).toBeInTheDocument();
+		expect(campoNovoInicio).not.toHaveAttribute("min");
+		expect(campoNovoInicio).not.toHaveAttribute("max");
 		fireEvent.change(within(dialog).getByLabelText("Nova data"), {
 			target: { value: "2020-02-01" },
 		});

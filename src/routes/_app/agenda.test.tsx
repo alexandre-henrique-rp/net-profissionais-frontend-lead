@@ -170,7 +170,7 @@ describe("agenda compartilhada", () => {
 		expect(blocoSegundo.style.position).not.toBe("absolute");
 	});
 
-	it("@spec:AC-294 a janela de horários do modal continua das 06:00 às 22:00 sem linhas na grade", async () => {
+	it("@spec:AC-294 os horários do modal aceitam qualquer hora do dia sem linhas na grade", async () => {
 		installApiMock();
 		renderRoute("/agenda?view=semana&date=2026-11-28");
 
@@ -180,17 +180,18 @@ describe("agenda compartilhada", () => {
 		expect(screen.queryByText("06:00")).not.toBeInTheDocument();
 		expect(screen.queryByText("22:00")).not.toBeInTheDocument();
 
-		// O formulário do evento só aceita horários dentro da janela.
+		// O formulário do evento aceita qualquer horário do dia (sem min/max restritivos).
 		fireEvent.click(screen.getByRole("button", { name: "+ Novo evento" }));
-		// O `Field` do design põe a dica dentro do rótulo, então o nome
-		// acessível do campo é "Início" + a dica.
 		const inicio = await screen.findByLabelText(/^Início/);
 		const termino = await screen.findByLabelText(/^Término/);
 
-		expect(inicio).toHaveAttribute("min", "06:00");
-		expect(inicio).toHaveAttribute("max", "22:00");
-		expect(termino).toHaveAttribute("min", "06:00");
-		expect(termino).toHaveAttribute("max", "22:00");
+		expect(inicio).not.toHaveAttribute("min");
+		expect(inicio).not.toHaveAttribute("max");
+		expect(termino).not.toHaveAttribute("min");
+		expect(termino).not.toHaveAttribute("max");
+		expect(
+			screen.queryByText(/A agenda cobre das 06:00 às 22:00/),
+		).not.toBeInTheDocument();
 	});
 
 	it("@spec:AC-301 seleciona o dia e navega uma semana inteira", async () => {
