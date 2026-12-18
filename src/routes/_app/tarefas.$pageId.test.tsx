@@ -1421,8 +1421,8 @@ describe("reordenação e persistência de colunas no quadro", () => {
 });
 
 describe("rolagem mobile no quadro de tarefas", () => {
-	it("renderiza 8+ tarefas na mesma coluna sem max-h fixo no mobile e mantendo overflow-y-auto no desktop", async () => {
-		const oitoTarefas = Array.from({ length: 8 }, (_, index) => ({
+	it("confina altura com rolagem individual por coluna (h-full, overflow-y-auto, overscroll-y-contain) e touch-manipulation nos cards", async () => {
+		const dozeTarefas = Array.from({ length: 12 }, (_, index) => ({
 			...TASK_BOARD.columns[0].tasks[0],
 			id: `task-mobile-${index + 1}`,
 			title: `Tarefa Mobile ${index + 1}`,
@@ -1436,7 +1436,7 @@ describe("rolagem mobile no quadro de tarefas", () => {
 					columns: [
 						{
 							...TASK_BOARD.columns[0],
-							tasks: oitoTarefas,
+							tasks: dozeTarefas,
 						},
 					],
 				}),
@@ -1447,13 +1447,16 @@ describe("rolagem mobile no quadro de tarefas", () => {
 
 		const coluna = await screen.findByRole("region", { name: "A fazer" });
 
-		for (let i = 1; i <= 8; i += 1) {
-			expect(
-				within(coluna).getByText(`Tarefa Mobile ${i}`),
-			).toBeInTheDocument();
+		for (let i = 1; i <= 12; i += 1) {
+			const titulo = within(coluna).getByText(`Tarefa Mobile ${i}`);
+			expect(titulo).toBeInTheDocument();
+			const wrapperCard = titulo.closest('[class*="touch-manipulation"]');
+			expect(wrapperCard).not.toBeNull();
 		}
 
-		expect(coluna).not.toHaveClass("max-h-[calc(100dvh-16rem)]");
-		expect(coluna.querySelector(".overflow-y-auto")).not.toBeNull();
+		expect(coluna).toHaveClass("h-full");
+		const corpoColuna = coluna.querySelector(".overflow-y-auto");
+		expect(corpoColuna).not.toBeNull();
+		expect(corpoColuna).toHaveClass("overscroll-y-contain");
 	});
 });

@@ -95,7 +95,13 @@ function TarefasPagina() {
 	const quadro = board.data;
 
 	return (
-		<div className="flex min-h-full flex-col gap-3 lg:h-full lg:min-h-0">
+		<div
+			className={
+				view === "quadro"
+					? "flex h-full min-h-0 flex-col gap-3"
+					: "flex min-h-full flex-col gap-3 lg:h-full lg:min-h-0"
+			}
+		>
 			<PageHeader
 				eyebrow="✅ TAREFAS"
 				title={quadro.page.name}
@@ -108,7 +114,7 @@ function TarefasPagina() {
 				}
 			/>
 
-			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+			<div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
 				<TextInput
 					value={busca}
 					onChange={(event) => setBusca(event.target.value)}

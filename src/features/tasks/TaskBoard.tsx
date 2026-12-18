@@ -509,7 +509,7 @@ export function TaskBoard({
 			: null;
 
 	return (
-		<div className="flex flex-1 flex-col gap-2 lg:min-h-0">
+		<div className="flex min-h-0 flex-1 flex-col gap-2">
 			{falha ? (
 				<p role="alert" className="text-xs font-semibold text-brand-600">
 					{falha}
@@ -527,7 +527,7 @@ export function TaskBoard({
 			>
 				<nav
 					aria-label="Atalhos das listas de tarefas"
-					className="flex gap-1.5 overflow-x-auto pb-1 lg:hidden"
+					className="flex shrink-0 gap-1.5 overflow-x-auto pb-1 lg:hidden"
 				>
 					{colunas.map((coluna) => (
 						<button
@@ -553,9 +553,9 @@ export function TaskBoard({
 				</nav>
 
 				<div
-					className={`flex items-start ${
+					className={`flex min-h-0 flex-1 items-stretch ${
 						arrastando ? "" : "snap-x snap-mandatory"
-					} scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none lg:min-h-0 lg:flex-1 lg:items-stretch`}
+					} scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none`}
 				>
 					<SortableContext
 						items={colunas.map((coluna) => coluna.id)}
@@ -586,7 +586,7 @@ export function TaskBoard({
 						))}
 					</SortableContext>
 
-					<div className="w-[min(85vw,300px)] shrink-0 snap-start sm:w-[280px]">
+					<div className="w-[min(85vw,300px)] shrink-0 snap-start self-start sm:w-[280px]">
 						{novaColuna ? (
 							<NovaColunaForm
 								onCriar={criarColuna}
@@ -759,7 +759,7 @@ function TaskColumnView({
 			ref={setNodeRef}
 			style={estilo}
 			aria-label={coluna.name}
-			className={`flex w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border sm:w-[280px] lg:h-full lg:min-h-0 ${
+			className={`flex h-full min-h-0 w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border sm:w-[280px] ${
 				isDragging
 					? "border-dashed border-accent-400 bg-accent-50/30 opacity-35 dark:bg-accent-950/20"
 					: "border-line bg-ink-soft/40"
@@ -862,7 +862,7 @@ function TaskColumnView({
 			) : null}
 
 			<div
-				className={`min-h-0 flex-1 overflow-y-auto p-2.5 transition-colors lg:overscroll-contain ${
+				className={`min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2.5 transition-colors ${
 					arrastandoCard && isOver
 						? "bg-accent-50/50 ring-2 ring-inset ring-accent-400/70 dark:bg-accent-950/20"
 						: isOver
@@ -1034,7 +1034,7 @@ const TaskCardView = memo(function TaskCardView({
 			style={style}
 			{...listeners}
 			{...attributes}
-			className="mb-2 cursor-grab select-none last:mb-0 active:cursor-grabbing"
+			className="mb-2 cursor-grab touch-manipulation select-none last:mb-0 active:cursor-grabbing"
 		>
 			<Card
 				className={`relative cursor-pointer p-3 ${
