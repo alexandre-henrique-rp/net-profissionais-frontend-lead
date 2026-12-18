@@ -11,8 +11,9 @@ import {
 	defaultDropAnimationSideEffects,
 	KeyboardSensor,
 	MeasuringStrategy,
-	PointerSensor,
+	MouseSensor,
 	pointerWithin,
+	TouchSensor,
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
@@ -220,7 +221,10 @@ export function TaskBoard({
 		[colunas],
 	);
 	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+		useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+		useSensor(TouchSensor, {
+			activationConstraint: { delay: 250, tolerance: 8 },
+		}),
 		useSensor(KeyboardSensor, {
 			coordinateGetter: sortableKeyboardCoordinates,
 		}),
@@ -505,7 +509,7 @@ export function TaskBoard({
 			: null;
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-2">
+		<div className="flex flex-1 flex-col gap-2 lg:min-h-0">
 			{falha ? (
 				<p role="alert" className="text-xs font-semibold text-brand-600">
 					{falha}
@@ -549,9 +553,9 @@ export function TaskBoard({
 				</nav>
 
 				<div
-					className={`flex min-h-0 flex-1 ${
+					className={`flex items-start ${
 						arrastando ? "" : "snap-x snap-mandatory"
-					} scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none`}
+					} scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none lg:min-h-0 lg:flex-1 lg:items-stretch`}
 				>
 					<SortableContext
 						items={colunas.map((coluna) => coluna.id)}
@@ -755,7 +759,7 @@ function TaskColumnView({
 			ref={setNodeRef}
 			style={estilo}
 			aria-label={coluna.name}
-			className={`flex h-full min-h-[300px] max-h-[calc(100dvh-16rem)] w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border sm:min-h-0 sm:max-h-none sm:w-[280px] ${
+			className={`flex w-[min(85vw,300px)] shrink-0 snap-start flex-col rounded-xl border sm:w-[280px] lg:h-full lg:min-h-0 ${
 				isDragging
 					? "border-dashed border-accent-400 bg-accent-50/30 opacity-35 dark:bg-accent-950/20"
 					: "border-line bg-ink-soft/40"
@@ -764,7 +768,7 @@ function TaskColumnView({
 			<header
 				{...listeners}
 				{...attributes}
-				className="flex shrink-0 cursor-grab touch-none select-none items-center gap-2 border-b border-line px-3 py-2.5 active:cursor-grabbing"
+				className="flex shrink-0 cursor-grab touch-manipulation select-none items-center gap-2 border-b border-line px-3 py-2.5 active:cursor-grabbing lg:touch-none"
 			>
 				{renomeando === null ? (
 					<h2 className="truncate text-[12px] font-black tracking-wider text-ink-strong uppercase">
@@ -858,7 +862,7 @@ function TaskColumnView({
 			) : null}
 
 			<div
-				className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-2.5 transition-colors ${
+				className={`min-h-0 flex-1 overflow-y-auto p-2.5 transition-colors lg:overscroll-contain ${
 					arrastandoCard && isOver
 						? "bg-accent-50/50 ring-2 ring-inset ring-accent-400/70 dark:bg-accent-950/20"
 						: isOver

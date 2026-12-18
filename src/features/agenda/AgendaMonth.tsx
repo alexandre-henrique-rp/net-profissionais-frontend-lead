@@ -123,7 +123,7 @@ export function AgendaMonth({
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: calendário mensal acessível no celular
 				tabIndex={0}
 				aria-label="Calendário mensal da agenda"
-				className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
+				className="flex shrink-0 flex-col overflow-x-clip rounded-xl border border-line bg-surface"
 			>
 				{/* Grade mensal compacta 100% na largura da tela do celular (sem scroll horizontal) */}
 				<div className="grid grid-cols-7 border-b border-line/70 bg-surface">

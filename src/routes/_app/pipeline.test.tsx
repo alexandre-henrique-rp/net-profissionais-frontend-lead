@@ -553,4 +553,52 @@ describe("funil de vendas", () => {
 			screen.queryByRole("heading", { name: /^1\./ }),
 		).not.toBeInTheDocument();
 	});
+
+	it("renderiza 8+ cards na mesma etapa do Kanban sem sm:touch-none bloqueando rolagem por toque", async () => {
+		const baseCard = PIPELINE.stages[0].cards[0];
+		const oitoCards = Array.from({ length: 8 }, (_, index) => ({
+			...baseCard,
+			id: `lead-mobile-${index + 1}`,
+			lead: {
+				...baseCard.lead,
+				company_name: `Empresa Kanban ${index + 1}`,
+				trade_name: `Empresa Kanban ${index + 1}`,
+			},
+		}));
+
+		installApiMock({
+			"GET /leads/pipeline": () => ({
+				body: {
+					success: true,
+					data: {
+						...PIPELINE,
+						stages: [
+							{
+								...PIPELINE.stages[0],
+								cards: oitoCards,
+								count: oitoCards.length,
+							},
+							...PIPELINE.stages.slice(1).map((stage) => ({
+								...stage,
+								cards: [],
+								count: 0,
+							})),
+						],
+						totals: { count: oitoCards.length, total_value: 80_000 },
+					},
+				},
+			}),
+		});
+
+		renderRoute("/pipeline?view=kanban");
+
+		for (let i = 1; i <= 8; i += 1) {
+			const botaoCard = await screen.findByRole("button", {
+				name: `Abrir Empresa Kanban ${i}`,
+			});
+			expect(botaoCard).toBeInTheDocument();
+			expect(botaoCard).toHaveClass("touch-manipulation");
+			expect(botaoCard).not.toHaveClass("sm:touch-none");
+		}
+	});
 });

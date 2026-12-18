@@ -1419,3 +1419,41 @@ describe("reordenação e persistência de colunas no quadro", () => {
 		expect(nomesDasColunas()).toEqual(["Fazendo", "A fazer", "Concluído"]);
 	});
 });
+
+describe("rolagem mobile no quadro de tarefas", () => {
+	it("renderiza 8+ tarefas na mesma coluna sem max-h fixo no mobile e mantendo overflow-y-auto no desktop", async () => {
+		const oitoTarefas = Array.from({ length: 8 }, (_, index) => ({
+			...TASK_BOARD.columns[0].tasks[0],
+			id: `task-mobile-${index + 1}`,
+			title: `Tarefa Mobile ${index + 1}`,
+			position: index,
+		}));
+
+		comAcesso({
+			"GET /tasks/pages/:id/board": () =>
+				envelope({
+					...TASK_BOARD,
+					columns: [
+						{
+							...TASK_BOARD.columns[0],
+							tasks: oitoTarefas,
+						},
+					],
+				}),
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1");
+
+		const coluna = await screen.findByRole("region", { name: "A fazer" });
+
+		for (let i = 1; i <= 8; i += 1) {
+			expect(
+				within(coluna).getByText(`Tarefa Mobile ${i}`),
+			).toBeInTheDocument();
+		}
+
+		expect(coluna).not.toHaveClass("max-h-[calc(100dvh-16rem)]");
+		expect(coluna.querySelector(".overflow-y-auto")).not.toBeNull();
+	});
+});

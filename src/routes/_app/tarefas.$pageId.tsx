@@ -95,7 +95,7 @@ function TarefasPagina() {
 	const quadro = board.data;
 
 	return (
-		<div className="flex h-full min-h-0 flex-col gap-3">
+		<div className="flex min-h-full flex-col gap-3 lg:h-full lg:min-h-0">
 			<PageHeader
 				eyebrow="✅ TAREFAS"
 				title={quadro.page.name}

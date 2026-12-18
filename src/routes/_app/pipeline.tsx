@@ -2,7 +2,8 @@ import {
 	DndContext,
 	type DragEndEvent,
 	KeyboardSensor,
-	PointerSensor,
+	MouseSensor,
+	TouchSensor,
 	useDraggable,
 	useDroppable,
 	useSensor,
@@ -153,7 +154,7 @@ function KanbanCard({
 					type="button"
 					onClick={() => onSelect(card.id)}
 					aria-label={`Abrir ${company}`}
-					className="w-full touch-manipulation text-left focus-visible:outline-2 focus-visible:outline-accent-500 sm:touch-none"
+					className="w-full touch-manipulation text-left focus-visible:outline-2 focus-visible:outline-accent-500"
 				>
 					<p className="text-[13px] font-bold leading-tight text-ink-strong">
 						{company}
@@ -246,8 +247,12 @@ function PipelinePage() {
 	const [lostTarget, setLostTarget] = useState<LeadTarget | null>(null);
 	const [lostReason, setLostReason] = useState("");
 	const [lostNotes, setLostNotes] = useState("");
+	const [arrastando, setArrastando] = useState(false);
 	const sensors = useSensors(
-		useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+		useSensor(TouchSensor, {
+			activationConstraint: { delay: 250, tolerance: 8 },
+		}),
 		useSensor(KeyboardSensor),
 	);
 
@@ -696,8 +701,20 @@ function PipelinePage() {
 							</button>
 						))}
 					</nav>
-					<DndContext sensors={sensors} onDragEnd={handleDragEnd}>
-						<div className="flex snap-x snap-mandatory scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-4 sm:snap-none">
+					<DndContext
+						sensors={sensors}
+						onDragStart={() => setArrastando(true)}
+						onDragCancel={() => setArrastando(false)}
+						onDragEnd={(event) => {
+							setArrastando(false);
+							handleDragEnd(event);
+						}}
+					>
+						<div
+							className={`flex items-start ${
+								arrastando ? "" : "snap-x snap-mandatory"
+							} scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-4 sm:snap-none lg:items-stretch`}
+						>
 							{visibleGroups.map((group) => (
 								<KanbanColumn key={group.stage.id} group={group}>
 									{group.cards.map((card) => (

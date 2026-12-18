@@ -185,7 +185,7 @@ function AgendaPage() {
 				: `${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${inicioSemana}T12:00:00Z`))} – ${new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC", day: "2-digit", month: "short" }).format(new Date(`${addDays(inicioSemana, 6)}T12:00:00Z`))}`;
 
 	return (
-		<div className="flex h-full min-h-0 flex-col">
+		<div className="flex min-h-full flex-col lg:h-full lg:min-h-0">
 			<h1 className="sr-only">Agenda</h1>
 
 			{/*

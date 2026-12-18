@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	type AgendaEventWithDay,
@@ -879,5 +879,83 @@ describe("AgendaGrid e AgendaMonth — modo celular sem zoom (iOS / mobile)", ()
 
 		fireEvent.click(screen.getByText("Visita Solar"));
 		expect(onEventClick).toHaveBeenCalledWith(eventoDia5);
+	});
+
+	it("no celular exibe todos os 8+ cards do dia na visão Semana e Mês sem cortar com overflow-hidden", () => {
+		mockMobileViewport(true);
+		const oitoEventosSemana: AgendaEventWithDay[] = Array.from(
+			{ length: 8 },
+			(_, index) => ({
+				...evento(
+					`sem-${index + 1}`,
+					`2099-11-27T${String(8 + index).padStart(2, "0")}:00:00.000Z`,
+					`2099-11-27T${String(9 + index).padStart(2, "0")}:00:00.000Z`,
+				),
+				day: "2099-11-27",
+				title: `Compromisso Semana ${index + 1}`,
+			}),
+		);
+
+		const semanaRender = render(
+			<AgendaGrid
+				days={[
+					"2099-11-23",
+					"2099-11-24",
+					"2099-11-25",
+					"2099-11-26",
+					"2099-11-27",
+					"2099-11-28",
+					"2099-11-29",
+				]}
+				events={oitoEventosSemana}
+				selectedDate="2099-11-27"
+			/>,
+		);
+
+		const weekRegion = screen.getByRole("region", {
+			name: "Grade semanal da agenda",
+		});
+		expect(weekRegion).toHaveClass("shrink-0", "overflow-x-clip");
+		expect(weekRegion).not.toHaveClass("overflow-hidden");
+
+		const areaCards = weekRegion.querySelector('[data-day-cards="2099-11-27"]');
+		expect(areaCards).not.toBeNull();
+		for (let i = 1; i <= 8; i += 1) {
+			expect(
+				within(areaCards as HTMLElement).getByText(`Compromisso Semana ${i}`),
+			).toBeInTheDocument();
+		}
+
+		semanaRender.unmount();
+
+		const oitoEventosMes: AgendaEventWithDay[] = Array.from(
+			{ length: 8 },
+			(_, index) => ({
+				...evento(
+					`mes-${index + 1}`,
+					`2099-12-05T${String(8 + index).padStart(2, "0")}:00:00.000Z`,
+					`2099-12-05T${String(9 + index).padStart(2, "0")}:00:00.000Z`,
+				),
+				day: "2099-12-05",
+				title: `Compromisso Mês ${index + 1}`,
+			}),
+		);
+
+		render(
+			<AgendaMonth
+				monthStart="2099-12-01"
+				events={oitoEventosMes}
+				selectedDate="2099-12-05"
+			/>,
+		);
+
+		const monthRegion = screen.getByRole("region", {
+			name: "Calendário mensal da agenda",
+		});
+		expect(monthRegion).toHaveClass("shrink-0", "overflow-x-clip");
+		expect(monthRegion).not.toHaveClass("overflow-hidden");
+		for (let i = 1; i <= 8; i += 1) {
+			expect(screen.getByText(`Compromisso Mês ${i}`)).toBeInTheDocument();
+		}
 	});
 });

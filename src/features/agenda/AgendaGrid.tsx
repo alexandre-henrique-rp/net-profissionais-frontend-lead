@@ -298,7 +298,7 @@ export function AgendaGrid({
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: região acessível da grade semanal no celular
 				tabIndex={0}
 				aria-label="Grade semanal da agenda"
-				className="flex flex-col overflow-hidden rounded-xl border border-line bg-surface"
+				className="flex shrink-0 flex-col overflow-x-clip rounded-xl border border-line bg-surface"
 			>
 				{/* Tira semanal de 7 dias 100% contida na largura da tela do celular (sem zoom/scroll horizontal) */}
 				<div className="grid grid-cols-7 border-b border-line/70 bg-surface">
