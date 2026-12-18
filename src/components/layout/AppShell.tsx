@@ -34,7 +34,7 @@ export function AppShell({ children }: AppShellProps) {
 		<ToastProvider>
 			<div className="grid h-dvh w-full max-w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden overflow-x-clip bg-canvas">
 				<Topbar session={session} />
-				<div className="grid min-h-0 min-w-0 grid-cols-1 overflow-hidden lg:grid-cols-[250px_minmax(0,1fr)]">
+				<div className="grid min-h-0 min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[250px_minmax(0,1fr)]">
 					<Sidebar
 						session={session}
 						mobileOpen={mobileMenuOpen}

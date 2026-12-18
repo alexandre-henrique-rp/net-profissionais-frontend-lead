@@ -298,10 +298,10 @@ export function AgendaGrid({
 				// biome-ignore lint/a11y/noNoninteractiveTabindex: região acessível da grade semanal no celular
 				tabIndex={0}
 				aria-label="Grade semanal da agenda"
-				className="flex shrink-0 flex-col overflow-x-clip rounded-xl border border-line bg-surface"
+				className="block rounded-xl border border-line bg-surface"
 			>
 				{/* Tira semanal de 7 dias 100% contida na largura da tela do celular (sem zoom/scroll horizontal) */}
-				<div className="grid grid-cols-7 border-b border-line/70 bg-surface">
+				<div className="grid grid-cols-7 overflow-hidden rounded-t-xl border-b border-line/70 bg-surface">
 					{days.map((day) => {
 						const { semana, numero } = partesDoDia(day);
 						const selecionado = day === diaAtivo;
@@ -486,7 +486,7 @@ export function AgendaGrid({
 							>
 								<div
 									data-day-cards={day}
-									className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-y-contain p-2"
+									className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-y-auto p-2 lg:overscroll-y-contain"
 								>
 									{doDia.map((evento) => (
 										<AgendaEventCard

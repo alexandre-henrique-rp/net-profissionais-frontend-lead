@@ -881,19 +881,26 @@ describe("AgendaGrid e AgendaMonth — modo celular sem zoom (iOS / mobile)", ()
 		expect(onEventClick).toHaveBeenCalledWith(eventoDia5);
 	});
 
-	it("no celular exibe todos os 8+ cards do dia na visão Semana e Mês sem cortar com overflow-hidden", () => {
+	it("no celular exibe todos os 13 agendamentos do dia na visão Semana e Mês sem corte por flex/overflow", () => {
 		mockMobileViewport(true);
-		const oitoEventosSemana: AgendaEventWithDay[] = Array.from(
-			{ length: 8 },
-			(_, index) => ({
-				...evento(
-					`sem-${index + 1}`,
-					`2099-11-27T${String(8 + index).padStart(2, "0")}:00:00.000Z`,
-					`2099-11-27T${String(9 + index).padStart(2, "0")}:00:00.000Z`,
-				),
-				day: "2099-11-27",
-				title: `Compromisso Semana ${index + 1}`,
-			}),
+		const onSlotClick = vi.fn();
+		const trezeEventosSemana: AgendaEventWithDay[] = Array.from(
+			{ length: 13 },
+			(_, index) => {
+				const hIni = String(8 + Math.floor(index / 2)).padStart(2, "0");
+				const mIni = index % 2 === 0 ? "00" : "30";
+				const hFim = String(8 + Math.floor((index + 1) / 2)).padStart(2, "0");
+				const mFim = (index + 1) % 2 === 0 ? "00" : "30";
+				return {
+					...evento(
+						`sem-${index + 1}`,
+						`2099-11-27T${hIni}:${mIni}:00.000Z`,
+						`2099-11-27T${hFim}:${mFim}:00.000Z`,
+					),
+					day: "2099-11-27",
+					title: `Compromisso Semana ${index + 1}`,
+				};
+			},
 		);
 
 		const semanaRender = render(
@@ -907,55 +914,75 @@ describe("AgendaGrid e AgendaMonth — modo celular sem zoom (iOS / mobile)", ()
 					"2099-11-28",
 					"2099-11-29",
 				]}
-				events={oitoEventosSemana}
+				events={trezeEventosSemana}
 				selectedDate="2099-11-27"
+				onSlotClick={onSlotClick}
 			/>,
 		);
 
 		const weekRegion = screen.getByRole("region", {
 			name: "Grade semanal da agenda",
 		});
-		expect(weekRegion).toHaveClass("shrink-0", "overflow-x-clip");
+		expect(weekRegion).toHaveClass("block");
 		expect(weekRegion).not.toHaveClass("overflow-hidden");
+		expect(weekRegion).not.toHaveClass("overflow-x-clip");
 
 		const areaCards = weekRegion.querySelector('[data-day-cards="2099-11-27"]');
 		expect(areaCards).not.toBeNull();
-		for (let i = 1; i <= 8; i += 1) {
+		for (let i = 1; i <= 13; i += 1) {
 			expect(
 				within(areaCards as HTMLElement).getByText(`Compromisso Semana ${i}`),
 			).toBeInTheDocument();
 		}
+		expect(
+			within(weekRegion).getByRole("button", {
+				name: "Agendar em 2099-11-27",
+			}),
+		).toHaveTextContent("Adicionar agendamento");
 
 		semanaRender.unmount();
 
-		const oitoEventosMes: AgendaEventWithDay[] = Array.from(
-			{ length: 8 },
-			(_, index) => ({
-				...evento(
-					`mes-${index + 1}`,
-					`2099-12-05T${String(8 + index).padStart(2, "0")}:00:00.000Z`,
-					`2099-12-05T${String(9 + index).padStart(2, "0")}:00:00.000Z`,
-				),
-				day: "2099-12-05",
-				title: `Compromisso Mês ${index + 1}`,
-			}),
+		const trezeEventosMes: AgendaEventWithDay[] = Array.from(
+			{ length: 13 },
+			(_, index) => {
+				const hIni = String(8 + Math.floor(index / 2)).padStart(2, "0");
+				const mIni = index % 2 === 0 ? "00" : "30";
+				const hFim = String(8 + Math.floor((index + 1) / 2)).padStart(2, "0");
+				const mFim = (index + 1) % 2 === 0 ? "00" : "30";
+				return {
+					...evento(
+						`mes-${index + 1}`,
+						`2099-12-05T${hIni}:${mIni}:00.000Z`,
+						`2099-12-05T${hFim}:${mFim}:00.000Z`,
+					),
+					day: "2099-12-05",
+					title: `Compromisso Mês ${index + 1}`,
+				};
+			},
 		);
 
 		render(
 			<AgendaMonth
 				monthStart="2099-12-01"
-				events={oitoEventosMes}
+				events={trezeEventosMes}
 				selectedDate="2099-12-05"
+				onSlotClick={onSlotClick}
 			/>,
 		);
 
 		const monthRegion = screen.getByRole("region", {
 			name: "Calendário mensal da agenda",
 		});
-		expect(monthRegion).toHaveClass("shrink-0", "overflow-x-clip");
+		expect(monthRegion).toHaveClass("block");
 		expect(monthRegion).not.toHaveClass("overflow-hidden");
-		for (let i = 1; i <= 8; i += 1) {
+		expect(monthRegion).not.toHaveClass("overflow-x-clip");
+		for (let i = 1; i <= 13; i += 1) {
 			expect(screen.getByText(`Compromisso Mês ${i}`)).toBeInTheDocument();
 		}
+		expect(
+			within(monthRegion).getByRole("button", {
+				name: "Agendar em 2099-12-05",
+			}),
+		).toHaveTextContent("Adicionar agendamento");
 	});
 });
