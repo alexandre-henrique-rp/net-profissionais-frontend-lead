@@ -15,6 +15,7 @@ import { Route as AtivarContaRouteImport } from './routes/ativar-conta'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecuperarSenhaRouteImport } from './routes/recuperar-senha'
 import { Route as AppAgendaRouteImport } from './routes/_app/agenda'
+import { Route as AppAgendaPessoalRouteImport } from './routes/_app/agenda-pessoal'
 import { Route as AppComissoesRouteImport } from './routes/_app/comissoes'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppFaturamentoRouteImport } from './routes/_app/faturamento'
@@ -57,6 +58,11 @@ const RecuperarSenhaRoute = RecuperarSenhaRouteImport.update({
 const AppAgendaRoute = AppAgendaRouteImport.update({
   id: '/agenda',
   path: '/agenda',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAgendaPessoalRoute = AppAgendaPessoalRouteImport.update({
+  id: '/agenda-pessoal',
+  path: '/agenda-pessoal',
   getParentRoute: () => AppRoute,
 } as any)
 const AppComissoesRoute = AppComissoesRouteImport.update({
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
+  '/agenda-pessoal': typeof AppAgendaPessoalRoute
   '/comissoes': typeof AppComissoesRoute
   '/dashboard': typeof AppDashboardRoute
   '/faturamento': typeof AppFaturamentoRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
+  '/agenda-pessoal': typeof AppAgendaPessoalRoute
   '/comissoes': typeof AppComissoesRoute
   '/dashboard': typeof AppDashboardRoute
   '/faturamento': typeof AppFaturamentoRoute
@@ -178,6 +186,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/_app/agenda': typeof AppAgendaRoute
+  '/_app/agenda-pessoal': typeof AppAgendaPessoalRoute
   '/_app/comissoes': typeof AppComissoesRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/faturamento': typeof AppFaturamentoRoute
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/recuperar-senha'
     | '/agenda'
+    | '/agenda-pessoal'
     | '/comissoes'
     | '/dashboard'
     | '/faturamento'
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/recuperar-senha'
     | '/agenda'
+    | '/agenda-pessoal'
     | '/comissoes'
     | '/dashboard'
     | '/faturamento'
@@ -242,6 +253,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/recuperar-senha'
     | '/_app/agenda'
+    | '/_app/agenda-pessoal'
     | '/_app/comissoes'
     | '/_app/dashboard'
     | '/_app/faturamento'
@@ -308,6 +320,13 @@ declare module '@tanstack/react-router' {
       path: '/agenda'
       fullPath: '/agenda'
       preLoaderRoute: typeof AppAgendaRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/agenda-pessoal': {
+      id: '/_app/agenda-pessoal'
+      path: '/agenda-pessoal'
+      fullPath: '/agenda-pessoal'
+      preLoaderRoute: typeof AppAgendaPessoalRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/comissoes': {
@@ -443,6 +462,7 @@ const AppTarefasRouteWithChildren = AppTarefasRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAgendaRoute: typeof AppAgendaRoute
+  AppAgendaPessoalRoute: typeof AppAgendaPessoalRoute
   AppComissoesRoute: typeof AppComissoesRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppFaturamentoRoute: typeof AppFaturamentoRoute
@@ -456,6 +476,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAgendaRoute: AppAgendaRoute,
+  AppAgendaPessoalRoute: AppAgendaPessoalRoute,
   AppComissoesRoute: AppComissoesRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppFaturamentoRoute: AppFaturamentoRoute,

@@ -77,7 +77,7 @@ const MOBILE_QUICK_NAV: Record<OperationalRole, NavItem[]> = {
 			badgeKey: "to-bill",
 		},
 		{ to: "/comissoes", label: "Comissões", icon: "🎯" },
-		{ to: "/agenda", label: "Agenda", icon: "📅" },
+		{ to: "/agenda-pessoal", label: "Agenda", icon: "🗓️" },
 	],
 };
 

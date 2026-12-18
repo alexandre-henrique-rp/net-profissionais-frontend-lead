@@ -52,6 +52,7 @@ function formatDateTime(iso: string): string {
 export interface AgendaEventExtrasProps {
 	event: AgendaEvent;
 	open: boolean;
+	readOnly?: boolean;
 }
 
 /**
@@ -59,7 +60,11 @@ export interface AgendaEventExtrasProps {
  *
  * Todos os botões usam `type="button"` para não acionar nenhum `<form>` pai.
  */
-export function AgendaEventExtras({ event, open }: AgendaEventExtrasProps) {
+export function AgendaEventExtras({
+	event,
+	open,
+	readOnly = false,
+}: AgendaEventExtrasProps) {
 	const { data: session } = useQuery(sessionQueryOptions());
 	const details = useAgendaEventDetails(event.id, open);
 
@@ -81,12 +86,16 @@ export function AgendaEventExtras({ event, open }: AgendaEventExtrasProps) {
 	const attachmentInputId = useId();
 
 	const canCollaborate =
+		!readOnly &&
 		Boolean(session) &&
 		(session?.operationalRole === "ADMIN" ||
 			session?.userId === event.owner.id ||
 			event.participants.some((p) => p.id === session?.userId));
 
+	const canComment = !readOnly;
+
 	const canManageEntry = (authorId: string | null) =>
+		!readOnly &&
 		Boolean(session) &&
 		(session?.operationalRole === "ADMIN" ||
 			session?.userId === event.owner.id ||
@@ -434,32 +443,34 @@ export function AgendaEventExtras({ event, open }: AgendaEventExtrasProps) {
 					</ul>
 				)}
 
-				<div className="grid gap-2">
-					<textarea
-						id={commentInputId}
-						rows={2}
-						maxLength={AGENDA_COMMENT_MAX_LENGTH}
-						value={commentText}
-						onChange={(change) => setCommentText(change.target.value)}
-						placeholder="Escreva um comentário sobre este agendamento…"
-						aria-label="Novo comentário"
-						className="min-h-16 w-full resize-y rounded-md border border-line-strong bg-canvas px-3 py-2 text-[12px] font-medium text-ink-strong outline-none placeholder:text-ink-muted focus:border-accent-500"
-					/>
-					<div className="flex items-center justify-between gap-2">
-						<span className="text-[10px] text-ink-muted">
-							{commentText.length}/{AGENDA_COMMENT_MAX_LENGTH} caracteres
-						</span>
-						<Button
-							type="button"
-							size="sm"
-							variant="outline"
-							disabled={createComment.isPending || !commentText.trim()}
-							onClick={() => void handleAddComment()}
-						>
-							{createComment.isPending ? "Enviando…" : "Comentar"}
-						</Button>
+				{canComment ? (
+					<div className="grid gap-2">
+						<textarea
+							id={commentInputId}
+							rows={2}
+							maxLength={AGENDA_COMMENT_MAX_LENGTH}
+							value={commentText}
+							onChange={(change) => setCommentText(change.target.value)}
+							placeholder="Escreva um comentário sobre este agendamento…"
+							aria-label="Novo comentário"
+							className="min-h-16 w-full resize-y rounded-md border border-line-strong bg-canvas px-3 py-2 text-[12px] font-medium text-ink-strong outline-none placeholder:text-ink-muted focus:border-accent-500"
+						/>
+						<div className="flex items-center justify-between gap-2">
+							<span className="text-[10px] text-ink-muted">
+								{commentText.length}/{AGENDA_COMMENT_MAX_LENGTH} caracteres
+							</span>
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								disabled={createComment.isPending || !commentText.trim()}
+								onClick={() => void handleAddComment()}
+							>
+								{createComment.isPending ? "Enviando…" : "Comentar"}
+							</Button>
+						</div>
 					</div>
-				</div>
+				) : null}
 			</section>
 		</div>
 	);

@@ -348,11 +348,12 @@ describe("navegação mobile (bottom nav + gaveta)", () => {
 		expect(
 			within(captorMobileNav).getByRole("link", { name: /Captar/ }),
 		).toBeInTheDocument();
+		const captorSidebar = screen.getByRole("complementary");
 		expect(
-			screen.getByText(
-				"Todos os seus atalhos já estão disponíveis na barra inferior.",
-			),
-		).toBeInTheDocument();
+			within(captorSidebar)
+				.getByRole("link", { name: /Agenda Pessoal/ })
+				.closest("li"),
+		).not.toHaveClass("hidden");
 	});
 });
 

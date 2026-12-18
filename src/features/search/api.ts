@@ -17,6 +17,8 @@ export interface SearchAgendaEvent {
 	title: string;
 	starts_at: string;
 	owner_name: string;
+	scope?: "GENERAL" | "PERSONAL";
+	owner_user_id?: string;
 }
 
 /** Tarefa encontrada, com a página para o link. */

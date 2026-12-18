@@ -602,6 +602,7 @@ export function LeadDrawer({
 				<AgendaEventDialog
 					open={eventOpen}
 					event={null}
+					scope={isFinance ? "PERSONAL" : "GENERAL"}
 					date={new Intl.DateTimeFormat("en-CA", {
 						timeZone: "America/Sao_Paulo",
 						year: "numeric",

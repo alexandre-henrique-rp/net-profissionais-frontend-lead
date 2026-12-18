@@ -46,6 +46,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 				},
 				{ to: "/pipeline", label: "Funil de Vendas", icon: "📊" },
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
 					label: "Tarefa",
@@ -104,6 +105,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					search: { view: "lista" },
 				},
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
 					label: "Tarefa",
@@ -125,6 +127,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					badgeKey: "pool",
 				},
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
 					label: "Tarefa",
@@ -164,7 +167,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					icon: "📥",
 					badgeKey: "pool",
 				},
-				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
+				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
 					label: "Tarefa",

@@ -168,6 +168,19 @@ export function Topbar({ session }: TopbarProps) {
 
 	function irParaEvento(evento: SearchAgendaEvent) {
 		fecharBusca();
+		if (evento.scope === "PERSONAL") {
+			void navigate({
+				to: "/agenda-pessoal",
+				search: {
+					view: "semana",
+					date: dayKey(evento.starts_at),
+					...(evento.owner_user_id && evento.owner_user_id !== session.userId
+						? { owner: evento.owner_user_id }
+						: {}),
+				},
+			});
+			return;
+		}
 		void navigate({
 			to: "/agenda",
 			search: { view: "semana", date: dayKey(evento.starts_at) },

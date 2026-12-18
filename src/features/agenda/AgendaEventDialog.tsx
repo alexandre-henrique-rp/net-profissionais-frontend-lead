@@ -29,6 +29,7 @@ import {
 	type AgendaOperationalRole,
 	type AgendaPerson,
 	type AgendaPriority,
+	type AgendaScope,
 	addMinutesToTime,
 	createAgendaComment,
 	createAgendaSubtask,
@@ -61,6 +62,10 @@ export interface AgendaEventDialogProps {
 	event: AgendaEvent | null;
 	/** Dia inicial do formulário, em `YYYY-MM-DD` (fuso do navegador). */
 	date?: string;
+	/** Escopo da agenda ao criar evento novo (`GENERAL` por padrão). */
+	scope?: AgendaScope;
+	/** Quando `true`, abre em modo estritamente somente leitura. */
+	readOnly?: boolean;
 	/** Lead já vinculado — o caso do botão "Novo evento" na gaveta. */
 	tenantLeadId?: string | null;
 	/** Nome do lead vinculado, para o texto do campo. */
@@ -97,6 +102,7 @@ function errorMessage(error: unknown): string {
 function useCompletionAction(
 	event: AgendaEvent | null,
 	open: boolean,
+	readOnly = false,
 ): {
 	headerAction: ReactNode;
 	completionError: string | null;
@@ -114,10 +120,14 @@ function useCompletionAction(
 		setCompletionError(null);
 	}, [open, event]);
 
+	const isPersonal = (event?.scope ?? "GENERAL") === "PERSONAL";
 	const canManage =
+		!readOnly &&
 		Boolean(event && session) &&
-		(session?.operationalRole === "ADMIN" ||
-			session?.userId === event?.owner.id);
+		(isPersonal
+			? session?.userId === event?.owner.id
+			: session?.operationalRole === "ADMIN" ||
+				session?.userId === event?.owner.id);
 
 	if (!event || !canManage) {
 		return { headerAction: undefined, completionError, completed };
@@ -181,10 +191,14 @@ export function AgendaEventDialog({
 	open,
 	event,
 	date,
+	scope = "GENERAL",
+	readOnly = false,
 	tenantLeadId,
 	tenantLeadLabel,
 	onClose,
 }: AgendaEventDialogProps) {
+	const effectiveScope: AgendaScope = event?.scope ?? scope;
+	const isPersonal = effectiveScope === "PERSONAL";
 	const queryClient = useQueryClient();
 	const { data: session } = useQuery(sessionQueryOptions());
 	const createEvent = useCreateAgendaEvent();
@@ -192,11 +206,12 @@ export function AgendaEventDialog({
 	const deleteEvent = useDeleteAgendaEvent();
 	const restoreEvent = useRestoreAgendaEvent();
 	const toast = useToast();
-	const people = useAgendaPeople(open);
+	const people = useAgendaPeople(open && !isPersonal && !readOnly);
 	const eventDetails = useAgendaEventDetails(event?.id, open && Boolean(event));
 	const { headerAction, completionError, completed } = useCompletionAction(
 		event,
 		open,
+		readOnly,
 	);
 
 	const [title, setTitle] = useState("");
@@ -295,9 +310,12 @@ export function AgendaEventDialog({
 		deleteEvent.isPending ||
 		savingExtras;
 	const canDelete =
+		!readOnly &&
 		Boolean(event && session) &&
-		(session?.operationalRole === "ADMIN" ||
-			session?.userId === event?.owner.id);
+		(isPersonal
+			? session?.userId === event?.owner.id
+			: session?.operationalRole === "ADMIN" ||
+				session?.userId === event?.owner.id);
 	const automaticIds = new Set(event ? [event.owner.id] : []);
 	const selectedIds = [...new Set([...automaticIds, ...participantIds])];
 	const peopleById = new Map((people.data ?? []).map((p) => [p.id, p]));
@@ -354,6 +372,7 @@ export function AgendaEventDialog({
 		}
 
 		const payload: AgendaEventInput = {
+			...(event ? {} : { scope: effectiveScope }),
 			title: title.trim(),
 			description: description.trim() || null,
 			location: location.trim() || null,
@@ -362,7 +381,7 @@ export function AgendaEventDialog({
 			starts_at: toIso(start),
 			ends_at: toIso(end),
 			...(leadId ? { tenant_lead_id: leadId } : {}),
-			participant_ids: participantIds,
+			participant_ids: isPersonal ? [] : participantIds,
 			// No evento salvo o toggle do cliente grava na hora (PATCH próprio).
 			...(event ? {} : { notify_client: notifyClient }),
 		};
@@ -439,9 +458,17 @@ export function AgendaEventDialog({
 		});
 	}
 
-	// Reunião que já terminou só mostra os dados essenciais, sem edição.
-	if (event && isPastAgendaEvent(event, new Date())) {
-		return <AgendaEventDetails event={event} open={open} onClose={onClose} />;
+	// Reunião em modo somente leitura ou que já terminou mostra os dados sem edição.
+	if (event && (readOnly || isPastAgendaEvent(event, new Date()))) {
+		return (
+			<AgendaEventDetails
+				event={event}
+				open={open}
+				onClose={onClose}
+				readOnly={readOnly}
+				isPersonal={isPersonal}
+			/>
+		);
 	}
 
 	return (
@@ -594,133 +621,135 @@ export function AgendaEventDialog({
 						</Field>
 					</div>
 
-					<fieldset className="min-w-0">
-						<legend className="text-[12px] font-bold text-ink-strong">
-							Participantes
-						</legend>
-						<p className="mt-1 text-[11px] text-ink-muted">
-							Escolha quem participa da reunião. Os participantes recebem os
-							avisos de 30 e 5 minutos.
-						</p>
-						{!event ? (
+					{isPersonal ? null : (
+						<fieldset className="min-w-0">
+							<legend className="text-[12px] font-bold text-ink-strong">
+								Participantes
+							</legend>
 							<p className="mt-1 text-[11px] text-ink-muted">
-								Você entra automaticamente como dono.
+								Escolha quem participa da reunião. Os participantes recebem os
+								avisos de 30 e 5 minutos.
 							</p>
-						) : null}
-
-						{people.isPending ? (
-							<output className="mt-3 block text-[12px] text-ink-muted">
-								Carregando participantes…
-							</output>
-						) : null}
-
-						{people.isError ? (
-							<div
-								role="alert"
-								className="mt-3 rounded-md border border-brand-500 bg-brand-50 p-3"
-							>
-								<p className="text-[12px] font-semibold text-brand-600">
-									Não foi possível carregar a lista de participantes.
+							{!event ? (
+								<p className="mt-1 text-[11px] text-ink-muted">
+									Você entra automaticamente como dono.
 								</p>
-								<Button
-									type="button"
-									size="sm"
-									variant="outline"
-									className="mt-2"
-									onClick={() => void people.refetch()}
+							) : null}
+
+							{people.isPending ? (
+								<output className="mt-3 block text-[12px] text-ink-muted">
+									Carregando participantes…
+								</output>
+							) : null}
+
+							{people.isError ? (
+								<div
+									role="alert"
+									className="mt-3 rounded-md border border-brand-500 bg-brand-50 p-3"
 								>
-									Tentar novamente
-								</Button>
-							</div>
-						) : null}
-
-						{people.isSuccess && people.data.length === 0 ? (
-							<p className="mt-3 text-[12px] text-ink-muted">
-								Nenhum outro usuário ativo para convidar.
-							</p>
-						) : null}
-
-						{people.isSuccess && people.data.length > 0 ? (
-							<>
-								<select
-									id={participantsSelectId}
-									aria-label="Adicionar participante"
-									value=""
-									disabled={pending || availablePeople.length === 0}
-									onChange={(change) => {
-										const valor = change.target.value;
-										if (!valor) return;
-										setParticipantIds((current) => [
-											...new Set([...current, valor]),
-										]);
-									}}
-									className="mt-3 h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong outline-none transition-colors focus:border-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
-								>
-									<option value="">
-										{availablePeople.length === 0
-											? "Todos os participantes já foram adicionados"
-											: "Selecione um participante para adicionar…"}
-									</option>
-									{availablePeople.map((person) => (
-										<option key={person.id} value={person.id}>
-											{`${person.name} · ${ROLE_LABELS[person.operational_role]}`}
-										</option>
-									))}
-								</select>
-
-								{selectedPeople.length === 0 ? (
-									<p className="mt-2 text-[11px] text-ink-muted">
-										Nenhum participante selecionado.
+									<p className="text-[12px] font-semibold text-brand-600">
+										Não foi possível carregar a lista de participantes.
 									</p>
-								) : (
-									<ul
-										aria-label="Participantes selecionados"
-										className="mt-2.5 flex flex-wrap gap-2"
+									<Button
+										type="button"
+										size="sm"
+										variant="outline"
+										className="mt-2"
+										onClick={() => void people.refetch()}
 									>
-										{selectedPeople.map((person) => {
-											const automatic = automaticIds.has(person.id);
+										Tentar novamente
+									</Button>
+								</div>
+							) : null}
 
-											return (
-												<li
-													key={person.id}
-													className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink-strong"
-												>
-													<span
-														aria-hidden="true"
-														className="size-2 shrink-0 rounded-full"
-														style={{ backgroundColor: person.color_hex }}
-													/>
-													<span>{person.name}</span>
-													<span className="text-[11px] font-medium text-ink-muted">
-														· {ROLE_LABELS[person.operational_role]}
-													</span>
-													{automatic ? (
-														<span className="text-[10px] font-medium text-ink-muted">
-															(dono)
+							{people.isSuccess && people.data.length === 0 ? (
+								<p className="mt-3 text-[12px] text-ink-muted">
+									Nenhum outro usuário ativo para convidar.
+								</p>
+							) : null}
+
+							{people.isSuccess && people.data.length > 0 ? (
+								<>
+									<select
+										id={participantsSelectId}
+										aria-label="Adicionar participante"
+										value=""
+										disabled={pending || availablePeople.length === 0}
+										onChange={(change) => {
+											const valor = change.target.value;
+											if (!valor) return;
+											setParticipantIds((current) => [
+												...new Set([...current, valor]),
+											]);
+										}}
+										className="mt-3 h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong outline-none transition-colors focus:border-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+									>
+										<option value="">
+											{availablePeople.length === 0
+												? "Todos os participantes já foram adicionados"
+												: "Selecione um participante para adicionar…"}
+										</option>
+										{availablePeople.map((person) => (
+											<option key={person.id} value={person.id}>
+												{`${person.name} · ${ROLE_LABELS[person.operational_role]}`}
+											</option>
+										))}
+									</select>
+
+									{selectedPeople.length === 0 ? (
+										<p className="mt-2 text-[11px] text-ink-muted">
+											Nenhum participante selecionado.
+										</p>
+									) : (
+										<ul
+											aria-label="Participantes selecionados"
+											className="mt-2.5 flex flex-wrap gap-2"
+										>
+											{selectedPeople.map((person) => {
+												const automatic = automaticIds.has(person.id);
+
+												return (
+													<li
+														key={person.id}
+														className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink-strong"
+													>
+														<span
+															aria-hidden="true"
+															className="size-2 shrink-0 rounded-full"
+															style={{ backgroundColor: person.color_hex }}
+														/>
+														<span>{person.name}</span>
+														<span className="text-[11px] font-medium text-ink-muted">
+															· {ROLE_LABELS[person.operational_role]}
 														</span>
-													) : (
-														<button
-															type="button"
-															aria-label={`Remover ${person.name}`}
-															disabled={pending}
-															onClick={() =>
-																setParticipantIds((current) =>
-																	current.filter((id) => id !== person.id),
-																)
-															}
-															className="ml-0.5 inline-flex size-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent-500"
-														>
-															×
-														</button>
-													)}
-												</li>
-											);
-										})}
-									</ul>
-								)}
-							</>
-						) : null}
-					</fieldset>
+														{automatic ? (
+															<span className="text-[10px] font-medium text-ink-muted">
+																(dono)
+															</span>
+														) : (
+															<button
+																type="button"
+																aria-label={`Remover ${person.name}`}
+																disabled={pending}
+																onClick={() =>
+																	setParticipantIds((current) =>
+																		current.filter((id) => id !== person.id),
+																	)
+																}
+																className="ml-0.5 inline-flex size-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent-500"
+															>
+																×
+															</button>
+														)}
+													</li>
+												);
+											})}
+										</ul>
+									)}
+								</>
+							) : null}
+						</fieldset>
+					)}
 
 					<Field label="Endereço (opcional)">
 						<TextInput
@@ -833,15 +862,19 @@ export function AgendaEventDialog({
 	);
 }
 
-/** Visão somente leitura de um evento encerrado: dados essenciais, sem editar. */
+/** Visão somente leitura de um evento (encerrado ou agenda pessoal alheia). */
 function AgendaEventDetails({
 	event,
 	open,
 	onClose,
+	readOnly = false,
+	isPersonal = false,
 }: {
 	event: AgendaEvent;
 	open: boolean;
 	onClose: () => void;
+	readOnly?: boolean;
+	isPersonal?: boolean;
 }) {
 	const { data: session } = useQuery(sessionQueryOptions());
 	const updateEvent = useUpdateAgendaEvent();
@@ -852,6 +885,7 @@ function AgendaEventDetails({
 	const { headerAction, completionError, completed } = useCompletionAction(
 		event,
 		open,
+		readOnly,
 	);
 	const [reagendando, setReagendando] = useState(false);
 	const [novoDia, setNovoDia] = useState("");
@@ -860,9 +894,12 @@ function AgendaEventDetails({
 	const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | null>(null);
 	const canDelete =
+		!readOnly &&
 		Boolean(session) &&
-		(session?.operationalRole === "ADMIN" ||
-			session?.userId === event.owner.id);
+		(isPersonal
+			? session?.userId === event.owner.id
+			: session?.operationalRole === "ADMIN" ||
+				session?.userId === event.owner.id);
 	const description = details.data?.event
 		? details.data.event.description
 		: event.description;
@@ -951,12 +988,21 @@ function AgendaEventDetails({
 			<Dialog
 				open={open}
 				title={event.title}
-				description={`Evento encerrado · criado por ${event.owner.name}`}
+				description={
+					readOnly
+						? `Agenda pessoal de ${event.owner.name} · somente leitura`
+						: `Evento encerrado · criado por ${event.owner.name}`
+				}
 				onClose={onClose}
 				headerAction={headerAction}
 				className="sm:max-w-2xl"
 			>
 				<div className="grid gap-4 text-[13px] text-ink">
+					{readOnly ? (
+						<p className="rounded-md border border-info-200 bg-info-50 px-3 py-2 text-xs font-semibold text-info-700">
+							Somente leitura — agenda pessoal de outro usuário.
+						</p>
+					) : null}
 					{completionError ? (
 						<p
 							role="alert"
@@ -1024,27 +1070,31 @@ function AgendaEventDetails({
 							</div>
 						) : null}
 
-						<div>
-							<dt className="text-[11px] font-bold text-ink-muted uppercase">
-								Participantes
-							</dt>
-							<dd className="mt-0.5">
-								{event.participants.length > 0
-									? event.participants.map((p) => p.name).join(", ")
-									: event.owner.name}
-							</dd>
-						</div>
+						{isPersonal ? null : (
+							<div>
+								<dt className="text-[11px] font-bold text-ink-muted uppercase">
+									Participantes
+								</dt>
+								<dd className="mt-0.5">
+									{event.participants.length > 0
+										? event.participants.map((p) => p.name).join(", ")
+										: event.owner.name}
+								</dd>
+							</div>
+						)}
 					</dl>
 
-					<AgendaEventNotifications
-						event={event}
-						open={open}
-						hasLead={Boolean(event.tenant_lead_id)}
-					/>
+					{readOnly ? null : (
+						<AgendaEventNotifications
+							event={event}
+							open={open}
+							hasLead={Boolean(event.tenant_lead_id)}
+						/>
+					)}
 
-					<AgendaEventExtras event={event} open={open} />
+					<AgendaEventExtras event={event} open={open} readOnly={readOnly} />
 
-					{reagendando ? (
+					{!readOnly && reagendando ? (
 						<form
 							noValidate
 							className="grid gap-3 rounded-md border border-line bg-canvas p-3"
@@ -1095,7 +1145,7 @@ function AgendaEventDetails({
 						</form>
 					) : null}
 
-					{completed ? (
+					{!readOnly && completed ? (
 						<p className="text-[12px] text-ink-muted">
 							Evento concluído não pode ser reagendado.
 						</p>
@@ -1120,7 +1170,7 @@ function AgendaEventDetails({
 							<Button type="button" variant="ghost" onClick={onClose}>
 								Fechar
 							</Button>
-							{!completed ? (
+							{!readOnly && !completed ? (
 								<Button
 									type="button"
 									variant="primary"

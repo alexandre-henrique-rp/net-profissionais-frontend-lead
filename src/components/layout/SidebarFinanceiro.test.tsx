@@ -35,8 +35,11 @@ describe("sidebar do Financeiro", () => {
 			screen.getByRole("link", { name: /Pool de Leads/ }),
 		).toBeInTheDocument();
 		expect(
-			screen.getByRole("link", { name: /Agenda do Time/ }),
+			screen.getByRole("link", { name: /Agenda Pessoal/ }),
 		).toBeInTheDocument();
+		expect(
+			screen.queryByRole("link", { name: /Agenda do Time/ }),
+		).not.toBeInTheDocument();
 		expect(screen.getAllByText(/Analista Financeiro/).length).toBeGreaterThan(
 			0,
 		);

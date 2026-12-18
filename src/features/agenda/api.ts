@@ -77,6 +77,9 @@ export type AgendaOperationalRole =
 /** Prioridade do evento: define a cor de fundo do card. */
 export type AgendaPriority = "NORMAL" | "ATENCAO" | "URGENTE";
 
+/** Escopo do agendamento: agenda geral do time ou agenda pessoal do dono. */
+export type AgendaScope = "GENERAL" | "PERSONAL";
+
 export const PRIORITY_LABELS: Record<AgendaPriority, string> = {
 	NORMAL: "Normal",
 	ATENCAO: "Atenção",
@@ -136,6 +139,7 @@ export interface AgendaEventParticipant {
 
 export interface AgendaEvent {
 	id: string;
+	scope?: AgendaScope;
 	title: string;
 	description: string | null;
 	location?: string | null;
@@ -204,6 +208,7 @@ export function formatFileSize(bytes: number): string {
 }
 
 export interface AgendaEventInput {
+	scope?: AgendaScope;
 	title: string;
 	description?: string | null;
 	location?: string | null;
@@ -233,9 +238,20 @@ export const AGENDA_EVENTS_QUERY_KEY = ["agenda", "events"] as const;
 /** Chave de cache isolada do diretório de pessoas da agenda. */
 export const AGENDA_PEOPLE_QUERY_KEY = ["agenda-people"] as const;
 
-/** Chave de cache da agenda — o período entra na chave. */
-export function agendaQueryKey(period: { from: string; to: string }) {
-	return [...AGENDA_EVENTS_QUERY_KEY, period.from, period.to] as const;
+/** Chave de cache da agenda — o período, o escopo e o dono entram na chave. */
+export function agendaQueryKey(period: {
+	from: string;
+	to: string;
+	scope?: AgendaScope;
+	ownerUserId?: string;
+}) {
+	return [
+		...AGENDA_EVENTS_QUERY_KEY,
+		period.from,
+		period.to,
+		period.scope ?? "GENERAL",
+		period.ownerUserId ?? "",
+	] as const;
 }
 
 function patchAgendaEventCount(
@@ -364,12 +380,22 @@ export function lastDayOfMonth(date: string): string {
 }
 
 /** `GET /agenda` — eventos do período (mantém período anterior visível durante troca). */
-export function useAgendaEvents(period: { from: string; to: string }) {
+export function useAgendaEvents(period: {
+	from: string;
+	to: string;
+	scope?: AgendaScope;
+	ownerUserId?: string;
+}) {
 	return useQuery({
 		queryKey: agendaQueryKey(period),
 		queryFn: () =>
 			apiFetch<AgendaEvent[]>("/agenda", {
-				query: { from: period.from, to: period.to },
+				query: {
+					from: period.from,
+					to: period.to,
+					...(period.scope ? { scope: period.scope } : {}),
+					...(period.ownerUserId ? { owner_user_id: period.ownerUserId } : {}),
+				},
 			}),
 		staleTime: 60_000,
 		placeholderData: keepPreviousData,
