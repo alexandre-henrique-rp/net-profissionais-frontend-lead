@@ -15,19 +15,19 @@ import {
 } from "../../lib/push";
 import { Button } from "../ui/Button";
 
-/** A pessoa já disse que não quer ver a faixa nesta sessão. */
+/** A pessoa já decidiu que não quer a oferta de instalação neste navegador. */
 const CHAVE_DISPENSA = "np-install-banner-dismissed";
 
 /**
- * A dispensa vale só para a sessão atual.
+ * A dispensa da oferta de instalação vale para os próximos acessos.
  *
- * Guardar para sempre faria a faixa sumir de vez depois de um toque acidental
- * — e a pessoa ficaria sem caminho para instalar ou ativar os avisos. Com
- * `sessionStorage`, a faixa volta no próximo acesso.
+ * A oferta de "Ativar avisos" continua independente: se o aparelho ainda não
+ * estiver registrado, ela aparece mesmo com a instalação dispensada. Assim um
+ * toque em "Agora não" não deixa a pessoa sem caminho para ativar os avisos.
  */
 function dispensadoAntes(): boolean {
 	try {
-		return sessionStorage.getItem(CHAVE_DISPENSA) === "1";
+		return localStorage.getItem(CHAVE_DISPENSA) === "1";
 	} catch {
 		return false;
 	}
@@ -50,14 +50,15 @@ function dispensadoAntes(): boolean {
 export function InstallAppBanner() {
 	const client = useQueryClient();
 	const aparelhos = usePushDevices();
-	const [suporte] = useState(() => describePushSupport());
+	const [suporte, setSuporte] = useState(() => describePushSupport());
 	const [disponivel, setDisponivel] = useState(() => canInstallApp());
 	const [endpoint, setEndpoint] = useState<string | null>(null);
 	const [carregando, setCarregando] = useState(true);
 	const [preparado, setPreparado] = useState(false);
 	const [ocupado, setOcupado] = useState(false);
 	const [mensagem, setMensagem] = useState<string | null>(null);
-	const [dispensado, setDispensado] = useState(dispensadoAntes);
+	const [dispensadoInstalacao, setDispensadoInstalacao] =
+		useState(dispensadoAntes);
 
 	useEffect(() => {
 		let ativo = true;
@@ -76,6 +77,7 @@ export function InstallAppBanner() {
 
 		const cancelar = subscribePushState(() => {
 			setDisponivel(canInstallApp());
+			setSuporte(describePushSupport());
 			void currentPushEndpoint().then((atual) => {
 				if (ativo) setEndpoint(atual);
 			});
@@ -95,21 +97,29 @@ export function InstallAppBanner() {
 		(aparelhos.data?.some((aparelho) => aparelho.endpoint === endpoint) ??
 			false);
 
+	// Só oferece o clique manual com a permissão ainda em `default`. Se já foi
+	// concedida, `syncPushSubscription()` registra sozinho; se foi negada, o
+	// botão não tem como funcionar.
 	const precisaAtivarAvisos =
-		suporte.supported && !carregando && !registradoNoServidor;
-	const precisaInstalar = !suporte.standalone;
+		suporte.supported &&
+		suporte.permission === "default" &&
+		!carregando &&
+		!aparelhos.isPending &&
+		!aparelhos.isError &&
+		!registradoNoServidor;
+	const precisaInstalar = !suporte.standalone && !dispensadoInstalacao;
 
-	if (dispensado || (!precisaAtivarAvisos && !precisaInstalar)) {
+	if (!precisaAtivarAvisos && !precisaInstalar && !mensagem) {
 		return null;
 	}
 
-	function dispensar(): void {
-		setDispensado(true);
+	function dispensarInstalacao(): void {
+		setDispensadoInstalacao(true);
 
 		try {
-			sessionStorage.setItem(CHAVE_DISPENSA, "1");
+			localStorage.setItem(CHAVE_DISPENSA, "1");
 		} catch {
-			// Sem armazenamento de sessão a faixa volta ao recarregar — tudo bem.
+			// Sem armazenamento local a faixa volta ao recarregar — tudo bem.
 		}
 	}
 
@@ -125,6 +135,8 @@ export function InstallAppBanner() {
 			setMensagem(
 				"Aparelho registrado. Os avisos chegam mesmo com o app fechado.",
 			);
+			// Com o aparelho registrado, a faixa inteira já cumpriu seu papel.
+			dispensarInstalacao();
 		} catch (erro) {
 			setMensagem(
 				erro instanceof Error
@@ -132,6 +144,7 @@ export function InstallAppBanner() {
 					: "Não foi possível ativar os avisos neste aparelho.",
 			);
 		} finally {
+			setSuporte(describePushSupport());
 			setOcupado(false);
 		}
 	}
@@ -142,7 +155,7 @@ export function InstallAppBanner() {
 		setDisponivel(canInstallApp());
 
 		if (resultado === "accepted") {
-			dispensar();
+			dispensarInstalacao();
 		}
 	}
 
@@ -188,7 +201,7 @@ export function InstallAppBanner() {
 								Instalar app
 							</Button>
 						) : null}
-						<Button size="sm" variant="ghost" onClick={dispensar}>
+						<Button size="sm" variant="ghost" onClick={dispensarInstalacao}>
 							Agora não
 						</Button>
 					</div>

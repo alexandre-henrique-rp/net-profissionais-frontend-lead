@@ -44,13 +44,13 @@ function serviceWorkerFalso(jaAssinado = false) {
 }
 
 /** Navegador com push disponível (o que o jsdom não traz). */
-function navegadorComPush(jaAssinado = false) {
+function navegadorComPush(jaAssinado = false, permissao = "default") {
 	Object.defineProperty(window, "isSecureContext", {
 		value: true,
 		configurable: true,
 	});
 	vi.stubGlobal("PushManager", class PushManager {});
-	vi.stubGlobal("Notification", { permission: "default" });
+	vi.stubGlobal("Notification", { permission: permissao });
 	vi.stubGlobal("matchMedia", () => ({ matches: false }));
 	Object.defineProperty(navigator, "serviceWorker", {
 		value: serviceWorkerFalso(jaAssinado),
@@ -68,6 +68,7 @@ function renderizar() {
 
 beforeEach(() => {
 	sessionStorage.clear();
+	localStorage.clear();
 });
 
 afterEach(() => {
@@ -97,20 +98,20 @@ describe("faixa de instalação do app", () => {
 		).toBeInTheDocument();
 	});
 
-	it("some quando a pessoa dispensa e volta na próxima sessão @spec:AC-351", async () => {
+	it("some quando a pessoa dispensa e não volta nas próximas sessões @spec:AC-351", async () => {
 		const { container, unmount } = renderizar();
 
 		fireEvent.click(await screen.findByRole("button", { name: "Agora não" }));
 
 		expect(container).toBeEmptyDOMElement();
-		expect(sessionStorage.getItem("np-install-banner-dismissed")).toBe("1");
+		expect(localStorage.getItem("np-install-banner-dismissed")).toBe("1");
 
-		// Nova sessão: a dispensa não vale mais.
+		// Nova sessão no mesmo navegador: a dispensa continua valendo.
 		sessionStorage.clear();
 		unmount();
-		renderizar();
+		const recarregado = renderizar();
 
-		expect(await screen.findByText(/menu do navegador/)).toBeInTheDocument();
+		await waitFor(() => expect(recarregado.container).toBeEmptyDOMElement());
 	});
 
 	it("não aparece no app já instalado @spec:AC-351", async () => {
@@ -157,6 +158,42 @@ describe("atalho para ativar os avisos", () => {
 		});
 
 		expect(await screen.findByText(/Aparelho registrado/)).toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Ativar avisos" }),
+		).not.toBeInTheDocument();
+	});
+
+	it("não volta a oferecer ativar depois de registrar o aparelho @spec:AC-353", async () => {
+		navegadorComPush(false);
+		installApiMock();
+
+		const primeira = renderizar();
+		const botao = await screen.findByRole("button", { name: "Ativar avisos" });
+		await waitFor(() => expect(botao).toBeEnabled());
+		fireEvent.click(botao);
+		await screen.findByText(/Aparelho registrado/);
+		primeira.unmount();
+
+		renderizar();
+
+		await waitFor(() => {
+			expect(
+				screen.queryByRole("button", { name: "Ativar avisos" }),
+			).not.toBeInTheDocument();
+		});
+	});
+
+	it("não oferece ativar quando a permissão do navegador está negada @spec:AC-353", async () => {
+		navegadorComPush(false, "denied");
+		installApiMock();
+
+		renderizar();
+
+		await waitFor(() => {
+			expect(
+				screen.queryByRole("button", { name: "Ativar avisos" }),
+			).not.toBeInTheDocument();
+		});
 	});
 
 	it("oferece ativar de novo quando o servidor descartou o aparelho @spec:AC-355", async () => {
