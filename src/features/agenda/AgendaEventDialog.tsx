@@ -20,12 +20,17 @@ import {
 	type DraftSubtaskItem,
 } from "./AgendaEventExtras";
 import { AgendaEventNotifications } from "./AgendaEventNotifications";
+import { AgendaKindIcon } from "./AgendaKindIcon";
 import {
 	AGENDA_DESCRIPTION_MAX_LENGTH,
 	AGENDA_EVENTS_QUERY_KEY,
+	AGENDA_KIND_LABELS,
+	AGENDA_KINDS,
+	AGENDA_REMINDER_INTERVALS,
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	type AgendaEventInput,
+	type AgendaKind,
 	type AgendaOperationalRole,
 	type AgendaPerson,
 	type AgendaPriority,
@@ -34,9 +39,11 @@ import {
 	createAgendaComment,
 	createAgendaSubtask,
 	DEFAULT_EVENT_MINUTES,
+	DEFAULT_REMINDER_INTERVAL,
 	dayKey,
 	isCompletedAgendaEvent,
 	localToIso,
+	normalizeAgendaKind,
 	PRIORITY_CARD_CLASSES,
 	PRIORITY_LABELS,
 	timeInDay,
@@ -78,6 +85,16 @@ const ROLE_LABELS: Record<AgendaOperationalRole, string> = {
 	VENDEDOR: "Vendedor",
 	CAPTADOR: "Captador",
 	FINANCEIRO: "Financeiro",
+};
+
+/** Abas do modal de agendamento (reorganização do formulário). */
+type AbaAgendamento = "agendamento" | "detalhes" | "equipe" | "lembretes";
+
+const TAB_LABELS: Record<AbaAgendamento, string> = {
+	agendamento: "Agendamento",
+	detalhes: "Detalhes",
+	equipe: "Equipe",
+	lembretes: "Lembretes",
 };
 
 /** Erro de negócio da API (mensagem pronta para a tela). */
@@ -224,6 +241,12 @@ export function AgendaEventDialog({
 		addMinutesToTime("09:00", DEFAULT_EVENT_MINUTES),
 	);
 	const [priority, setPriority] = useState<AgendaPriority>("NORMAL");
+	const [kind, setKind] = useState<AgendaKind>("EVENTO");
+	const [reminderEnabled, setReminderEnabled] = useState(false);
+	const [reminderInterval, setReminderInterval] = useState(
+		DEFAULT_REMINDER_INTERVAL,
+	);
+	const [aba, setAba] = useState<AbaAgendamento>("agendamento");
 	const [leadId, setLeadId] = useState("");
 	const [participantIds, setParticipantIds] = useState<string[]>([]);
 	const [notifyClient, setNotifyClient] = useState(true);
@@ -235,6 +258,7 @@ export function AgendaEventDialog({
 	const [formError, setFormError] = useState<string | null>(null);
 	const descriptionId = useId();
 	const participantsSelectId = useId();
+	const tabsId = useId();
 	const hydratedDetailsForRef = useRef<string | null>(null);
 
 	useEffect(() => {
@@ -251,6 +275,11 @@ export function AgendaEventDialog({
 			setStart(timeInDay(event.starts_at));
 			setEnd(timeInDay(event.ends_at));
 			setPriority(event.priority ?? "NORMAL");
+			setKind(normalizeAgendaKind(event.kind));
+			setReminderEnabled(event.reminder_interval_minutes != null);
+			setReminderInterval(
+				event.reminder_interval_minutes ?? DEFAULT_REMINDER_INTERVAL,
+			);
 			setLeadId(event.tenant_lead_id ?? "");
 			setParticipantIds(
 				event.participants.map((participant) => participant.id),
@@ -266,10 +295,14 @@ export function AgendaEventDialog({
 			setStart(slot.start);
 			setEnd(addMinutesToTime(slot.start, DEFAULT_EVENT_MINUTES));
 			setPriority("NORMAL");
+			setKind("EVENTO");
+			setReminderEnabled(false);
+			setReminderInterval(DEFAULT_REMINDER_INTERVAL);
 			setLeadId(tenantLeadId ?? "");
 			setParticipantIds([]);
 		}
 
+		setAba("agendamento");
 		setDraftSubtasks([]);
 		setDraftFiles([]);
 		setDraftComment("");
@@ -337,11 +370,13 @@ export function AgendaEventDialog({
 		setFormError(null);
 
 		if (!title.trim()) {
+			setAba("agendamento");
 			setFormError("Dê um título para o evento.");
 			return;
 		}
 
 		if (!day) {
+			setAba("agendamento");
 			setFormError("Escolha a data do evento.");
 			return;
 		}
@@ -350,6 +385,7 @@ export function AgendaEventDialog({
 			const minimo = earliestStartFor(new Date(), day);
 			const hoje = dayKey(new Date().toISOString());
 			if (day < hoje || (minimo && start < minimo)) {
+				setAba("agendamento");
 				setFormError(
 					"Um evento novo precisa começar pelo menos 30 minutos depois de agora.",
 				);
@@ -358,6 +394,7 @@ export function AgendaEventDialog({
 		}
 
 		if (videoUrl.trim() && !videoLink) {
+			setAba("detalhes");
 			setFormError(
 				"Informe um link de vídeo completo, começando com http:// ou https://.",
 			);
@@ -365,9 +402,19 @@ export function AgendaEventDialog({
 		}
 
 		if (description.trim().length > AGENDA_DESCRIPTION_MAX_LENGTH) {
+			setAba("detalhes");
 			setFormError(
 				`A descrição pode ter no máximo ${AGENDA_DESCRIPTION_MAX_LENGTH} caracteres.`,
 			);
+			return;
+		}
+
+		if (
+			reminderEnabled &&
+			!AGENDA_REMINDER_INTERVALS.includes(reminderInterval)
+		) {
+			setAba("lembretes");
+			setFormError("Escolha um intervalo válido para o lembrete.");
 			return;
 		}
 
@@ -378,6 +425,8 @@ export function AgendaEventDialog({
 			location: location.trim() || null,
 			video_url: videoLink,
 			priority,
+			kind,
+			reminder_interval_minutes: reminderEnabled ? reminderInterval : null,
 			starts_at: toIso(start),
 			ends_at: toIso(end),
 			...(leadId ? { tenant_lead_id: leadId } : {}),
@@ -487,7 +536,7 @@ export function AgendaEventDialog({
 				headerAction={headerAction}
 				className="sm:max-w-2xl"
 			>
-				<form className="grid gap-4" onSubmit={submit}>
+				<form className="flex flex-col gap-4" onSubmit={submit}>
 					{completionError ? (
 						<p
 							role="alert"
@@ -497,307 +546,464 @@ export function AgendaEventDialog({
 						</p>
 					) : null}
 
-					<Field label="Título">
-						<TextInput
-							value={title}
-							onChange={(event) => setTitle(event.target.value)}
-							placeholder="Reunião com Solar Villa"
-						/>
-					</Field>
+					<div
+						role="tablist"
+						aria-label="Seções do agendamento"
+						className="flex gap-1 overflow-x-auto border-b border-line"
+					>
+						{(Object.keys(TAB_LABELS) as AbaAgendamento[])
+							.filter((valor) => !(valor === "equipe" && isPersonal))
+							.map((valor) => {
+								const selecionada = aba === valor;
 
-					<div>
-						<label
-							htmlFor={descriptionId}
-							className="mb-1.5 block text-[12px] font-bold text-ink-strong"
-						>
-							Descrição / Observações
-						</label>
-						<textarea
-							id={descriptionId}
-							rows={4}
-							maxLength={AGENDA_DESCRIPTION_MAX_LENGTH}
-							value={description}
-							onChange={(event) => setDescription(event.target.value)}
-							placeholder="Apresentação da proposta comercial, pauta ou observações (máx. 500 caracteres)"
-							className={`min-h-24 w-full resize-y rounded-md border bg-canvas px-4 py-2.5 text-[13px] font-medium text-ink-strong outline-none transition-colors placeholder:font-normal placeholder:text-ink-muted focus:border-accent-500 ${
-								description.length > AGENDA_DESCRIPTION_MAX_LENGTH
-									? "border-brand-500"
-									: "border-line-strong"
-							}`}
-						/>
-						<div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
-							<span>Visível no card e nos detalhes do agendamento.</span>
-							<span
-								className={
-									description.length >= AGENDA_DESCRIPTION_MAX_LENGTH
-										? "font-semibold text-warning-500"
-										: undefined
-								}
-							>
-								{description.length}/{AGENDA_DESCRIPTION_MAX_LENGTH} caracteres
-							</span>
-						</div>
-					</div>
-
-					<fieldset className="min-w-0">
-						<legend className="text-[12px] font-bold text-ink-strong">
-							Prioridade
-						</legend>
-						<div className="mt-2 grid grid-cols-3 gap-2">
-							{(Object.keys(PRIORITY_LABELS) as AgendaPriority[]).map(
-								(valor) => (
-									<label
+								return (
+									<button
 										key={valor}
-										className={`flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-[12px] font-semibold text-ink-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500 ${
-											priority === valor
-												? PRIORITY_CARD_CLASSES[valor]
-												: "border-line bg-surface"
+										type="button"
+										role="tab"
+										id={`${tabsId}-tab-${valor}`}
+										aria-selected={selecionada}
+										aria-controls={`${tabsId}-panel-${valor}`}
+										tabIndex={selecionada ? 0 : -1}
+										onClick={() => setAba(valor)}
+										onKeyDown={(keyEvent) => {
+											if (
+												keyEvent.key !== "ArrowRight" &&
+												keyEvent.key !== "ArrowLeft"
+											) {
+												return;
+											}
+											keyEvent.preventDefault();
+											const abas = (
+												Object.keys(TAB_LABELS) as AbaAgendamento[]
+											).filter((item) => !(item === "equipe" && isPersonal));
+											const indice = abas.indexOf(valor);
+											const proximo =
+												keyEvent.key === "ArrowRight"
+													? abas[(indice + 1) % abas.length]
+													: abas[(indice - 1 + abas.length) % abas.length];
+											setAba(proximo);
+											document
+												.getElementById(`${tabsId}-tab-${proximo}`)
+												?.focus();
+										}}
+										className={`shrink-0 rounded-t-md border-b-2 px-3 py-2 text-[12px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-accent-500 ${
+											selecionada
+												? "border-accent-500 text-accent-500"
+												: "border-transparent text-ink-muted hover:text-ink-strong"
 										}`}
 									>
-										<input
-											type="radio"
-											name="agenda-priority"
-											className="sr-only"
-											checked={priority === valor}
-											onChange={() => setPriority(valor)}
-										/>
-										{PRIORITY_LABELS[valor]}
-									</label>
-								),
-							)}
-						</div>
-					</fieldset>
-
-					<Field label="Data">
-						<TextInput
-							type="date"
-							disabled={completed}
-							value={day}
-							min={event ? undefined : dayKey(new Date().toISOString())}
-							onChange={(change) => {
-								const novoDia = change.target.value;
-								setDay(novoDia);
-								// Ao trocar para hoje, respeita os 30 min de antecedência.
-								if (!event && novoDia) {
-									const minimo = earliestStartFor(new Date(), novoDia);
-									if (minimo && start < minimo) {
-										const slot = nextEventSlot(new Date(), novoDia);
-										setDay(slot.date);
-										setStart(slot.start);
-										setEnd(addMinutesToTime(slot.start, DEFAULT_EVENT_MINUTES));
-									}
-								}
-							}}
-						/>
-					</Field>
-
-					<div className="grid gap-3 sm:grid-cols-2">
-						<Field label="Início">
-							<TextInput
-								type="time"
-								disabled={completed}
-								value={start}
-								onChange={(change) => {
-									setStart(change.target.value);
-									// Evento novo mantém a duração padrão de 30 min.
-									if (!event && change.target.value) {
-										setEnd(
-											addMinutesToTime(
-												change.target.value,
-												DEFAULT_EVENT_MINUTES,
-											),
-										);
-									}
-								}}
-							/>
-						</Field>
-						<Field label="Término">
-							<TextInput
-								type="time"
-								disabled={completed}
-								value={end}
-								onChange={(event) => setEnd(event.target.value)}
-							/>
-						</Field>
+										{TAB_LABELS[valor]}
+									</button>
+								);
+							})}
 					</div>
 
-					{isPersonal ? null : (
-						<fieldset className="min-w-0">
-							<legend className="text-[12px] font-bold text-ink-strong">
-								Participantes
-							</legend>
-							<p className="mt-1 text-[11px] text-ink-muted">
-								Escolha quem participa da reunião. Os participantes recebem os
-								avisos de 30 e 5 minutos.
-							</p>
-							{!event ? (
-								<p className="mt-1 text-[11px] text-ink-muted">
-									Você entra automaticamente como dono.
-								</p>
-							) : null}
+					<div
+						role="tabpanel"
+						id={`${tabsId}-panel-${aba}`}
+						aria-labelledby={`${tabsId}-tab-${aba}`}
+						className="grid gap-4"
+					>
+						{aba === "agendamento" ? (
+							<>
+								<Field label="Título">
+									<TextInput
+										value={title}
+										onChange={(change) => setTitle(change.target.value)}
+										placeholder="Reunião com Solar Villa"
+									/>
+								</Field>
 
-							{people.isPending ? (
-								<output className="mt-3 block text-[12px] text-ink-muted">
-									Carregando participantes…
-								</output>
-							) : null}
-
-							{people.isError ? (
-								<div
-									role="alert"
-									className="mt-3 rounded-md border border-brand-500 bg-brand-50 p-3"
-								>
-									<p className="text-[12px] font-semibold text-brand-600">
-										Não foi possível carregar a lista de participantes.
+								<fieldset className="min-w-0">
+									<legend className="text-[12px] font-bold text-ink-strong">
+										Tipo do agendamento
+									</legend>
+									<p className="mt-1 text-[11px] text-ink-muted">
+										Define o ícone exibido no card da agenda.
 									</p>
-									<Button
-										type="button"
-										size="sm"
-										variant="outline"
-										className="mt-2"
-										onClick={() => void people.refetch()}
-									>
-										Tentar novamente
-									</Button>
-								</div>
-							) : null}
-
-							{people.isSuccess && people.data.length === 0 ? (
-								<p className="mt-3 text-[12px] text-ink-muted">
-									Nenhum outro usuário ativo para convidar.
-								</p>
-							) : null}
-
-							{people.isSuccess && people.data.length > 0 ? (
-								<>
-									<select
-										id={participantsSelectId}
-										aria-label="Adicionar participante"
-										value=""
-										disabled={pending || availablePeople.length === 0}
-										onChange={(change) => {
-											const valor = change.target.value;
-											if (!valor) return;
-											setParticipantIds((current) => [
-												...new Set([...current, valor]),
-											]);
-										}}
-										className="mt-3 h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong outline-none transition-colors focus:border-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
-									>
-										<option value="">
-											{availablePeople.length === 0
-												? "Todos os participantes já foram adicionados"
-												: "Selecione um participante para adicionar…"}
-										</option>
-										{availablePeople.map((person) => (
-											<option key={person.id} value={person.id}>
-												{`${person.name} · ${ROLE_LABELS[person.operational_role]}`}
-											</option>
+									<div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+										{AGENDA_KINDS.map((valor) => (
+											<label
+												key={valor}
+												className={`flex min-h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border px-2 text-[12px] font-semibold text-ink-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500 ${
+													kind === valor
+														? "border-accent-500 bg-accent-50 text-accent-500"
+														: "border-line bg-surface"
+												}`}
+											>
+												<input
+													type="radio"
+													name="agenda-kind"
+													className="sr-only"
+													checked={kind === valor}
+													onChange={() => setKind(valor)}
+												/>
+												<span aria-hidden="true" className="inline-flex">
+													<AgendaKindIcon kind={valor} className="size-3.5" />
+												</span>
+												<span>{AGENDA_KIND_LABELS[valor]}</span>
+											</label>
 										))}
-									</select>
+									</div>
+								</fieldset>
 
-									{selectedPeople.length === 0 ? (
-										<p className="mt-2 text-[11px] text-ink-muted">
-											Nenhum participante selecionado.
-										</p>
-									) : (
-										<ul
-											aria-label="Participantes selecionados"
-											className="mt-2.5 flex flex-wrap gap-2"
+								<Field label="Data">
+									<TextInput
+										type="date"
+										disabled={completed}
+										value={day}
+										min={event ? undefined : dayKey(new Date().toISOString())}
+										onChange={(change) => {
+											const novoDia = change.target.value;
+											setDay(novoDia);
+											// Ao trocar para hoje, respeita os 30 min de antecedência.
+											if (!event && novoDia) {
+												const minimo = earliestStartFor(new Date(), novoDia);
+												if (minimo && start < minimo) {
+													const slot = nextEventSlot(new Date(), novoDia);
+													setDay(slot.date);
+													setStart(slot.start);
+													setEnd(
+														addMinutesToTime(slot.start, DEFAULT_EVENT_MINUTES),
+													);
+												}
+											}
+										}}
+									/>
+								</Field>
+
+								<div className="grid gap-3 sm:grid-cols-2">
+									<Field label="Início">
+										<TextInput
+											type="time"
+											disabled={completed}
+											value={start}
+											onChange={(change) => {
+												setStart(change.target.value);
+												// Evento novo mantém a duração padrão de 30 min.
+												if (!event && change.target.value) {
+													setEnd(
+														addMinutesToTime(
+															change.target.value,
+															DEFAULT_EVENT_MINUTES,
+														),
+													);
+												}
+											}}
+										/>
+									</Field>
+									<Field label="Término">
+										<TextInput
+											type="time"
+											disabled={completed}
+											value={end}
+											onChange={(change) => setEnd(change.target.value)}
+										/>
+									</Field>
+								</div>
+
+								<fieldset className="min-w-0">
+									<legend className="text-[12px] font-bold text-ink-strong">
+										Prioridade
+									</legend>
+									<div className="mt-2 grid grid-cols-3 gap-2">
+										{(Object.keys(PRIORITY_LABELS) as AgendaPriority[]).map(
+											(valor) => (
+												<label
+													key={valor}
+													className={`flex min-h-9 flex-1 cursor-pointer items-center justify-center gap-2 rounded-md border px-3 text-[12px] font-semibold text-ink-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent-500 ${
+														priority === valor
+															? PRIORITY_CARD_CLASSES[valor]
+															: "border-line bg-surface"
+													}`}
+												>
+													<input
+														type="radio"
+														name="agenda-priority"
+														className="sr-only"
+														checked={priority === valor}
+														onChange={() => setPriority(valor)}
+													/>
+													{PRIORITY_LABELS[valor]}
+												</label>
+											),
+										)}
+									</div>
+								</fieldset>
+							</>
+						) : null}
+
+						{aba === "detalhes" ? (
+							<>
+								<div>
+									<label
+										htmlFor={descriptionId}
+										className="mb-1.5 block text-[12px] font-bold text-ink-strong"
+									>
+										Descrição / Observações
+									</label>
+									<textarea
+										id={descriptionId}
+										rows={4}
+										maxLength={AGENDA_DESCRIPTION_MAX_LENGTH}
+										value={description}
+										onChange={(change) => setDescription(change.target.value)}
+										placeholder="Apresentação da proposta comercial, pauta ou observações (máx. 500 caracteres)"
+										className={`min-h-24 w-full resize-y rounded-md border bg-canvas px-4 py-2.5 text-[13px] font-medium text-ink-strong outline-none transition-colors placeholder:font-normal placeholder:text-ink-muted focus:border-accent-500 ${
+											description.length > AGENDA_DESCRIPTION_MAX_LENGTH
+												? "border-brand-500"
+												: "border-line-strong"
+										}`}
+									/>
+									<div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+										<span>Visível no card e nos detalhes do agendamento.</span>
+										<span
+											className={
+												description.length >= AGENDA_DESCRIPTION_MAX_LENGTH
+													? "font-semibold text-warning-500"
+													: undefined
+											}
 										>
-											{selectedPeople.map((person) => {
-												const automatic = automaticIds.has(person.id);
+											{description.length}/{AGENDA_DESCRIPTION_MAX_LENGTH}{" "}
+											caracteres
+										</span>
+									</div>
+								</div>
 
-												return (
-													<li
-														key={person.id}
-														className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink-strong"
-													>
-														<span
-															aria-hidden="true"
-															className="size-2 shrink-0 rounded-full"
-															style={{ backgroundColor: person.color_hex }}
-														/>
-														<span>{person.name}</span>
-														<span className="text-[11px] font-medium text-ink-muted">
-															· {ROLE_LABELS[person.operational_role]}
-														</span>
-														{automatic ? (
-															<span className="text-[10px] font-medium text-ink-muted">
-																(dono)
+								<Field label="Endereço (opcional)">
+									<TextInput
+										value={location}
+										onChange={(change) => setLocation(change.target.value)}
+										placeholder="Escritório — Sala 3"
+									/>
+								</Field>
+
+								<Field label="Link de vídeo (opcional)">
+									<TextInput
+										type="url"
+										inputMode="url"
+										spellCheck={false}
+										value={videoUrl}
+										onChange={(change) => setVideoUrl(change.target.value)}
+										placeholder="https://meet.google.com/abc-defg-hij"
+									/>
+								</Field>
+
+								{videoLink ? (
+									<a
+										href={videoLink}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="block rounded-md border border-info-200 bg-info-50 px-3 py-2 text-[12px] text-info-700 outline-none hover:border-info-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
+									>
+										<span className="block font-bold">
+											Abrir videoconferência ↗
+										</span>
+										<span className="mt-0.5 block break-all text-ink-muted">
+											{videoLink}
+										</span>
+									</a>
+								) : null}
+
+								{tenantLeadLabel ? (
+									<p className="rounded-md border border-line bg-canvas px-3 py-2 text-[12px] text-ink-muted">
+										Lead vinculado: <strong>{tenantLeadLabel}</strong>
+									</p>
+								) : null}
+							</>
+						) : null}
+
+						{aba === "equipe" && !isPersonal ? (
+							<fieldset className="min-w-0">
+								<legend className="text-[12px] font-bold text-ink-strong">
+									Participantes
+								</legend>
+								<p className="mt-1 text-[11px] text-ink-muted">
+									Escolha quem participa da reunião. Os participantes recebem os
+									avisos de 30 e 5 minutos.
+								</p>
+								{!event ? (
+									<p className="mt-1 text-[11px] text-ink-muted">
+										Você entra automaticamente como dono.
+									</p>
+								) : null}
+
+								{people.isPending ? (
+									<output className="mt-3 block text-[12px] text-ink-muted">
+										Carregando participantes…
+									</output>
+								) : null}
+
+								{people.isError ? (
+									<div
+										role="alert"
+										className="mt-3 rounded-md border border-brand-500 bg-brand-50 p-3"
+									>
+										<p className="text-[12px] font-semibold text-brand-600">
+											Não foi possível carregar a lista de participantes.
+										</p>
+										<Button
+											type="button"
+											size="sm"
+											variant="outline"
+											className="mt-2"
+											onClick={() => void people.refetch()}
+										>
+											Tentar novamente
+										</Button>
+									</div>
+								) : null}
+
+								{people.isSuccess && people.data.length === 0 ? (
+									<p className="mt-3 text-[12px] text-ink-muted">
+										Nenhum outro usuário ativo para convidar.
+									</p>
+								) : null}
+
+								{people.isSuccess && people.data.length > 0 ? (
+									<>
+										<select
+											id={participantsSelectId}
+											aria-label="Adicionar participante"
+											value=""
+											disabled={pending || availablePeople.length === 0}
+											onChange={(change) => {
+												const valor = change.target.value;
+												if (!valor) return;
+												setParticipantIds((current) => [
+													...new Set([...current, valor]),
+												]);
+											}}
+											className="mt-3 h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong outline-none transition-colors focus:border-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+										>
+											<option value="">
+												{availablePeople.length === 0
+													? "Todos os participantes já foram adicionados"
+													: "Selecione um participante para adicionar…"}
+											</option>
+											{availablePeople.map((person) => (
+												<option key={person.id} value={person.id}>
+													{`${person.name} · ${ROLE_LABELS[person.operational_role]}`}
+												</option>
+											))}
+										</select>
+
+										{selectedPeople.length === 0 ? (
+											<p className="mt-2 text-[11px] text-ink-muted">
+												Nenhum participante selecionado.
+											</p>
+										) : (
+											<ul
+												aria-label="Participantes selecionados"
+												className="mt-2.5 flex flex-wrap gap-2"
+											>
+												{selectedPeople.map((person) => {
+													const automatic = automaticIds.has(person.id);
+
+													return (
+														<li
+															key={person.id}
+															className="inline-flex items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-[12px] font-semibold text-ink-strong"
+														>
+															<span
+																aria-hidden="true"
+																className="size-2 shrink-0 rounded-full"
+																style={{
+																	backgroundColor: person.color_hex,
+																}}
+															/>
+															<span>{person.name}</span>
+															<span className="text-[11px] font-medium text-ink-muted">
+																· {ROLE_LABELS[person.operational_role]}
 															</span>
-														) : (
-															<button
-																type="button"
-																aria-label={`Remover ${person.name}`}
-																disabled={pending}
-																onClick={() =>
-																	setParticipantIds((current) =>
-																		current.filter((id) => id !== person.id),
-																	)
-																}
-																className="ml-0.5 inline-flex size-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent-500"
-															>
-																×
-															</button>
-														)}
-													</li>
-												);
-											})}
-										</ul>
-									)}
-								</>
-							) : null}
-						</fieldset>
-					)}
+															{automatic ? (
+																<span className="text-[10px] font-medium text-ink-muted">
+																	(dono)
+																</span>
+															) : (
+																<button
+																	type="button"
+																	aria-label={`Remover ${person.name}`}
+																	disabled={pending}
+																	onClick={() =>
+																		setParticipantIds((current) =>
+																			current.filter((id) => id !== person.id),
+																		)
+																	}
+																	className="ml-0.5 inline-flex size-5 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent-500"
+																>
+																	×
+																</button>
+															)}
+														</li>
+													);
+												})}
+											</ul>
+										)}
+									</>
+								) : null}
+							</fieldset>
+						) : null}
 
-					<Field label="Endereço (opcional)">
-						<TextInput
-							value={location}
-							onChange={(event) => setLocation(event.target.value)}
-							placeholder="Escritório — Sala 3"
-						/>
-					</Field>
+						{aba === "lembretes" ? (
+							<>
+								<AgendaEventNotifications
+									event={event}
+									open={open}
+									hasLead={Boolean(event ? event.tenant_lead_id : leadId)}
+									notifyClient={notifyClient}
+									onNotifyClientChange={setNotifyClient}
+									disabled={pending}
+								/>
 
-					<Field label="Link de vídeo (opcional)">
-						<TextInput
-							type="url"
-							inputMode="url"
-							spellCheck={false}
-							value={videoUrl}
-							onChange={(event) => setVideoUrl(event.target.value)}
-							placeholder="https://meet.google.com/abc-defg-hij"
-						/>
-					</Field>
-
-					{videoLink ? (
-						<a
-							href={videoLink}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="block rounded-md border border-info-200 bg-info-50 px-3 py-2 text-[12px] text-info-700 outline-none hover:border-info-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500"
-						>
-							<span className="block font-bold">Abrir videoconferência ↗</span>
-							<span className="mt-0.5 block break-all text-ink-muted">
-								{videoLink}
-							</span>
-						</a>
-					) : null}
-
-					{tenantLeadLabel ? (
-						<p className="rounded-md border border-line bg-canvas px-3 py-2 text-[12px] text-ink-muted">
-							Lead vinculado: <strong>{tenantLeadLabel}</strong>
-						</p>
-					) : null}
-
-					<AgendaEventNotifications
-						event={event}
-						open={open}
-						hasLead={Boolean(event ? event.tenant_lead_id : leadId)}
-						notifyClient={notifyClient}
-						onNotifyClientChange={setNotifyClient}
-						disabled={pending}
-					/>
+								<fieldset className="min-w-0 rounded-md border border-line bg-canvas p-3">
+									<legend className="px-1 text-[12px] font-bold text-ink-strong">
+										Lembrar até concluir
+									</legend>
+									<label className="flex cursor-pointer items-center gap-2 text-[12px] font-semibold text-ink-strong">
+										<input
+											type="checkbox"
+											checked={reminderEnabled}
+											disabled={pending || completed}
+											onChange={(change) =>
+												setReminderEnabled(change.target.checked)
+											}
+											className="size-4 accent-accent-500"
+										/>
+										Lembrar até concluir
+									</label>
+									<p className="mt-1 text-[11px] text-ink-muted">
+										A notificação começa no horário de início e se repete até o
+										evento ser concluído.
+									</p>
+									<div className="mt-3 max-w-xs">
+										<label
+											htmlFor={`${tabsId}-reminder-interval`}
+											className="mb-1.5 block text-[12px] font-bold text-ink-strong"
+										>
+											Intervalo do lembrete
+										</label>
+										<select
+											id={`${tabsId}-reminder-interval`}
+											value={String(reminderInterval)}
+											disabled={pending || completed || !reminderEnabled}
+											onChange={(change) =>
+												setReminderInterval(Number(change.target.value))
+											}
+											className="h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong outline-none transition-colors focus:border-accent-500 disabled:cursor-not-allowed disabled:opacity-60"
+										>
+											{AGENDA_REMINDER_INTERVALS.map((minutos) => (
+												<option key={minutos} value={String(minutos)}>
+													A cada {minutos} minutos
+												</option>
+											))}
+										</select>
+									</div>
+								</fieldset>
+							</>
+						) : null}
+					</div>
 
 					{!event ? (
 						<AgendaEventExtrasDraft
@@ -811,37 +1017,38 @@ export function AgendaEventDialog({
 						/>
 					) : null}
 
-					{formError ? (
-						<p
-							role="alert"
-							className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
-						>
-							{formError}
-						</p>
-					) : null}
-
-					<div className="flex flex-col-reverse gap-2 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-						{canDelete ? (
-							<Button
-								type="button"
-								variant="ghost"
-								className="text-brand-600 hover:underline"
-								disabled={pending}
-								onClick={() => setConfirmandoExclusao(true)}
+					<div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-1 border-t border-line bg-surface px-4 pb-1 pt-3 sm:-mx-5 sm:-mb-5 sm:px-5">
+						{formError ? (
+							<p
+								role="alert"
+								className="mb-3 rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
 							>
-								Excluir evento
-							</Button>
-						) : (
-							<span className="hidden sm:inline" />
-						)}
+								{formError}
+							</p>
+						) : null}
+						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+							{canDelete ? (
+								<Button
+									type="button"
+									variant="ghost"
+									className="text-brand-600 hover:underline"
+									disabled={pending}
+									onClick={() => setConfirmandoExclusao(true)}
+								>
+									Excluir evento
+								</Button>
+							) : (
+								<span className="hidden sm:inline" />
+							)}
 
-						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
-							<Button type="button" variant="ghost" onClick={onClose}>
-								Cancelar
-							</Button>
-							<Button type="submit" disabled={pending}>
-								{pending ? "Salvando…" : event ? "Salvar" : "Criar evento"}
-							</Button>
+							<div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
+								<Button type="button" variant="ghost" onClick={onClose}>
+									Cancelar
+								</Button>
+								<Button type="submit" disabled={pending}>
+									{pending ? "Salvando…" : event ? "Salvar" : "Criar evento"}
+								</Button>
+							</div>
 						</div>
 					</div>
 				</form>
@@ -1029,6 +1236,22 @@ function AgendaEventDetails({
 							<dd className="mt-0.5 font-semibold text-ink-strong">
 								{dia}, {timeInDay(event.starts_at)} às{" "}
 								{timeInDay(event.ends_at)}
+							</dd>
+						</div>
+
+						<div>
+							<dt className="text-[11px] font-bold text-ink-muted uppercase">
+								Tipo
+							</dt>
+							<dd
+								data-testid="agenda-details-kind"
+								className="mt-0.5 flex items-center gap-1.5 font-semibold text-ink-strong"
+							>
+								<AgendaKindIcon
+									kind={event.kind}
+									className="size-4 text-accent-500"
+								/>
+								{AGENDA_KIND_LABELS[normalizeAgendaKind(event.kind)]}
 							</dd>
 						</div>
 

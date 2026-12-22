@@ -160,6 +160,8 @@ export const AGENDA_EVENTS = [
 		description: "Apresentação da proposta",
 		location: "Escritório — Sala 3",
 		video_url: "https://meet.google.com/abc-defg-hij",
+		kind: "EVENTO",
+		reminder_interval_minutes: null,
 		starts_at: "2026-11-28T17:00:00.000Z",
 		ends_at: "2026-11-28T18:00:00.000Z",
 		owner: { id: "user-seller", name: "Ana Vendedora", color_hex: "#4f46e5" },

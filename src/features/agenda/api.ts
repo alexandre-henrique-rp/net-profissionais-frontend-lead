@@ -86,6 +86,47 @@ export const PRIORITY_LABELS: Record<AgendaPriority, string> = {
 	URGENTE: "Urgente",
 };
 
+/** Tipo do agendamento: define o ícone do card (não mexe na prioridade). */
+export type AgendaKind = "EVENTO" | "CONTATO" | "SUPORTE" | "LEMBRETE";
+
+export const AGENDA_KINDS: AgendaKind[] = [
+	"EVENTO",
+	"CONTATO",
+	"SUPORTE",
+	"LEMBRETE",
+];
+
+export const AGENDA_KIND_LABELS: Record<AgendaKind, string> = {
+	EVENTO: "Compromisso",
+	CONTATO: "Contato",
+	SUPORTE: "Suporte",
+	LEMBRETE: "Lembrete",
+};
+
+/** Tipo efetivo do evento: ausente ou desconhecido cai no calendário. */
+export function normalizeAgendaKind(
+	kind: string | null | undefined,
+): AgendaKind {
+	return kind === "CONTATO" || kind === "SUPORTE" || kind === "LEMBRETE"
+		? kind
+		: "EVENTO";
+}
+
+/** Intervalos aceitos do lembrete repetitivo até concluir (minutos). */
+export const AGENDA_REMINDER_INTERVALS = [5, 10, 15, 30];
+
+/** Intervalo inicial do lembrete repetitivo no modal (minutos). */
+export const DEFAULT_REMINDER_INTERVAL = 10;
+
+/** O evento tem lembrete repetitivo ativo (ligado e ainda não concluído). */
+export function hasActiveRepeatingReminder(
+	event: Pick<AgendaEvent, "reminder_interval_minutes" | "completed_at">,
+): boolean {
+	return (
+		event.reminder_interval_minutes != null && !isCompletedAgendaEvent(event)
+	);
+}
+
 /** Classes do card ativo por prioridade (fundo + borda + hover). */
 export const PRIORITY_CARD_CLASSES: Record<AgendaPriority, string> = {
 	NORMAL: "bg-surface border-line hover:border-line-strong",
@@ -146,6 +187,10 @@ export interface AgendaEvent {
 	video_url?: string | null;
 	/** Padrão `NORMAL`. */
 	priority: AgendaPriority;
+	/** Tipo do agendamento (ícone do card). Ausente = `EVENTO`. */
+	kind?: AgendaKind;
+	/** Lembrete repetitivo até concluir: intervalo em minutos; nulo/ausente = desligado. */
+	reminder_interval_minutes?: number | null;
 	/** ISO 8601 em UTC. */
 	starts_at: string;
 	ends_at: string;
@@ -214,6 +259,8 @@ export interface AgendaEventInput {
 	location?: string | null;
 	video_url?: string | null;
 	priority?: AgendaPriority;
+	kind?: AgendaKind;
+	reminder_interval_minutes?: number | null;
 	/** ISO 8601 em UTC. */
 	starts_at: string;
 	ends_at: string;

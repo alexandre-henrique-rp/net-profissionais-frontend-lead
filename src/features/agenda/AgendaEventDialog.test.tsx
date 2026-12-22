@@ -46,6 +46,10 @@ const EVENTO: AgendaEvent = {
 	tenant_lead_id: "tenant-lead-1",
 };
 
+function abrirAba(dialog: HTMLElement, nome: string) {
+	fireEvent.click(within(dialog).getByRole("tab", { name: nome }));
+}
+
 function renderDialog(
 	props: Partial<React.ComponentProps<typeof AgendaEventDialog>> = {},
 ) {
@@ -79,13 +83,14 @@ describe("Modal de evento da agenda", () => {
 
 		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
 
+		fireEvent.change(within(dialog).getByLabelText("Título"), {
+			target: { value: "Reunião de fechamento" },
+		});
+		abrirAba(dialog, "Detalhes");
 		expect(
 			await within(dialog).findByText(/Lead vinculado:/),
 		).toHaveTextContent("Solar Villa Comércio");
 
-		fireEvent.change(within(dialog).getByLabelText("Título"), {
-			target: { value: "Reunião de fechamento" },
-		});
 		fireEvent.click(
 			within(dialog).getByRole("button", { name: "Criar evento" }),
 		);
@@ -153,15 +158,16 @@ describe("Modal de evento da agenda", () => {
 		renderDialog();
 
 		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		fireEvent.change(within(dialog).getByLabelText("Título"), {
+			target: { value: "Reunião de alinhamento" },
+		});
+		abrirAba(dialog, "Detalhes");
 		const campoDescricao = within(dialog).getByLabelText(
 			"Descrição / Observações",
 		);
 		expect(campoDescricao).toHaveAttribute("maxLength", "500");
 		expect(within(dialog).getByText("0/500 caracteres")).toBeInTheDocument();
 
-		fireEvent.change(within(dialog).getByLabelText("Título"), {
-			target: { value: "Reunião de alinhamento" },
-		});
 		fireEvent.change(campoDescricao, {
 			target: { value: "x".repeat(501) },
 		});
@@ -239,6 +245,10 @@ describe("Modal de evento da agenda", () => {
 		renderDialog({ date: "2099-11-28" });
 
 		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+		fireEvent.change(within(dialog).getByLabelText("Título"), {
+			target: { value: "Reunião com o time" },
+		});
+		abrirAba(dialog, "Equipe");
 		const select = await within(dialog).findByRole("combobox", {
 			name: "Adicionar participante",
 		});
@@ -275,9 +285,6 @@ describe("Modal de evento da agenda", () => {
 			}),
 		).toBeInTheDocument();
 
-		fireEvent.change(within(dialog).getByLabelText("Título"), {
-			target: { value: "Reunião com o time" },
-		});
 		fireEvent.click(
 			within(dialog).getByRole("button", { name: "Criar evento" }),
 		);
@@ -302,6 +309,7 @@ describe("Modal de evento da agenda", () => {
 		renderDialog({ event: EVENTO });
 
 		const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+		abrirAba(dialog, "Equipe");
 		const lista = await within(dialog).findByRole("list", {
 			name: "Participantes selecionados",
 		});
@@ -337,12 +345,10 @@ describe("Modal de evento da agenda", () => {
 		renderDialog();
 
 		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
-		await within(dialog).findByRole("combobox", {
-			name: "Adicionar participante",
-		});
 		fireEvent.change(within(dialog).getByLabelText("Título"), {
 			target: { value: "Reunião por vídeo" },
 		});
+		abrirAba(dialog, "Detalhes");
 		fireEvent.change(within(dialog).getByLabelText("Endereço (opcional)"), {
 			target: { value: "Sala 3" },
 		});
@@ -921,6 +927,7 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Editar evento",
 			});
+			abrirAba(dialog, "Lembretes");
 			const toggle = await within(dialog).findByRole("checkbox", {
 				name: /Receber notificações deste evento/,
 			});
@@ -956,6 +963,7 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Editar evento",
 			});
+			abrirAba(dialog, "Lembretes");
 			const toggle = await within(dialog).findByRole("checkbox", {
 				name: /Notificar o cliente por e-mail/,
 			});
@@ -991,6 +999,7 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Editar evento",
 			});
+			abrirAba(dialog, "Lembretes");
 			const toggle = await within(dialog).findByRole("checkbox", {
 				name: /Notificar o cliente por e-mail/,
 			});
@@ -1018,6 +1027,7 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Editar evento",
 			});
+			abrirAba(dialog, "Lembretes");
 
 			expect(
 				await within(dialog).findByText(/Cliente sem e-mail/),
@@ -1039,6 +1049,10 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Novo evento",
 			});
+			fireEvent.change(within(dialog).getByLabelText("Título"), {
+				target: { value: "Reunião de fechamento" },
+			});
+			abrirAba(dialog, "Lembretes");
 			const toggle = await within(dialog).findByRole("checkbox", {
 				name: /Notificar o cliente por e-mail/,
 			});
@@ -1052,9 +1066,6 @@ describe("Modal de evento da agenda", () => {
 			).not.toBeInTheDocument();
 
 			fireEvent.click(toggle);
-			fireEvent.change(within(dialog).getByLabelText("Título"), {
-				target: { value: "Reunião de fechamento" },
-			});
 			fireEvent.click(
 				within(dialog).getByRole("button", { name: "Criar evento" }),
 			);
@@ -1076,6 +1087,7 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Editar evento",
 			});
+			abrirAba(dialog, "Lembretes");
 
 			await waitFor(() =>
 				expect(api.calls.some((call) => call.path === "/auth/me")).toBe(true),
@@ -1116,6 +1128,7 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Editar evento",
 			});
+			abrirAba(dialog, "Lembretes");
 
 			await waitFor(() => {
 				expect(
@@ -1127,6 +1140,376 @@ describe("Modal de evento da agenda", () => {
 					"Não foi possível carregar as notificações deste evento.",
 				),
 			).not.toBeInTheDocument();
+		});
+	});
+
+	describe("Tipo do agendamento no modal", () => {
+		it("@spec:AC-498 escolhe o tipo no modal e envia no payload", async () => {
+			const api = installApiMock({
+				"POST /agenda": () => ({
+					status: 201,
+					body: { success: true, data: { ...EVENTO, kind: "CONTATO" } },
+				}),
+			});
+			renderDialog({ date: "2099-11-28" });
+
+			const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+			fireEvent.change(within(dialog).getByLabelText("Título"), {
+				target: { value: "Ligar para cliente" },
+			});
+			fireEvent.click(within(dialog).getByRole("radio", { name: "Contato" }));
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Criar evento" }),
+			);
+
+			await waitFor(() => {
+				const criacao = api.calls.find(
+					(call) => call.method === "POST" && call.path === "/agenda",
+				);
+				expect(criacao?.body).toMatchObject({ kind: "CONTATO" });
+			});
+		});
+
+		it("@spec:AC-498 edição carrega o tipo atual e envia o novo", async () => {
+			const api = installApiMock({
+				"PATCH /agenda/:id": () => envelope({ ...EVENTO, kind: "SUPORTE" }),
+			});
+			renderDialog({ event: { ...EVENTO, kind: "LEMBRETE" } });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			expect(
+				within(dialog).getByRole("radio", { name: "Lembrete" }),
+			).toBeChecked();
+
+			fireEvent.click(within(dialog).getByRole("radio", { name: "Suporte" }));
+			fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+			await waitFor(() => {
+				const edicao = api.calls.find(
+					(call) => call.method === "PATCH" && call.path === "/agenda/evt-1",
+				);
+				expect(edicao?.body).toMatchObject({ kind: "SUPORTE" });
+			});
+		});
+
+		it("@spec:AC-498 detalhe em leitura mostra o tipo do evento", async () => {
+			installApiMock({
+				"GET /auth/me": () => envelope(meResponse(CAPTADOR_USER)),
+			});
+			renderDialog({
+				event: {
+					...EVENTO,
+					kind: "CONTATO",
+					starts_at: "2020-01-10T17:00:00.000Z",
+					ends_at: "2020-01-10T18:00:00.000Z",
+				},
+			});
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Reunião com Solar Villa",
+			});
+
+			expect(
+				within(dialog).getByTestId("agenda-details-kind"),
+			).toHaveTextContent("Contato");
+		});
+	});
+
+	describe("Lembrete repetitivo no modal", () => {
+		it("@spec:AC-509 liga a opção, escolhe o intervalo e envia no payload", async () => {
+			const api = installApiMock({
+				"POST /agenda": () => ({
+					status: 201,
+					body: { success: true, data: EVENTO },
+				}),
+			});
+			renderDialog({ date: "2099-11-28" });
+
+			const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+			fireEvent.change(within(dialog).getByLabelText("Título"), {
+				target: { value: "Ligar para cliente" },
+			});
+			abrirAba(dialog, "Lembretes");
+
+			const toggle = within(dialog).getByRole("checkbox", {
+				name: "Lembrar até concluir",
+			});
+			const intervalo = within(dialog).getByLabelText("Intervalo do lembrete");
+
+			expect(toggle).not.toBeChecked();
+			expect(intervalo).toBeDisabled();
+
+			fireEvent.click(toggle);
+			expect(intervalo).toBeEnabled();
+			fireEvent.change(intervalo, { target: { value: "15" } });
+
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Criar evento" }),
+			);
+
+			await waitFor(() => {
+				const criacao = api.calls.find(
+					(call) => call.method === "POST" && call.path === "/agenda",
+				);
+				expect(criacao?.body).toMatchObject({ reminder_interval_minutes: 15 });
+			});
+		});
+
+		it("@spec:AC-509 desligado envia null e a edição carrega o valor atual", async () => {
+			const api = installApiMock({
+				"PATCH /agenda/:id": () => envelope(EVENTO),
+			});
+			renderDialog({
+				event: { ...EVENTO, reminder_interval_minutes: 30 },
+			});
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			abrirAba(dialog, "Lembretes");
+
+			const toggle = within(dialog).getByRole("checkbox", {
+				name: "Lembrar até concluir",
+			});
+			expect(toggle).toBeChecked();
+			expect(
+				within(dialog).getByLabelText("Intervalo do lembrete"),
+			).toHaveValue("30");
+
+			fireEvent.click(toggle);
+			fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+
+			await waitFor(() => {
+				const edicao = api.calls.find(
+					(call) => call.method === "PATCH" && call.path === "/agenda/evt-1",
+				);
+				expect(edicao?.body).toMatchObject({ reminder_interval_minutes: null });
+			});
+		});
+	});
+
+	describe("Modal de agendamento em abas", () => {
+		it("@spec:AC-511 mostra as abas com Agendamento selecionada e os campos agrupados", async () => {
+			installApiMock();
+			renderDialog({ date: "2099-11-28" });
+
+			const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+			const abas = within(dialog).getAllByRole("tab");
+
+			expect(abas.map((aba) => aba.textContent)).toEqual([
+				"Agendamento",
+				"Detalhes",
+				"Equipe",
+				"Lembretes",
+			]);
+			expect(
+				within(dialog).getByRole("tab", { name: "Agendamento" }),
+			).toHaveAttribute("aria-selected", "true");
+			expect(
+				within(dialog).getByRole("tabpanel", { name: "Agendamento" }),
+			).toBeInTheDocument();
+
+			const painel = within(dialog).getByRole("tabpanel", {
+				name: "Agendamento",
+			});
+			expect(within(painel).getByLabelText("Título")).toBeInTheDocument();
+			expect(within(painel).getByLabelText("Data")).toBeInTheDocument();
+			expect(within(painel).getByLabelText(/^Início/)).toBeInTheDocument();
+			expect(within(painel).getByLabelText("Término")).toBeInTheDocument();
+			expect(
+				within(painel).getByRole("radio", { name: "Normal" }),
+			).toBeInTheDocument();
+			expect(
+				within(painel).getByRole("radio", { name: "Compromisso" }),
+			).toBeInTheDocument();
+
+			abrirAba(dialog, "Detalhes");
+			const painelDetalhes = within(dialog).getByRole("tabpanel", {
+				name: "Detalhes",
+			});
+			expect(
+				within(painelDetalhes).getByLabelText("Descrição / Observações"),
+			).toBeInTheDocument();
+			expect(
+				within(painelDetalhes).getByLabelText("Endereço (opcional)"),
+			).toBeInTheDocument();
+			expect(
+				within(painelDetalhes).getByLabelText("Link de vídeo (opcional)"),
+			).toBeInTheDocument();
+
+			abrirAba(dialog, "Equipe");
+			const painelEquipe = within(dialog).getByRole("tabpanel", {
+				name: "Equipe",
+			});
+			expect(
+				await within(painelEquipe).findByRole("combobox", {
+					name: "Adicionar participante",
+				}),
+			).toBeInTheDocument();
+
+			abrirAba(dialog, "Lembretes");
+			const painelLembretes = within(dialog).getByRole("tabpanel", {
+				name: "Lembretes",
+			});
+			expect(
+				within(painelLembretes).getByRole("checkbox", {
+					name: "Lembrar até concluir",
+				}),
+			).toBeInTheDocument();
+		});
+
+		it("@spec:AC-512 agenda pessoal não mostra a aba Equipe", async () => {
+			installApiMock();
+			renderDialog({ date: "2099-11-28", scope: "PERSONAL" });
+
+			const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+
+			expect(
+				within(dialog).getByRole("tab", { name: "Agendamento" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("tab", { name: "Detalhes" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("tab", { name: "Lembretes" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).queryByRole("tab", { name: "Equipe" }),
+			).not.toBeInTheDocument();
+		});
+
+		it("@spec:AC-513 erro de validação leva à aba do campo", async () => {
+			installApiMock();
+			renderDialog({ date: "2099-11-28" });
+
+			const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+
+			abrirAba(dialog, "Lembretes");
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Criar evento" }),
+			);
+
+			expect(
+				within(dialog).getByRole("tab", { name: "Agendamento" }),
+			).toHaveAttribute("aria-selected", "true");
+			expect(
+				within(dialog).getByText("Dê um título para o evento."),
+			).toBeInTheDocument();
+
+			fireEvent.change(within(dialog).getByLabelText("Título"), {
+				target: { value: "Reunião remota" },
+			});
+			abrirAba(dialog, "Detalhes");
+			fireEvent.change(
+				within(dialog).getByLabelText("Link de vídeo (opcional)"),
+				{
+					target: { value: "meet.google.com/sem-protocolo" },
+				},
+			);
+			abrirAba(dialog, "Lembretes");
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Criar evento" }),
+			);
+
+			expect(
+				within(dialog).getByRole("tab", { name: "Detalhes" }),
+			).toHaveAttribute("aria-selected", "true");
+			expect(
+				within(dialog).getByText(
+					"Informe um link de vídeo completo, começando com http:// ou https://.",
+				),
+			).toBeInTheDocument();
+		});
+
+		it("@spec:AC-514 trocar de aba preserva os valores e envia tudo no payload", async () => {
+			const api = installApiMock({
+				"POST /agenda": () => ({
+					status: 201,
+					body: { success: true, data: EVENTO },
+				}),
+			});
+			renderDialog({ date: "2099-11-28" });
+
+			const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+
+			fireEvent.change(within(dialog).getByLabelText("Título"), {
+				target: { value: "Planejamento trimestral" },
+			});
+			abrirAba(dialog, "Detalhes");
+			fireEvent.change(
+				within(dialog).getByLabelText("Descrição / Observações"),
+				{ target: { value: "Revisar metas do trimestre." } },
+			);
+			fireEvent.change(within(dialog).getByLabelText("Endereço (opcional)"), {
+				target: { value: "Sala 4" },
+			});
+
+			abrirAba(dialog, "Equipe");
+			const select = await within(dialog).findByRole("combobox", {
+				name: "Adicionar participante",
+			});
+			fireEvent.change(select, { target: { value: "user-admin" } });
+
+			abrirAba(dialog, "Lembretes");
+			fireEvent.click(
+				within(dialog).getByRole("checkbox", { name: "Lembrar até concluir" }),
+			);
+			fireEvent.change(within(dialog).getByLabelText("Intervalo do lembrete"), {
+				target: { value: "5" },
+			});
+
+			abrirAba(dialog, "Agendamento");
+			expect(within(dialog).getByLabelText("Título")).toHaveValue(
+				"Planejamento trimestral",
+			);
+			fireEvent.click(
+				within(dialog).getByRole("button", { name: "Criar evento" }),
+			);
+
+			await waitFor(() => {
+				const criacao = api.calls.find(
+					(call) => call.method === "POST" && call.path === "/agenda",
+				);
+				expect(criacao?.body).toMatchObject({
+					title: "Planejamento trimestral",
+					description: "Revisar metas do trimestre.",
+					location: "Sala 4",
+					participant_ids: ["user-admin"],
+					kind: "EVENTO",
+					reminder_interval_minutes: 5,
+				});
+			});
+		});
+
+		it("@spec:AC-515 mantém extras fora do formulário e o rodapé visível na edição", async () => {
+			installApiMock();
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			const subtarefas = await within(dialog).findByRole("heading", {
+				name: "Subtarefas",
+			});
+
+			expect(subtarefas.closest("form")).toBeNull();
+			expect(
+				within(dialog).getByRole("heading", { name: "Comentários" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("heading", { name: "Arquivos anexados" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("button", { name: "Excluir evento" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("button", { name: "Cancelar" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("button", { name: "Salvar" }),
+			).toBeInTheDocument();
 		});
 	});
 });

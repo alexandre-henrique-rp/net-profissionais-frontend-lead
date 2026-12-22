@@ -6,15 +6,18 @@ import {
 	formatDayHeading,
 	ordenarEventosDoDia,
 } from "./AgendaGrid";
+import { AgendaKindIcon } from "./AgendaKindIcon";
 import {
 	AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
 	AGENDA_MONTH_TITLE_MAX_CHARS,
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	formatEventParticipants,
+	hasActiveRepeatingReminder,
 	INACTIVE_CARD_CLASSES,
 	isCompletedAgendaEvent,
 	lastDayOfMonth,
+	normalizeAgendaKind,
 	PRIORITY_CARD_CLASSES,
 	priorityInk,
 	timeInDay,
@@ -326,6 +329,8 @@ export function AgendaMonth({
 												descricaoCompleta,
 												AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
 											);
+											const kind = normalizeAgendaKind(event.kind);
+											const lembreteAtivo = hasActiveRepeatingReminder(event);
 
 											return (
 												<button
@@ -334,6 +339,8 @@ export function AgendaMonth({
 													data-past={encerrado}
 													data-completed={concluido}
 													data-inactive={desativado}
+													data-kind={kind}
+													data-reminder={lembreteAtivo ? "true" : undefined}
 													draggable={Boolean(onEventDrop) && !concluido}
 													onDragStart={(drag) => {
 														drag.dataTransfer.setData(DRAG_MIME, event.id);
@@ -349,6 +356,16 @@ export function AgendaMonth({
 												>
 													<span className="flex w-full min-w-0 items-center justify-between gap-1">
 														<span className="flex min-w-0 items-center gap-1">
+															<AgendaKindIcon
+																kind={kind}
+																className={`size-3 ${
+																	tinta
+																		? tinta.muted
+																		: desativado
+																			? "text-ink-muted"
+																			: "text-accent-500"
+																}`}
+															/>
 															<span
 																aria-hidden="true"
 																className="size-1.5 shrink-0 rounded-full"
@@ -364,6 +381,15 @@ export function AgendaMonth({
 																{horario}
 															</span>
 														</span>
+														{lembreteAtivo ? (
+															<span
+																title="Lembrete repetitivo ativo"
+																data-testid="agenda-reminder-marker"
+																className="shrink-0 text-[10px] leading-none text-warning-500"
+															>
+																⟳
+															</span>
+														) : null}
 														{concluido ? (
 															<span
 																title="Concluído"

@@ -986,3 +986,140 @@ describe("AgendaGrid e AgendaMonth — modo celular sem zoom (iOS / mobile)", ()
 		).toHaveTextContent("Adicionar agendamento");
 	});
 });
+
+describe("Ícone de tipo e lembrete repetitivo no card", () => {
+	it("@spec:AC-497 as visões Dia/Semana e Mês exibem o ícone do tipo", () => {
+		const contato: AgendaEventWithDay = {
+			...evento(
+				"contato",
+				"2099-11-28T17:00:00.000Z",
+				"2099-11-28T18:00:00.000Z",
+			),
+			title: "Ligar para cliente",
+			kind: "CONTATO",
+		};
+		const suporte: AgendaEventWithDay = {
+			...evento(
+				"suporte",
+				"2099-11-28T18:00:00.000Z",
+				"2099-11-28T19:00:00.000Z",
+			),
+			title: "Chamado de suporte",
+			kind: "SUPORTE",
+		};
+		const padrao: AgendaEventWithDay = {
+			...evento(
+				"padrao",
+				"2099-11-28T19:00:00.000Z",
+				"2099-11-28T20:00:00.000Z",
+			),
+			title: "Reunião comum",
+		};
+
+		const gradeRender = grade([contato, suporte, padrao]);
+		const cardContato = screen
+			.getByText("Ligar para cliente")
+			.closest("button");
+		expect(cardContato).toHaveAttribute("data-kind", "CONTATO");
+		expect(
+			within(cardContato as HTMLElement).getByRole("img", { name: "Contato" }),
+		).toBeInTheDocument();
+		const cardSuporte = screen
+			.getByText("Chamado de suporte")
+			.closest("button");
+		expect(cardSuporte).toHaveAttribute("data-kind", "SUPORTE");
+		expect(
+			within(cardSuporte as HTMLElement).getByRole("img", { name: "Suporte" }),
+		).toBeInTheDocument();
+		const cardPadrao = screen.getByText("Reunião comum").closest("button");
+		expect(cardPadrao).toHaveAttribute("data-kind", "EVENTO");
+		expect(
+			within(cardPadrao as HTMLElement).getByRole("img", {
+				name: "Compromisso",
+			}),
+		).toBeInTheDocument();
+		gradeRender.unmount();
+
+		const mesRender = render(
+			<AgendaMonth
+				monthStart="2026-11-01"
+				selectedDate="2026-11-28"
+				events={[contato, suporte, padrao]}
+			/>,
+		);
+		const cardMesContato = screen
+			.getByText("Ligar para cliente")
+			.closest("button");
+		expect(cardMesContato).toHaveAttribute("data-kind", "CONTATO");
+		expect(
+			within(cardMesContato as HTMLElement).getByRole("img", {
+				name: "Contato",
+			}),
+		).toBeInTheDocument();
+		const cardMesPadrao = screen.getByText("Reunião comum").closest("button");
+		expect(cardMesPadrao).toHaveAttribute("data-kind", "EVENTO");
+		mesRender.unmount();
+	});
+
+	it("@spec:AC-510 card mostra o marcador de lembrete ativo só quando não concluído", () => {
+		const ativo: AgendaEventWithDay = {
+			...evento(
+				"ativo",
+				"2099-11-28T17:00:00.000Z",
+				"2099-11-28T18:00:00.000Z",
+			),
+			title: "Lembrete ativo",
+			kind: "LEMBRETE",
+			reminder_interval_minutes: 10,
+		};
+		const concluido: AgendaEventWithDay = {
+			...evento(
+				"concluido",
+				"2099-11-28T18:00:00.000Z",
+				"2099-11-28T19:00:00.000Z",
+			),
+			title: "Lembrete concluído",
+			kind: "LEMBRETE",
+			reminder_interval_minutes: 10,
+			completed_at: "2099-11-28T18:05:00.000Z",
+		};
+		const semLembrete: AgendaEventWithDay = {
+			...evento("sem", "2099-11-28T19:00:00.000Z", "2099-11-28T20:00:00.000Z"),
+			title: "Sem lembrete",
+		};
+
+		const gradeRender = grade([ativo, concluido, semLembrete]);
+		const cardAtivo = screen.getByText("Lembrete ativo").closest("button");
+		expect(cardAtivo).toHaveAttribute("data-reminder", "true");
+		expect(
+			within(cardAtivo as HTMLElement).getByTestId("agenda-reminder-marker"),
+		).toBeInTheDocument();
+		const cardConcluido = screen
+			.getByText("Lembrete concluído")
+			.closest("button");
+		expect(cardConcluido).not.toHaveAttribute("data-reminder");
+		expect(
+			within(cardConcluido as HTMLElement).queryByTestId(
+				"agenda-reminder-marker",
+			),
+		).not.toBeInTheDocument();
+		const cardSem = screen.getByText("Sem lembrete").closest("button");
+		expect(cardSem).not.toHaveAttribute("data-reminder");
+		gradeRender.unmount();
+
+		const mesRender = render(
+			<AgendaMonth
+				monthStart="2026-11-01"
+				selectedDate="2026-11-28"
+				events={[ativo, concluido, semLembrete]}
+			/>,
+		);
+		expect(
+			screen.getByText("Lembrete ativo").closest("button"),
+		).toHaveAttribute("data-reminder", "true");
+		expect(
+			screen.getByText("Lembrete concluído").closest("button"),
+		).not.toHaveAttribute("data-reminder");
+		mesRender.unmount();
+	});
+});

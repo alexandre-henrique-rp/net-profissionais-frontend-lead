@@ -431,6 +431,7 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 		);
 
 		const dialog = await screen.findByRole("dialog", { name: "Editar evento" });
+		fireEvent.click(within(dialog).getByRole("tab", { name: "Detalhes" }));
 
 		await waitFor(() => {
 			expect(within(dialog).getByLabelText("Endereço (opcional)")).toHaveValue(
