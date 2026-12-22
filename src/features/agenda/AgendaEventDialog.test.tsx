@@ -1490,6 +1490,7 @@ describe("Modal de evento da agenda", () => {
 			const dialog = await screen.findByRole("dialog", {
 				name: "Editar evento",
 			});
+			abrirAba(dialog, "Detalhes");
 			const subtarefas = await within(dialog).findByRole("heading", {
 				name: "Subtarefas",
 			});
@@ -1510,6 +1511,34 @@ describe("Modal de evento da agenda", () => {
 			expect(
 				within(dialog).getByRole("button", { name: "Salvar" }),
 			).toBeInTheDocument();
+		});
+
+		it("@spec:AC-516 concentra extras na aba Detalhes antes do rodapé", async () => {
+			installApiMock();
+			renderDialog({ event: EVENTO });
+
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+			expect(
+				within(dialog).queryByRole("heading", { name: "Subtarefas" }),
+			).not.toBeInTheDocument();
+
+			abrirAba(dialog, "Lembretes");
+			expect(
+				within(dialog).queryByRole("heading", { name: "Subtarefas" }),
+			).not.toBeInTheDocument();
+
+			abrirAba(dialog, "Detalhes");
+			const subtarefas = await within(dialog).findByRole("heading", {
+				name: "Subtarefas",
+			});
+			const salvar = within(dialog).getByRole("button", { name: "Salvar" });
+
+			expect(
+				subtarefas.compareDocumentPosition(salvar) &
+					Node.DOCUMENT_POSITION_FOLLOWING,
+			).toBeTruthy();
 		});
 	});
 });

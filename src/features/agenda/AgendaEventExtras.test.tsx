@@ -322,6 +322,7 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 		fireEvent.change(within(dialog).getByLabelText("Título"), {
 			target: { value: "Apresentação final" },
 		});
+		fireEvent.click(within(dialog).getByRole("tab", { name: "Detalhes" }));
 
 		fireEvent.change(within(dialog).getByLabelText("Nova subtarefa inicial"), {
 			target: { value: "Preparar apresentação" },
