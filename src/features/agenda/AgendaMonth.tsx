@@ -358,7 +358,7 @@ export function AgendaMonth({
 														<span className="flex min-w-0 items-center gap-1">
 															<AgendaKindIcon
 																kind={kind}
-																className={`size-3 ${
+																className={`${
 																	tinta
 																		? tinta.muted
 																		: desativado

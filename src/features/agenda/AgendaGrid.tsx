@@ -175,8 +175,8 @@ export function AgendaEventCard({
 							tinta
 								? tinta.muted
 								: desativado
-									? "size-3.5 text-ink-muted"
-									: "size-3.5 text-accent-500"
+									? "text-ink-muted"
+									: "text-accent-500"
 						}
 					/>
 					<span

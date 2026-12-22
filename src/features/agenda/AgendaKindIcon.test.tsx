@@ -33,4 +33,15 @@ describe("AgendaKindIcon", () => {
 		const icone = screen.getByRole("img", { name: "Compromisso" });
 		expect(icone).toHaveAttribute("data-kind", "EVENTO");
 	});
+
+	it("@spec:AC-499 mantém tamanho padronizado mesmo com classe de cor", () => {
+		render(<AgendaKindIcon kind="CONTATO" className="text-urgent-ink-muted" />);
+
+		const icone = screen.getByRole("img", { name: "Contato" });
+		expect(icone).toHaveClass("size-3.5");
+		expect(icone).toHaveClass("text-urgent-ink-muted");
+		expect(icone).toHaveStyle({ width: "14px", height: "14px" });
+		expect(icone.querySelector("svg")).toHaveAttribute("width", "14");
+		expect(icone.querySelector("svg")).toHaveAttribute("height", "14");
+	});
 });
