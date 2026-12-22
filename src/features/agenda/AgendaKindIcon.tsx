@@ -4,8 +4,8 @@ import {
 	normalizeAgendaKind,
 } from "./api";
 
-/** Tamanho único dos ícones de tipo na agenda (14px). */
-const TAMANHO_ICONE = 14;
+/** Tamanho único dos ícones de tipo na agenda (28px). */
+const TAMANHO_ICONE = 28;
 
 /** SVG de cada tipo de agendamento (calendário, telefone, headset, sino). */
 function KindSvg({ kind }: { kind: AgendaKind }) {
@@ -144,7 +144,7 @@ export function AgendaKindIcon({ kind, className }: AgendaKindIconProps) {
 			aria-label={rotulo}
 			title={rotulo}
 			data-kind={efetivo}
-			className={`inline-flex size-3.5 shrink-0 items-center justify-center ${classes}`}
+			className={`inline-flex size-7 shrink-0 items-center justify-center ${classes}`}
 			style={{ width: TAMANHO_ICONE, height: TAMANHO_ICONE }}
 		>
 			<KindSvg kind={efetivo} />

@@ -38,10 +38,10 @@ describe("AgendaKindIcon", () => {
 		render(<AgendaKindIcon kind="CONTATO" className="text-urgent-ink-muted" />);
 
 		const icone = screen.getByRole("img", { name: "Contato" });
-		expect(icone).toHaveClass("size-3.5");
+		expect(icone).toHaveClass("size-7");
 		expect(icone).toHaveClass("text-urgent-ink-muted");
-		expect(icone).toHaveStyle({ width: "14px", height: "14px" });
-		expect(icone.querySelector("svg")).toHaveAttribute("width", "14");
-		expect(icone.querySelector("svg")).toHaveAttribute("height", "14");
+		expect(icone).toHaveStyle({ width: "28px", height: "28px" });
+		expect(icone.querySelector("svg")).toHaveAttribute("width", "28");
+		expect(icone.querySelector("svg")).toHaveAttribute("height", "28");
 	});
 });
