@@ -164,6 +164,13 @@ export function isCompletedAgendaEvent(
 	return Boolean(event.completed_at);
 }
 
+/** Quantidade de agendamentos ainda em aberto (não concluídos). */
+export function countOpenAgendaEvents(
+	events: Pick<AgendaEvent, "completed_at">[],
+): number {
+	return events.filter((event) => !isCompletedAgendaEvent(event)).length;
+}
+
 export interface AgendaPerson {
 	id: string;
 	name: string;

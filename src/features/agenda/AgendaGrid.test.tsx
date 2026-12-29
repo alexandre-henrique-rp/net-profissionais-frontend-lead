@@ -12,6 +12,7 @@ import {
 	AGENDA_CARD_TITLE_MAX_CHARS,
 	AGENDA_MONTH_DESCRIPTION_MAX_CHARS,
 	AGENDA_MONTH_TITLE_MAX_CHARS,
+	countOpenAgendaEvents,
 	truncateCardText,
 } from "./api";
 
@@ -1120,6 +1121,57 @@ describe("Ícone de tipo e lembrete repetitivo no card", () => {
 		expect(
 			screen.getByText("Lembrete concluído").closest("button"),
 		).not.toHaveAttribute("data-reminder");
+		mesRender.unmount();
+	});
+});
+
+describe("Contagem de agendamentos em aberto no web", () => {
+	it("conta apenas eventos não concluídos", () => {
+		expect(
+			countOpenAgendaEvents([
+				{ completed_at: null },
+				{ completed_at: "2026-11-28T10:00:00.000Z" },
+				{ completed_at: undefined },
+			]),
+		).toBe(2);
+	});
+
+	it("exibe contagem em aberto no cabeçalho do dia no desktop (Semana e Mês)", () => {
+		mockMobileViewport(false);
+		const aberto1 = evento(
+			"ab1",
+			"2099-11-28T13:00:00.000Z",
+			"2099-11-28T14:00:00.000Z",
+		);
+		const aberto2 = evento(
+			"ab2",
+			"2099-11-28T15:00:00.000Z",
+			"2099-11-28T16:00:00.000Z",
+		);
+		const concluido: AgendaEventWithDay = {
+			...evento("ok1", "2099-11-28T17:00:00.000Z", "2099-11-28T18:00:00.000Z"),
+			completed_at: "2099-11-28T18:00:00.000Z",
+		};
+
+		const gradeRender = grade([aberto1, aberto2, concluido]);
+		expect(
+			screen.getByTestId("agenda-day-open-count-2026-11-28"),
+		).toHaveTextContent("2 em aberto");
+		expect(
+			screen.queryByTestId("agenda-day-open-count-2026-11-27"),
+		).not.toBeInTheDocument();
+		gradeRender.unmount();
+
+		const mesRender = render(
+			<AgendaMonth
+				monthStart="2026-11-01"
+				selectedDate="2026-11-28"
+				events={[aberto1, aberto2, concluido]}
+			/>,
+		);
+		expect(
+			screen.getByTestId("agenda-month-open-count-2026-11-28"),
+		).toHaveTextContent("2 em aberto");
 		mesRender.unmount();
 	});
 });

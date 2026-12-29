@@ -12,6 +12,7 @@ import {
 	AGENDA_MONTH_TITLE_MAX_CHARS,
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
+	countOpenAgendaEvents,
 	formatEventParticipants,
 	hasActiveRepeatingReminder,
 	INACTIVE_CARD_CLASSES,
@@ -120,6 +121,7 @@ export function AgendaMonth({
 		const doDia = ordenarEventosDoDia(
 			events.filter((event) => event.day === diaSelecionado),
 		);
+		const abertosNoDia = countOpenAgendaEvents(doDia);
 
 		return (
 			<section
@@ -210,8 +212,8 @@ export function AgendaMonth({
 							{formatDayHeading(diaSelecionado)}
 						</span>
 						<span className="text-[11px] font-semibold text-ink-muted">
-							{doDia.length}{" "}
-							{doDia.length === 1 ? "agendamento" : "agendamentos"}
+							{abertosNoDia} em aberto
+							{doDia.length !== abertosNoDia ? ` · ${doDia.length} total` : ""}
 						</span>
 					</div>
 
@@ -277,6 +279,7 @@ export function AgendaMonth({
 						const doDia = dia
 							? ordenarEventosDoDia(events.filter((event) => event.day === dia))
 							: [];
+						const abertosNoDia = dia ? countOpenAgendaEvents(doDia) : 0;
 
 						return (
 							// biome-ignore lint/a11y/noStaticElementInteractions: alvo de soltar do arrastar-e-soltar; o reagendamento por teclado é o botão "Reagendar" do evento
@@ -301,7 +304,7 @@ export function AgendaMonth({
 							>
 								{dia ? (
 									<>
-										<p className="mb-1">
+										<div className="mb-1 flex items-center justify-between gap-1">
 											<span
 												className={`inline-flex size-6 items-center justify-center rounded-md text-[12px] font-bold ${
 													dia === hoje
@@ -311,7 +314,16 @@ export function AgendaMonth({
 											>
 												{Number(dia.slice(-2))}
 											</span>
-										</p>
+											{abertosNoDia > 0 ? (
+												<span
+													data-testid={`agenda-month-open-count-${dia}`}
+													title={`${abertosNoDia} ${abertosNoDia === 1 ? "agendamento em aberto" : "agendamentos em aberto"}`}
+													className="inline-flex shrink-0 items-center rounded-full bg-accent-50 px-1.5 py-0.5 text-[10px] font-bold leading-none text-accent-500"
+												>
+													{abertosNoDia} em aberto
+												</span>
+											) : null}
+										</div>
 										{doDia.slice(0, EVENTOS_POR_CELULA).map((event) => {
 											const encerrado = isPastAgendaEvent(event, agora);
 											const concluido = isCompletedAgendaEvent(event);

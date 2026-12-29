@@ -4,6 +4,7 @@ import {
 	AGENDA_CARD_DESCRIPTION_MAX_CHARS,
 	AGENDA_CARD_TITLE_MAX_CHARS,
 	type AgendaEvent,
+	countOpenAgendaEvents,
 	formatEventParticipants,
 	hasActiveRepeatingReminder,
 	INACTIVE_CARD_CLASSES,
@@ -323,6 +324,7 @@ export function AgendaGrid({
 		const doDia = ordenarEventosDoDia(
 			events.filter((event) => event.day === diaAtivo),
 		);
+		const abertosNoDia = countOpenAgendaEvents(doDia);
 
 		return (
 			<section
@@ -383,8 +385,8 @@ export function AgendaGrid({
 							{formatDayHeading(diaAtivo)}
 						</span>
 						<span className="text-[11px] font-semibold text-ink-muted">
-							{doDia.length}{" "}
-							{doDia.length === 1 ? "agendamento" : "agendamentos"}
+							{abertosNoDia} em aberto
+							{doDia.length !== abertosNoDia ? ` · ${doDia.length} total` : ""}
 						</span>
 					</div>
 
@@ -452,6 +454,9 @@ export function AgendaGrid({
 					{days.map((day) => {
 						const { semana, numero } = partesDoDia(day);
 						const selecionado = day === selectedDate;
+						const abertosNoDia = countOpenAgendaEvents(
+							events.filter((event) => event.day === day),
+						);
 
 						return (
 							<button
@@ -465,15 +470,26 @@ export function AgendaGrid({
 								<span className="text-[11px] font-semibold capitalize text-ink-muted">
 									{semana}
 								</span>
-								<span
-									className={`inline-flex size-8 items-center justify-center rounded-lg text-lg leading-none font-bold ${
-										selecionado
-											? "bg-primary-500 text-white shadow-xs"
-											: "text-ink-strong"
-									}`}
-								>
-									{numero}
-								</span>
+								<div className="flex w-full items-center justify-between gap-2">
+									<span
+										className={`inline-flex size-8 items-center justify-center rounded-lg text-lg leading-none font-bold ${
+											selecionado
+												? "bg-primary-500 text-white shadow-xs"
+												: "text-ink-strong"
+										}`}
+									>
+										{numero}
+									</span>
+									{abertosNoDia > 0 ? (
+										<span
+											data-testid={`agenda-day-open-count-${day}`}
+											title={`${abertosNoDia} ${abertosNoDia === 1 ? "agendamento em aberto" : "agendamentos em aberto"}`}
+											className="inline-flex shrink-0 items-center rounded-full bg-accent-50 px-2 py-0.5 text-[10px] font-bold text-accent-500"
+										>
+											{abertosNoDia} em aberto
+										</span>
+									) : null}
+								</div>
 							</button>
 						);
 					})}

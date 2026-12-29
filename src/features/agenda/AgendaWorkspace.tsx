@@ -13,6 +13,7 @@ import {
 	type AgendaScope,
 	addDays,
 	addMonths,
+	countOpenAgendaEvents,
 	dayKey,
 	startOfWeek,
 	useAgendaEvents,
@@ -193,6 +194,7 @@ export function AgendaWorkspace({
 		view === "mes"
 			? eventsComDia
 			: eventsComDia.filter((event) => dias.includes(event.day));
+	const openCount = countOpenAgendaEvents(visiveis);
 
 	function trocarVista(proxima: "mes" | "semana" | "dia") {
 		onNavigateSearch({
@@ -337,6 +339,15 @@ export function AgendaWorkspace({
 							</span>
 						) : null}
 					</span>
+					{events.isSuccess ? (
+						<span
+							data-testid="agenda-open-count"
+							title={`${openCount} ${openCount === 1 ? "agendamento em aberto" : "agendamentos em aberto"}`}
+							className="inline-flex shrink-0 items-center justify-center rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-bold text-accent-500"
+						>
+							{openCount} em aberto
+						</span>
+					) : null}
 				</div>
 
 				{readOnly ? null : (

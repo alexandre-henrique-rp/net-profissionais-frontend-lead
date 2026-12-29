@@ -379,4 +379,31 @@ describe("agenda compartilhada", () => {
 			).toBe(true),
 		);
 	});
+
+	it("exibe o contador de agendamentos em aberto na barra de ferramentas", async () => {
+		installApiMock({
+			"GET /agenda": () =>
+				envelope([
+					{
+						...AGENDA_EVENTS[0],
+						id: "evt-aberto",
+						starts_at: "2027-03-10T13:00:00.000Z",
+						ends_at: "2027-03-10T14:00:00.000Z",
+						completed_at: null,
+					},
+					{
+						...AGENDA_EVENTS[0],
+						id: "evt-concluido",
+						starts_at: "2027-03-10T16:00:00.000Z",
+						ends_at: "2027-03-10T17:00:00.000Z",
+						completed_at: "2027-03-10T17:00:00.000Z",
+					},
+				]),
+		});
+		renderRoute("/agenda?view=dia&date=2027-03-10");
+
+		expect(await screen.findByTestId("agenda-open-count")).toHaveTextContent(
+			"1 em aberto",
+		);
+	});
 });
