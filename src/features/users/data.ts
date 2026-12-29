@@ -26,6 +26,7 @@ export interface User {
 	inviteExpiresAt: string | null;
 	lastLoginAt: string | null;
 	createdAt: string;
+	avatarUrl?: string | null;
 }
 
 /** Colaborador no formato da tabela. */
@@ -38,6 +39,7 @@ export interface Usuario {
 	status: StatusUsuario;
 	statusApi: UserStatus;
 	data: string;
+	avatarUrl: string | null;
 }
 
 /** Tradução da situação da API para o rótulo da tela. */
@@ -84,6 +86,7 @@ export function toUsuario(user: User): Usuario {
 		status: STATUS_LABEL[user.status],
 		statusApi: user.status,
 		data: formatDate(user.createdAt),
+		avatarUrl: user.avatarUrl ?? null,
 	};
 }
 

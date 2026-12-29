@@ -262,6 +262,7 @@ function UsuariosPage() {
 					<div className="flex min-w-0 items-center gap-3 sm:min-w-[220px]">
 						<Avatar
 							name={user.nome}
+							src={user.avatarUrl}
 							tone={
 								user.subfuncao === "ADMIN"
 									? "brand"

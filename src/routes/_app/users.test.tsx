@@ -711,4 +711,25 @@ describe("gestão de usuários", () => {
 			}),
 		).toBeDisabled();
 	});
+
+	it("exibe a foto de avatar quando GET /users devolve avatarUrl", async () => {
+		const items = USERS_PAGE.items.map((item) =>
+			item.id === "user-admin"
+				? { ...item, avatarUrl: "/users/user-admin/avatar?v=123" }
+				: item,
+		);
+		installApiMock({
+			"GET /users": () => pageOf(items),
+		});
+
+		renderRoute("/users");
+
+		const table = await screen.findByRole("table");
+		await waitFor(() => {
+			const img = table.querySelector(
+				'img[src*="/users/user-admin/avatar?v=123"]',
+			);
+			expect(img).not.toBeNull();
+		});
+	});
 });
