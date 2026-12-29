@@ -1156,7 +1156,7 @@ describe("Contagem de agendamentos em aberto no web", () => {
 		const gradeRender = grade([aberto1, aberto2, concluido]);
 		expect(
 			screen.getByTestId("agenda-day-open-count-2026-11-28"),
-		).toHaveTextContent("2 em aberto");
+		).toHaveTextContent("2 em aberto · 3 total");
 		expect(
 			screen.queryByTestId("agenda-day-open-count-2026-11-27"),
 		).not.toBeInTheDocument();
@@ -1171,7 +1171,70 @@ describe("Contagem de agendamentos em aberto no web", () => {
 		);
 		expect(
 			screen.getByTestId("agenda-month-open-count-2026-11-28"),
+		).toHaveTextContent("2 em aberto · 3 total");
+		mesRender.unmount();
+	});
+
+	it("exibe 0 em aberto · Y total quando todos concluídos e omite total quando todos em aberto", () => {
+		mockMobileViewport(false);
+		const apenasConcluido: AgendaEventWithDay = {
+			...evento(
+				"done-only",
+				"2099-11-27T13:00:00.000Z",
+				"2099-11-27T14:00:00.000Z",
+			),
+			day: "2099-11-27",
+			completed_at: "2099-11-27T14:00:00.000Z",
+		};
+		const abertoA: AgendaEventWithDay = {
+			...evento("a1", "2099-11-28T13:00:00.000Z", "2099-11-28T14:00:00.000Z"),
+			day: "2099-11-28",
+		};
+		const abertoB: AgendaEventWithDay = {
+			...evento("a2", "2099-11-28T15:00:00.000Z", "2099-11-28T16:00:00.000Z"),
+			day: "2099-11-28",
+		};
+
+		const gradeRender = render(
+			<AgendaGrid
+				days={["2099-11-26", "2099-11-27", "2099-11-28"]}
+				events={[apenasConcluido, abertoA, abertoB]}
+				selectedDate="2099-11-27"
+			/>,
+		);
+		expect(
+			screen.queryByTestId("agenda-day-open-count-2099-11-26"),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByTestId("agenda-day-open-count-2099-11-27"),
+		).toHaveTextContent("0 em aberto · 1 total");
+		expect(
+			screen.getByTestId("agenda-day-open-count-2099-11-28"),
 		).toHaveTextContent("2 em aberto");
+		expect(
+			screen.getByTestId("agenda-day-open-count-2099-11-28"),
+		).not.toHaveTextContent("total");
+		gradeRender.unmount();
+
+		const mesRender = render(
+			<AgendaMonth
+				monthStart="2099-11-01"
+				selectedDate="2099-11-27"
+				events={[apenasConcluido, abertoA, abertoB]}
+			/>,
+		);
+		expect(
+			screen.queryByTestId("agenda-month-open-count-2099-11-26"),
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByTestId("agenda-month-open-count-2099-11-27"),
+		).toHaveTextContent("0 em aberto · 1 total");
+		expect(
+			screen.getByTestId("agenda-month-open-count-2099-11-28"),
+		).toHaveTextContent("2 em aberto");
+		expect(
+			screen.getByTestId("agenda-month-open-count-2099-11-28"),
+		).not.toHaveTextContent("total");
 		mesRender.unmount();
 	});
 });

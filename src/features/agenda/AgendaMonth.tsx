@@ -13,6 +13,7 @@ import {
 	AGENDA_TIMEZONE,
 	type AgendaEvent,
 	countOpenAgendaEvents,
+	formatDayAgendaCount,
 	formatEventParticipants,
 	hasActiveRepeatingReminder,
 	INACTIVE_CARD_CLASSES,
@@ -212,8 +213,7 @@ export function AgendaMonth({
 							{formatDayHeading(diaSelecionado)}
 						</span>
 						<span className="text-[11px] font-semibold text-ink-muted">
-							{abertosNoDia} em aberto
-							{doDia.length !== abertosNoDia ? ` · ${doDia.length} total` : ""}
+							{formatDayAgendaCount(abertosNoDia, doDia.length)}
 						</span>
 					</div>
 
@@ -280,6 +280,10 @@ export function AgendaMonth({
 							? ordenarEventosDoDia(events.filter((event) => event.day === dia))
 							: [];
 						const abertosNoDia = dia ? countOpenAgendaEvents(doDia) : 0;
+						const rotuloContagem = formatDayAgendaCount(
+							abertosNoDia,
+							doDia.length,
+						);
 
 						return (
 							// biome-ignore lint/a11y/noStaticElementInteractions: alvo de soltar do arrastar-e-soltar; o reagendamento por teclado é o botão "Reagendar" do evento
@@ -306,7 +310,7 @@ export function AgendaMonth({
 									<>
 										<div className="mb-1 flex items-center justify-between gap-1">
 											<span
-												className={`inline-flex size-6 items-center justify-center rounded-md text-[12px] font-bold ${
+												className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[12px] font-bold ${
 													dia === hoje
 														? "bg-primary-500 text-white"
 														: "text-ink-strong"
@@ -314,13 +318,17 @@ export function AgendaMonth({
 											>
 												{Number(dia.slice(-2))}
 											</span>
-											{abertosNoDia > 0 ? (
+											{doDia.length > 0 ? (
 												<span
 													data-testid={`agenda-month-open-count-${dia}`}
-													title={`${abertosNoDia} ${abertosNoDia === 1 ? "agendamento em aberto" : "agendamentos em aberto"}`}
-													className="inline-flex shrink-0 items-center rounded-full bg-accent-50 px-1.5 py-0.5 text-[10px] font-bold leading-none text-accent-500"
+													title={rotuloContagem}
+													className={`inline-flex min-w-0 max-w-full items-center truncate rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+														abertosNoDia > 0
+															? "bg-accent-50 text-accent-500"
+															: "bg-ink-soft text-ink-muted"
+													}`}
 												>
-													{abertosNoDia} em aberto
+													{rotuloContagem}
 												</span>
 											) : null}
 										</div>

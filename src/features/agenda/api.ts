@@ -172,6 +172,14 @@ export function countOpenAgendaEvents(
 	return events.filter((event) => !isCompletedAgendaEvent(event)).length;
 }
 
+/** Rótulo da contagem diária da agenda (`X em aberto` ou `X em aberto · Y total`). */
+export function formatDayAgendaCount(
+	openCount: number,
+	totalCount: number,
+): string {
+	return `${openCount} em aberto${totalCount !== openCount ? ` · ${totalCount} total` : ""}`;
+}
+
 export interface AgendaPerson {
 	id: string;
 	name: string;

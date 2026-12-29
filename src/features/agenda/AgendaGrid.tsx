@@ -5,6 +5,7 @@ import {
 	AGENDA_CARD_TITLE_MAX_CHARS,
 	type AgendaEvent,
 	countOpenAgendaEvents,
+	formatDayAgendaCount,
 	formatEventParticipants,
 	hasActiveRepeatingReminder,
 	INACTIVE_CARD_CLASSES,
@@ -385,8 +386,7 @@ export function AgendaGrid({
 							{formatDayHeading(diaAtivo)}
 						</span>
 						<span className="text-[11px] font-semibold text-ink-muted">
-							{abertosNoDia} em aberto
-							{doDia.length !== abertosNoDia ? ` · ${doDia.length} total` : ""}
+							{formatDayAgendaCount(abertosNoDia, doDia.length)}
 						</span>
 					</div>
 
@@ -454,8 +454,12 @@ export function AgendaGrid({
 					{days.map((day) => {
 						const { semana, numero } = partesDoDia(day);
 						const selecionado = day === selectedDate;
-						const abertosNoDia = countOpenAgendaEvents(
-							events.filter((event) => event.day === day),
+						const eventosDoDia = events.filter((event) => event.day === day);
+						const totalNoDia = eventosDoDia.length;
+						const abertosNoDia = countOpenAgendaEvents(eventosDoDia);
+						const rotuloContagem = formatDayAgendaCount(
+							abertosNoDia,
+							totalNoDia,
 						);
 
 						return (
@@ -480,13 +484,17 @@ export function AgendaGrid({
 									>
 										{numero}
 									</span>
-									{abertosNoDia > 0 ? (
+									{totalNoDia > 0 ? (
 										<span
 											data-testid={`agenda-day-open-count-${day}`}
-											title={`${abertosNoDia} ${abertosNoDia === 1 ? "agendamento em aberto" : "agendamentos em aberto"}`}
-											className="inline-flex shrink-0 items-center rounded-full bg-accent-50 px-2 py-0.5 text-[10px] font-bold text-accent-500"
+											title={rotuloContagem}
+											className={`inline-flex min-w-0 max-w-full items-center truncate rounded-full px-2 py-0.5 text-[10px] font-bold ${
+												abertosNoDia > 0
+													? "bg-accent-50 text-accent-500"
+													: "bg-ink-soft text-ink-muted"
+											}`}
 										>
-											{abertosNoDia} em aberto
+											{rotuloContagem}
 										</span>
 									) : null}
 								</div>
