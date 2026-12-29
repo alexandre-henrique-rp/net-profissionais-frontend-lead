@@ -15,6 +15,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import type { CommentViewItem } from "#/components/ui/CommentViewsBar";
 import { apiDownload, apiFetch, saveDownloadedFile } from "#/lib/api";
 
 /** Fuso do navegador (cai em `UTC` se o ambiente não informar). */
@@ -228,7 +229,9 @@ export interface AgendaComment {
 	content: string;
 	author_id: string | null;
 	author_name: string;
+	author_avatar_url?: string | null;
 	created_at: string;
+	views?: CommentViewItem[];
 }
 
 export interface AgendaAttachment {
@@ -870,6 +873,38 @@ export function useSetAgendaEventNotifyClient(eventId: string) {
 				agendaEventNotificationsQueryKey(eventId),
 				(current) =>
 					current ? { ...current, notify_client: notifyClient } : current,
+			);
+		},
+	});
+}
+
+/** `POST /agenda/:id/comments/views` — registra leitura em lote por comentário do evento. */
+export function useMarkAgendaCommentsViewed(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (commentIds: string[]) =>
+			apiFetch<{ comment_id: string; views: CommentViewItem[] }[]>(
+				`/agenda/${eventId}/comments/views`,
+				{ method: "POST", body: { comment_ids: commentIds } },
+			),
+		onSuccess: (updated) => {
+			if (updated.length === 0) return;
+
+			const map = new Map(updated.map((item) => [item.comment_id, item.views]));
+			client.setQueryData<AgendaEventDetailsData>(
+				agendaEventDetailsQueryKey(eventId),
+				(current) => {
+					if (!current) return current;
+
+					return {
+						...current,
+						comments: current.comments.map((comment) => {
+							const views = map.get(comment.id);
+							return views ? { ...comment, views } : comment;
+						}),
+					};
+				},
 			);
 		},
 	});

@@ -67,14 +67,18 @@ describe("aplicarFormatacaoTexto", () => {
 });
 
 describe("TaskCommentChat", () => {
-	it("renderiza divisor de data, autor, hora, badge editado, formatação segura e visto por", () => {
+	it("renderiza divisor de data, autor, hora, badge editado, formatação segura e visualizações do comentário", () => {
 		const { container } = montar();
 
 		expect(screen.getByText("10/12/2026")).toBeInTheDocument();
 		expect(screen.getByText("Tiago Freire")).toBeInTheDocument();
 		expect(screen.getByText("16:08")).toBeInTheDocument();
 		expect(screen.getByText("editado")).toBeInTheDocument();
-		expect(screen.getByText("Visto por")).toBeInTheDocument();
+		expect(screen.getByTestId("comment-views-bar")).toBeInTheDocument();
+		expect(screen.getByTestId("comment-viewer-avatar")).toHaveAttribute(
+			"title",
+			expect.stringContaining("Tiago Freire"),
+		);
 
 		expect(container.querySelector("strong")?.textContent).toBe("VPS24GBM");
 		expect(container.querySelector("em")?.textContent).toBe("desconto");
@@ -84,6 +88,76 @@ describe("TaskCommentChat", () => {
 		expect(container.querySelectorAll("ul li")).toHaveLength(2);
 		expect(container.querySelector("s")?.textContent).toBe("antigo");
 		expect(container.querySelector("code")?.textContent).toBe("ssh");
+	});
+
+	it("exibe avatares e visualizações independentes por comentário (1 com 4, outros com 2)", () => {
+		const onMarkViewed = vi.fn();
+		montar({
+			currentUserId: "vendedor-logado",
+			onMarkViewed,
+			comments: [
+				{
+					id: "c1",
+					author_id: "autor",
+					author_name: "Ana Autora",
+					content: "Primeiro comentário",
+					created_at: "2026-12-29T10:00:00.000Z",
+					updated_at: "2026-12-29T10:00:00.000Z",
+					views: [
+						{
+							user_id: "autor",
+							name: "Ana Autora",
+							viewed_at: "2026-12-29T10:00:00.000Z",
+						},
+						{
+							user_id: "v1",
+							name: "Vendedor 1",
+							viewed_at: "2026-12-29T10:01:00.000Z",
+						},
+						{
+							user_id: "v2",
+							name: "Vendedor 2",
+							viewed_at: "2026-12-29T10:02:00.000Z",
+						},
+						{
+							user_id: "v3",
+							name: "Vendedor 3",
+							viewed_at: "2026-12-29T10:03:00.000Z",
+						},
+					],
+				},
+				{
+					id: "c2",
+					author_id: "autor",
+					author_name: "Ana Autora",
+					content: "Segundo comentário",
+					created_at: "2026-12-29T11:00:00.000Z",
+					updated_at: "2026-12-29T11:00:00.000Z",
+					views: [
+						{
+							user_id: "autor",
+							name: "Ana Autora",
+							viewed_at: "2026-12-29T11:00:00.000Z",
+						},
+						{
+							user_id: "v1",
+							name: "Vendedor 1",
+							viewed_at: "2026-12-29T11:05:00.000Z",
+						},
+					],
+				},
+			],
+		});
+
+		const bars = screen.getAllByTestId("comment-views-bar");
+		expect(bars).toHaveLength(2);
+		expect(
+			within(bars[0]).getAllByTestId("comment-viewer-avatar"),
+		).toHaveLength(4);
+		expect(
+			within(bars[1]).getAllByTestId("comment-viewer-avatar"),
+		).toHaveLength(2);
+		expect(onMarkViewed).toHaveBeenCalledWith(["c1", "c2"]);
 	});
 
 	it("aplica formatação ao clicar nos botões da barra de ferramentas", () => {

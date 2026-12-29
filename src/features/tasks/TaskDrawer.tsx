@@ -23,6 +23,7 @@ import {
 	useDeleteTaskReminder,
 	useDeleteTaskSubtask,
 	useLinkTaskLabel,
+	useMarkTaskCommentsViewed,
 	useRegisterTaskView,
 	useRemoveTaskParticipant,
 	useReorderTaskSubtasks,
@@ -100,6 +101,7 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const criarComentario = useCreateTaskComment(id);
 	const atualizarComentario = useUpdateTaskComment(id);
 	const excluirComentario = useDeleteTaskComment(id);
+	const marcarComentariosVistos = useMarkTaskCommentsViewed(id);
 	const registrarVisualizacao = useRegisterTaskView(id);
 	const lembretes = useTaskReminders(id, aberto);
 	const criarLembrete = useCreateTaskReminder(id);
@@ -835,8 +837,12 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 							<TaskCommentChat
 								comments={tarefa.comments}
 								views={tarefa.views}
+								currentUserId={session.userId}
 								creating={criarComentario.isPending}
 								canModify={podeAlterarComentario}
+								onMarkViewed={(commentIds) =>
+									marcarComentariosVistos.mutate(commentIds)
+								}
 								onCreate={(content, callbacks) => {
 									setFalha("");
 									criarComentario.mutate(content, {

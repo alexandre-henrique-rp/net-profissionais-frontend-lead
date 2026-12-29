@@ -641,7 +641,9 @@ describe("painel da tarefa", () => {
 		).toBeInTheDocument();
 		expect(within(comentarios).getByText("Ana Vendedora")).toBeInTheDocument();
 		expect(within(comentarios).getByText("10:00")).toBeInTheDocument();
-		expect(within(comentarios).getByText("Visto por")).toBeInTheDocument();
+		expect(
+			within(comentarios).getAllByTestId("comment-views-bar").length,
+		).toBeGreaterThanOrEqual(2);
 		expect(
 			within(comentarios).getByRole("toolbar", {
 				name: "Formatação da mensagem",

@@ -2,11 +2,14 @@ import { useQuery } from "@tanstack/react-query";
 import {
 	type ChangeEvent,
 	type KeyboardEvent,
+	useEffect,
 	useId,
 	useRef,
 	useState,
 } from "react";
+import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
+import { CommentViewsBar } from "#/components/ui/CommentViewsBar";
 import { sessionQueryOptions } from "#/lib/session";
 import {
 	AGENDA_ATTACHMENT_ACCEPT,
@@ -24,6 +27,7 @@ import {
 	useDeleteAgendaAttachment,
 	useDeleteAgendaComment,
 	useDeleteAgendaSubtask,
+	useMarkAgendaCommentsViewed,
 	useUpdateAgendaSubtask,
 	useUploadAgendaAttachment,
 } from "./api";
@@ -73,7 +77,11 @@ export function AgendaEventExtras({
 	const deleteSubtask = useDeleteAgendaSubtask(event.id);
 	const createComment = useCreateAgendaComment(event.id);
 	const deleteComment = useDeleteAgendaComment(event.id);
+	const markCommentsViewed = useMarkAgendaCommentsViewed(event.id);
 	const uploadAttachment = useUploadAgendaAttachment(event.id);
+	const markedCommentsRef = useRef<Set<string>>(new Set());
+	const markCommentsMutateRef = useRef(markCommentsViewed.mutate);
+	markCommentsMutateRef.current = markCommentsViewed.mutate;
 	const deleteAttachment = useDeleteAgendaAttachment(event.id);
 
 	const [subtaskTitle, setSubtaskTitle] = useState("");
@@ -105,6 +113,24 @@ export function AgendaEventExtras({
 	const comments = details.data?.comments ?? [];
 	const attachments = details.data?.attachments ?? [];
 	const completedCount = subtasks.filter((item) => item.completed).length;
+
+	useEffect(() => {
+		if (!open || !session?.userId || comments.length === 0) return;
+
+		const pendentes = comments
+			.filter(
+				(comment) =>
+					!markedCommentsRef.current.has(comment.id) &&
+					!(comment.views ?? []).some(
+						(view) => view.user_id === session.userId,
+					),
+			)
+			.map((comment) => comment.id);
+
+		if (pendentes.length === 0) return;
+		for (const id of pendentes) markedCommentsRef.current.add(id);
+		markCommentsMutateRef.current(pendentes);
+	}, [open, session?.userId, comments]);
 
 	async function handleAddSubtask() {
 		const titulo = subtaskTitle.trim();
@@ -415,8 +441,13 @@ export function AgendaEventExtras({
 								className="rounded-md border border-line bg-canvas px-3 py-2.5 text-[12px]"
 							>
 								<div className="flex items-center justify-between gap-2">
-									<span className="font-bold text-ink-strong">
-										{comment.author_name}
+									<span className="flex min-w-0 items-center gap-2 font-bold text-ink-strong">
+										<Avatar
+											name={comment.author_name}
+											src={comment.author_avatar_url}
+											size="xs"
+										/>
+										<span className="truncate">{comment.author_name}</span>
 									</span>
 									<div className="flex items-center gap-2">
 										<span className="text-[10px] text-ink-muted">
@@ -438,6 +469,13 @@ export function AgendaEventExtras({
 								<p className="mt-1 whitespace-pre-line break-words text-ink">
 									{comment.content}
 								</p>
+								<CommentViewsBar
+									views={comment.views ?? []}
+									authorId={comment.author_id}
+									authorName={comment.author_name}
+									authorAvatarUrl={comment.author_avatar_url}
+									createdAt={comment.created_at}
+								/>
 							</li>
 						))}
 					</ul>

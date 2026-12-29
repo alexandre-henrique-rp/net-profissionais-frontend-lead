@@ -856,6 +856,45 @@ export function useDeleteTaskComment(taskId: string) {
 	});
 }
 
+/** `POST /tasks/:id/comments/views` — registra leitura em lote por comentário. */
+export function useMarkTaskCommentsViewed(taskId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (commentIds: string[]) =>
+			apiFetch<
+				{
+					comment_id: string;
+					views: {
+						user_id: string;
+						name: string;
+						avatar_url?: string | null;
+						viewed_at: string;
+					}[];
+				}[]
+			>(`/tasks/${taskId}/comments/views`, {
+				method: "POST",
+				body: { comment_ids: commentIds },
+			}),
+		onSuccess: (updated) => {
+			if (updated.length === 0) return;
+
+			const map = new Map(updated.map((item) => [item.comment_id, item.views]));
+			client.setQueryData<TaskDetail>(taskDetailQueryKey(taskId), (current) => {
+				if (!current) return current;
+
+				return {
+					...current,
+					comments: current.comments.map((comment) => {
+						const views = map.get(comment.id);
+						return views ? { ...comment, views } : comment;
+					}),
+				};
+			});
+		},
+	});
+}
+
 /** `POST /tasks/:id/view` — registra que a pessoa abriu a tarefa. */
 export function useRegisterTaskView(taskId: string) {
 	const client = useQueryClient();

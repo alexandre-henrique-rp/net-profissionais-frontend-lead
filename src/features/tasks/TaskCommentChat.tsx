@@ -7,9 +7,9 @@ import {
 } from "react";
 import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
+import { CommentViewsBar } from "#/components/ui/CommentViewsBar";
 import {
 	agruparComentariosPorData,
-	dataHoraCurta,
 	horaCurta,
 	type TaskCommentItem,
 	type TaskViewItem,
@@ -29,6 +29,7 @@ export const COMENTARIO_MAX_CHARS = 1000;
 export interface TaskCommentChatProps {
 	comments: TaskCommentItem[];
 	views: TaskViewItem[];
+	currentUserId?: string;
 	creating: boolean;
 	canModify: (authorId: string | null) => boolean;
 	onCreate: (content: string, callbacks?: { onSuccess?: () => void }) => void;
@@ -37,6 +38,7 @@ export interface TaskCommentChatProps {
 		callbacks?: { onSuccess?: () => void },
 	) => void;
 	onDelete: (commentId: string) => void;
+	onMarkViewed?: (commentIds: string[]) => void;
 }
 
 /**
@@ -279,12 +281,14 @@ function ConteudoFormatado({ texto }: { texto: string }) {
  */
 export function TaskCommentChat({
 	comments,
-	views,
+	views: _views,
+	currentUserId,
 	creating,
 	canModify,
 	onCreate,
 	onUpdate,
 	onDelete,
+	onMarkViewed,
 }: TaskCommentChatProps) {
 	const [novoComentario, setNovoComentario] = useState("");
 	const [enterEnvia, setEnterEnvia] = useState(true);
@@ -294,6 +298,9 @@ export function TaskCommentChat({
 	} | null>(null);
 	const listaRef = useRef<HTMLDivElement>(null);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
+	const markedRef = useRef<Set<string>>(new Set());
+	const onMarkViewedRef = useRef(onMarkViewed);
+	onMarkViewedRef.current = onMarkViewed;
 
 	const grupos = agruparComentariosPorData(comments);
 	const ultimoId = comments.at(-1)?.id;
@@ -305,6 +312,57 @@ export function TaskCommentChat({
 			lista.scrollTop = lista.scrollHeight;
 		}
 	}, [ultimoId]);
+
+	// Registra automaticamente quais comentários o usuário visualizou.
+	useEffect(() => {
+		if (!onMarkViewedRef.current || comments.length === 0) return;
+
+		const pendentes = comments.filter((comentario) => {
+			if (markedRef.current.has(comentario.id)) return false;
+			if (!currentUserId) return false;
+			return !(comentario.views ?? []).some(
+				(view) => view.user_id === currentUserId,
+			);
+		});
+
+		if (pendentes.length === 0) return;
+
+		const registrar = (ids: string[]) => {
+			const novos = ids.filter((id) => !markedRef.current.has(id));
+			if (novos.length === 0) return;
+			for (const id of novos) markedRef.current.add(id);
+			onMarkViewedRef.current?.(novos);
+		};
+
+		if (typeof IntersectionObserver === "undefined") {
+			registrar(pendentes.map((item) => item.id));
+			return;
+		}
+
+		const pendentesSet = new Set(pendentes.map((item) => item.id));
+		const observer = new IntersectionObserver(
+			(entries) => {
+				const visiveis = entries
+					.filter((entry) => entry.isIntersecting)
+					.map((entry) =>
+						(entry.target as HTMLElement).getAttribute("data-comment-id"),
+					)
+					.filter((id): id is string => Boolean(id && pendentesSet.has(id)));
+				if (visiveis.length > 0) registrar(visiveis);
+			},
+			{ root: listaRef.current, threshold: 0.25 },
+		);
+
+		const nos =
+			listaRef.current?.querySelectorAll<HTMLElement>("[data-comment-id]") ??
+			[];
+		for (const no of nos) {
+			const id = no.getAttribute("data-comment-id");
+			if (id && pendentesSet.has(id)) observer.observe(no);
+		}
+
+		return () => observer.disconnect();
+	}, [comments, currentUserId]);
 
 	function aplicarFormato(tipo: FormatoChat) {
 		const campo = textareaRef.current;
@@ -427,10 +485,12 @@ export function TaskCommentChat({
 							return (
 								<article
 									key={comentario.id}
+									data-comment-id={comentario.id}
 									className="group flex items-start gap-3"
 								>
 									<Avatar
 										name={comentario.author_name}
+										src={comentario.author_avatar_url}
 										size="sm"
 										className="mt-0.5 !size-8 !text-[11px]"
 									/>
@@ -510,42 +570,20 @@ export function TaskCommentChat({
 										) : (
 											<ConteudoFormatado texto={comentario.content} />
 										)}
+
+										<CommentViewsBar
+											views={comentario.views ?? []}
+											authorId={comentario.author_id}
+											authorName={comentario.author_name}
+											authorAvatarUrl={comentario.author_avatar_url}
+											createdAt={comentario.created_at}
+										/>
 									</div>
 								</article>
 							);
 						})}
 					</div>
 				))}
-
-				{comments.length > 0 && views.length > 0 ? (
-					<div className="mt-1 flex flex-wrap items-center gap-1.5 pl-11 text-[11px] text-ink-muted">
-						<svg
-							aria-hidden="true"
-							viewBox="0 0 16 16"
-							fill="none"
-							className="size-3.5 text-success-600"
-						>
-							<path
-								d="M3.5 8.5 6.5 11.5 12.5 4.5"
-								stroke="currentColor"
-								strokeWidth="2"
-								strokeLinecap="round"
-								strokeLinejoin="round"
-							/>
-						</svg>
-						<span>Visto por</span>
-						<div className="flex items-center gap-1">
-							{views.map((visualizacao) => (
-								<span
-									key={visualizacao.user_id}
-									title={`${visualizacao.name} · ${dataHoraCurta(visualizacao.last_viewed_at)}`}
-								>
-									<Avatar name={visualizacao.name} size="xs" />
-								</span>
-							))}
-						</div>
-					</div>
-				) : null}
 			</div>
 
 			<form

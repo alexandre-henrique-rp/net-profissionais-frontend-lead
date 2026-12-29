@@ -250,14 +250,18 @@ export function envolvidos(tarefa: TaskBoardCard): TaskPerson[] {
 	return pessoas;
 }
 
+import type { CommentViewItem } from "#/components/ui/CommentViewsBar";
+
 /** Comentário como o painel exibe. */
 export interface TaskCommentItem {
 	id: string;
 	author_id: string | null;
 	author_name: string;
+	author_avatar_url?: string | null;
 	content: string;
 	created_at: string;
 	updated_at: string;
+	views?: CommentViewItem[];
 }
 
 /** Quem já abriu a tarefa, com a primeira e a última vez. */
