@@ -474,9 +474,9 @@ export function AgendaGrid({
 								<span className="text-[11px] font-semibold capitalize text-ink-muted">
 									{semana}
 								</span>
-								<div className="flex w-full items-center justify-between gap-2">
+								<div className="flex w-full items-center gap-2">
 									<span
-										className={`inline-flex size-8 items-center justify-center rounded-lg text-lg leading-none font-bold ${
+										className={`inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-lg leading-none font-bold ${
 											selecionado
 												? "bg-primary-500 text-white shadow-xs"
 												: "text-ink-strong"
@@ -484,20 +484,13 @@ export function AgendaGrid({
 									>
 										{numero}
 									</span>
-									{totalNoDia > 0 ? (
-										<span
-											data-testid={`agenda-day-open-count-${day}`}
-											title={rotuloContagem}
-											className={`inline-flex min-w-0 max-w-full items-center truncate rounded-full px-2 py-0.5 text-[10px] font-bold ${
-												abertosNoDia > 0
-													? "bg-accent-50 text-accent-500"
-													: "bg-ink-soft text-ink-muted"
-											}`}
-										>
-											{rotuloContagem}
-										</span>
-									) : null}
 								</div>
+								<span
+									data-testid={`agenda-day-open-count-${day}`}
+									className="block w-full text-[11px] font-semibold text-ink-muted"
+								>
+									{rotuloContagem}
+								</span>
 							</button>
 						);
 					})}

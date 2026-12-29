@@ -1158,8 +1158,8 @@ describe("Contagem de agendamentos em aberto no web", () => {
 			screen.getByTestId("agenda-day-open-count-2026-11-28"),
 		).toHaveTextContent("2 em aberto · 3 total");
 		expect(
-			screen.queryByTestId("agenda-day-open-count-2026-11-27"),
-		).not.toBeInTheDocument();
+			screen.getByTestId("agenda-day-open-count-2026-11-27"),
+		).toHaveTextContent("0 em aberto · 0 total");
 		gradeRender.unmount();
 
 		const mesRender = render(
@@ -1175,7 +1175,7 @@ describe("Contagem de agendamentos em aberto no web", () => {
 		mesRender.unmount();
 	});
 
-	it("exibe 0 em aberto · Y total quando todos concluídos e omite total quando todos em aberto", () => {
+	it("exibe contagem completa (X em aberto · Y total) para todos os estados do dia", () => {
 		mockMobileViewport(false);
 		const apenasConcluido: AgendaEventWithDay = {
 			...evento(
@@ -1203,17 +1203,14 @@ describe("Contagem de agendamentos em aberto no web", () => {
 			/>,
 		);
 		expect(
-			screen.queryByTestId("agenda-day-open-count-2099-11-26"),
-		).not.toBeInTheDocument();
+			screen.getByTestId("agenda-day-open-count-2099-11-26"),
+		).toHaveTextContent("0 em aberto · 0 total");
 		expect(
 			screen.getByTestId("agenda-day-open-count-2099-11-27"),
 		).toHaveTextContent("0 em aberto · 1 total");
 		expect(
 			screen.getByTestId("agenda-day-open-count-2099-11-28"),
-		).toHaveTextContent("2 em aberto");
-		expect(
-			screen.getByTestId("agenda-day-open-count-2099-11-28"),
-		).not.toHaveTextContent("total");
+		).toHaveTextContent("2 em aberto · 2 total");
 		gradeRender.unmount();
 
 		const mesRender = render(
@@ -1231,10 +1228,7 @@ describe("Contagem de agendamentos em aberto no web", () => {
 		).toHaveTextContent("0 em aberto · 1 total");
 		expect(
 			screen.getByTestId("agenda-month-open-count-2099-11-28"),
-		).toHaveTextContent("2 em aberto");
-		expect(
-			screen.getByTestId("agenda-month-open-count-2099-11-28"),
-		).not.toHaveTextContent("total");
+		).toHaveTextContent("2 em aberto · 2 total");
 		mesRender.unmount();
 	});
 });

@@ -308,7 +308,7 @@ export function AgendaMonth({
 							>
 								{dia ? (
 									<>
-										<div className="mb-1 flex items-center justify-between gap-1">
+										<div className="mb-1 flex flex-col gap-0.5">
 											<span
 												className={`inline-flex size-6 shrink-0 items-center justify-center rounded-md text-[12px] font-bold ${
 													dia === hoje
@@ -321,12 +321,7 @@ export function AgendaMonth({
 											{doDia.length > 0 ? (
 												<span
 													data-testid={`agenda-month-open-count-${dia}`}
-													title={rotuloContagem}
-													className={`inline-flex min-w-0 max-w-full items-center truncate rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
-														abertosNoDia > 0
-															? "bg-accent-50 text-accent-500"
-															: "bg-ink-soft text-ink-muted"
-													}`}
+													className="block w-full text-[10px] font-semibold leading-tight text-ink-muted"
 												>
 													{rotuloContagem}
 												</span>

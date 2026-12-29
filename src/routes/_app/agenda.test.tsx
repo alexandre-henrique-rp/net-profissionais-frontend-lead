@@ -403,7 +403,7 @@ describe("agenda compartilhada", () => {
 		renderRoute("/agenda?view=dia&date=2027-03-10");
 
 		expect(await screen.findByTestId("agenda-open-count")).toHaveTextContent(
-			"1 em aberto",
+			"1 em aberto · 2 total",
 		);
 	});
 });

@@ -15,6 +15,7 @@ import {
 	addMonths,
 	countOpenAgendaEvents,
 	dayKey,
+	formatDayAgendaCount,
 	startOfWeek,
 	useAgendaEvents,
 	useAgendaPeople,
@@ -342,10 +343,10 @@ export function AgendaWorkspace({
 					{events.isSuccess ? (
 						<span
 							data-testid="agenda-open-count"
-							title={`${openCount} ${openCount === 1 ? "agendamento em aberto" : "agendamentos em aberto"}`}
+							title={formatDayAgendaCount(openCount, visiveis.length)}
 							className="inline-flex shrink-0 items-center justify-center rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-bold text-accent-500"
 						>
-							{openCount} em aberto
+							{formatDayAgendaCount(openCount, visiveis.length)}
 						</span>
 					) : null}
 				</div>
