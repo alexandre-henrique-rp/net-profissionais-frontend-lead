@@ -602,3 +602,23 @@ describe("funil de vendas", () => {
 		}
 	});
 });
+
+describe("progresso do vendedor para o Administrador", () => {
+	it("exibe o painel Progresso do vendedor quando o Admin acessa ?seller=<id>", async () => {
+		testRole.current = "ADMIN";
+		const api = installApiMock();
+
+		renderRoute("/pipeline?view=lista&seller=usr-vendedor-1");
+
+		const painel = await screen.findByTestId("admin-seller-progress");
+		expect(painel).toBeInTheDocument();
+		expect(
+			api.calls.some(
+				(call) =>
+					call.path === "/leads/pipeline" &&
+					call.url.searchParams.get("assigned_user_id") === "usr-vendedor-1" &&
+					call.url.searchParams.get("seller_board") === "true",
+			),
+		).toBe(true);
+	});
+});

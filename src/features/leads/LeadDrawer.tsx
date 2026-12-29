@@ -275,6 +275,53 @@ export function LeadDrawer({
 								</p>
 							</div>
 						</div>
+
+						{lead.claimed_at || lead.last_contact_at ? (
+							<div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 border-t border-line/60 pt-2.5 text-[11px] text-ink-muted">
+								{lead.claimed_at ? (
+									<span>
+										Captado em{" "}
+										<strong className="font-semibold text-ink-strong">
+											{formatDateBR(lead.claimed_at)}
+										</strong>
+									</span>
+								) : null}
+								{lead.last_contact_at ? (
+									<span>
+										Último contato:{" "}
+										<strong className="font-semibold text-ink-strong">
+											{formatDateTime(lead.last_contact_at)}
+										</strong>
+									</span>
+								) : null}
+							</div>
+						) : null}
+
+						{(lead.stages_progress ?? []).length > 0 ? (
+							<ol
+								aria-label="Progresso no funil"
+								data-testid="lead-stages-progress"
+								className="mt-3 flex gap-1.5 overflow-x-auto border-t border-line/60 pt-3 pb-1"
+							>
+								{(lead.stages_progress ?? []).map((step) => (
+									<li
+										key={step.id}
+										className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+											step.is_current
+												? "border-accent-500 bg-accent-50 text-accent-500"
+												: step.is_completed
+													? "border-emerald-300 bg-emerald-50 text-emerald-700 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+													: "border-line bg-surface text-ink-muted"
+										}`}
+									>
+										<span aria-hidden="true">
+											{step.is_completed ? "✓" : step.is_current ? "●" : "○"}
+										</span>
+										<span>{step.name}</span>
+									</li>
+								))}
+							</ol>
+						) : null}
 					</div>
 
 					{/* Barra de ações rápidas */}
@@ -530,13 +577,77 @@ export function LeadDrawer({
 					{/* 3. Subtarefas / Tarefas do Lead */}
 					<div
 						data-testid="lead-section-subtasks"
-						className="rounded-xl border border-line bg-surface p-4 shadow-xs"
+						className="grid gap-3 rounded-xl border border-line bg-surface p-4 shadow-xs"
 					>
 						<LeadTaskList leadId={lead.id} />
+
+						{(lead.linked_tasks ?? []).length > 0 ? (
+							<div className="border-t border-line pt-3">
+								<h4 className="text-[11px] font-bold tracking-wider text-ink-muted uppercase">
+									Tarefas vinculadas no quadro (
+									{(lead.linked_tasks ?? []).length})
+								</h4>
+								<ul className="mt-2 grid gap-1.5">
+									{(lead.linked_tasks ?? []).map((task) => (
+										<li
+											key={task.id}
+											className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-canvas px-3 py-2 text-xs"
+										>
+											<span
+												className={`min-w-0 flex-1 truncate font-semibold ${
+													task.completed_at
+														? "text-ink-muted line-through"
+														: "text-ink-strong"
+												}`}
+											>
+												{task.completed_at ? "✓ " : "○ "}
+												{task.title}
+											</span>
+											<span className="shrink-0 text-[10px] font-semibold text-ink-muted">
+												{task.column_name}
+											</span>
+										</li>
+									))}
+								</ul>
+							</div>
+						) : null}
 					</div>
 
 					{/* 4. Demais informações */}
 					<div data-testid="lead-section-others" className="grid gap-4">
+						{(lead.agenda_events ?? []).length > 0 ? (
+							<section
+								data-testid="lead-agenda-events"
+								className="rounded-xl border border-line bg-canvas p-4 shadow-xs"
+							>
+								<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
+									📅 Agendamentos vinculados (
+									{(lead.agenda_events ?? []).length})
+								</h3>
+								<ul className="mt-3 grid gap-2">
+									{(lead.agenda_events ?? []).map((evento) => (
+										<li
+											key={evento.id}
+											className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface px-3 py-2.5 text-xs"
+										>
+											<div className="min-w-0">
+												<p className="truncate font-bold text-ink-strong">
+													{evento.completed_at ? "✓ " : ""}
+													{evento.title}
+												</p>
+												<p className="mt-0.5 text-[11px] text-ink-muted">
+													{formatDateTime(evento.starts_at)} •{" "}
+													{evento.owner.name}
+												</p>
+											</div>
+											<Badge tone={evento.completed_at ? "success" : "accent"}>
+												{evento.completed_at ? "Concluído" : "Em aberto"}
+											</Badge>
+										</li>
+									))}
+								</ul>
+							</section>
+						) : null}
 						{showBilling ? (
 							<BillingSection
 								leadId={lead.id}

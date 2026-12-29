@@ -9,6 +9,7 @@ import {
 	useSensor,
 	useSensors,
 } from "@dnd-kit/core";
+import { useQuery } from "@tanstack/react-query";
 import {
 	createFileRoute,
 	Link,
@@ -50,6 +51,7 @@ import {
 	toDateInput,
 } from "#/features/pipeline/data";
 import { StageManagerDialog } from "#/features/pipeline/StageManagerDialog";
+import { usersQueryOptions } from "#/features/users/api";
 import { formatDocument } from "#/lib/masks";
 import { getSession, useSession } from "#/lib/session";
 
@@ -57,6 +59,8 @@ const pipelineSearchSchema = z.object({
 	view: z.enum(["kanban", "lista"]).catch("kanban"),
 	/** Lead a abrir na gaveta (link das notificações). */
 	lead: z.string().optional(),
+	/** Vendedor pré-selecionado na visão do Administrador. */
+	seller: z.string().optional(),
 });
 
 export const Route = createFileRoute("/_app/pipeline")({
@@ -210,7 +214,11 @@ function KanbanCard({
 
 function PipelinePage() {
 	const session = useSession();
-	const { view, lead: leadFromLink } = Route.useSearch();
+	const {
+		view,
+		lead: leadFromLink,
+		seller: sellerFromLink,
+	} = Route.useSearch();
 	const navigate = useNavigate();
 	const [selectedLeadId, setSelectedLeadId] = useState<string | null>(
 		leadFromLink ?? null,
@@ -228,7 +236,13 @@ function PipelinePage() {
 			replace: true,
 		});
 	}, [leadFromLink, navigate, view]);
-	const [sellerFilter, setSellerFilter] = useState("all");
+	const [sellerFilter, setSellerFilter] = useState(sellerFromLink ?? "all");
+
+	useEffect(() => {
+		if (sellerFromLink) {
+			setSellerFilter(sellerFromLink);
+		}
+	}, [sellerFromLink]);
 	const [cityFilter, setCityFilter] = useState("todas");
 	const [minimumTicket, setMinimumTicket] = useState("");
 	const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>(
@@ -256,12 +270,24 @@ function PipelinePage() {
 		useSensor(KeyboardSensor),
 	);
 
+	const isAdminViewingSeller =
+		session.operationalRole === "ADMIN" &&
+		sellerFilter !== "all" &&
+		sellerFilter !== "me";
+
+	const teamUsers = useQuery({
+		...usersQueryOptions({ status: "ACTIVE", limit: 100 }),
+		enabled: session.operationalRole === "ADMIN",
+		retry: false,
+	});
+
 	const filters = useMemo<PipelineFilters>(
 		() => ({
 			assigned_user_id: sellerFilter === "all" ? undefined : sellerFilter,
 			ticket_min: minimumTicket ? Number(minimumTicket) : undefined,
+			seller_board: isAdminViewingSeller ? true : undefined,
 		}),
-		[sellerFilter, minimumTicket],
+		[sellerFilter, minimumTicket, isAdminViewingSeller],
 	);
 	const pipeline = usePipeline(filters);
 	const moveStage = useMoveLeadStage();
@@ -279,13 +305,21 @@ function PipelinePage() {
 		),
 	);
 	const allCards = groups.flatMap((group) => group.cards);
-	const sellers = Array.from(
-		new Map(
-			allCards
-				.filter((card) => card.assigned_user)
-				.map((card) => [card.assigned_user?.id, card.assigned_user?.name]),
-		).entries(),
-	);
+	const sellersMap = new Map<string, string>();
+	for (const card of allCards) {
+		if (card.assigned_user?.id && card.assigned_user.name) {
+			sellersMap.set(card.assigned_user.id, card.assigned_user.name);
+		}
+	}
+	for (const member of teamUsers.data?.items ?? []) {
+		if (member.operationalRole === "VENDEDOR") {
+			sellersMap.set(member.id, member.name);
+		}
+	}
+	const sellers = Array.from(sellersMap.entries());
+	const selectedSellerName = isAdminViewingSeller
+		? sellersMap.get(sellerFilter)
+		: undefined;
 	const cities = Array.from(
 		new Set(
 			allCards
@@ -739,131 +773,212 @@ function PipelinePage() {
 			) : null}
 
 			{pipeline.isSuccess && visibleCardsCount > 0 && view === "lista" ? (
-				<Card className="overflow-hidden p-0">
-					{session.operationalRole === "ADMIN" ? (
-						<div className="grid gap-3 border-b border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-3">
-							<label className="grid gap-1 text-xs font-semibold text-ink-strong">
-								Vendedor responsável
-								<select
-									aria-label="Filtrar por vendedor"
-									value={sellerFilter}
-									onChange={(event) => setSellerFilter(event.target.value)}
-									className="h-10 rounded-md border border-line-strong bg-canvas px-3"
+				<>
+					{isAdminViewingSeller ? (
+						<section
+							data-testid="admin-seller-progress"
+							aria-label="Progresso do vendedor"
+							className="mb-4 rounded-xl border border-accent-200 bg-surface p-4 shadow-xs"
+						>
+							<div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+								<div>
+									<p className="text-[11px] font-bold tracking-wider text-accent-500 uppercase">
+										Progresso do vendedor
+									</p>
+									<h2 className="text-sm font-bold text-ink-strong">
+										{selectedSellerName ?? "Vendedor selecionado"} ·{" "}
+										{visibleCardsCount}{" "}
+										{visibleCardsCount === 1 ? "lead" : "leads"}
+									</h2>
+								</div>
+								<Button
+									size="sm"
+									variant="outline"
+									onClick={() => setSellerFilter("all")}
 								>
-									<option value="all">Todos</option>
-									<option value="me">Meus leads</option>
-									{sellers.map(([id, name]) => (
-										<option key={id} value={id}>
-											{name}
-										</option>
-									))}
-								</select>
-							</label>
-							<label className="grid gap-1 text-xs font-semibold text-ink-strong">
-								Cidade
-								<select
-									aria-label="Filtrar por cidade"
-									value={cityFilter}
-									onChange={(event) => setCityFilter(event.target.value)}
-									className="h-10 rounded-md border border-line-strong bg-canvas px-3"
-								>
-									<option value="todas">Todas</option>
-									{cities.map((city) => (
-										<option key={city} value={city}>
-											{city}
-										</option>
-									))}
-								</select>
-							</label>
-							<Field label="Ticket mínimo (R$)">
-								<TextInput
-									aria-label="Ticket mínimo (R$)"
-									type="number"
-									min="0"
-									value={minimumTicket}
-									onChange={(event) => setMinimumTicket(event.target.value)}
-									placeholder="Qualquer valor"
-								/>
-							</Field>
-						</div>
-					) : null}
-					<section
-						// biome-ignore lint/a11y/noNoninteractiveTabindex: tabela rolável por teclado
-						tabIndex={0}
-						aria-label="Lista de leads por etapa"
-						className="responsive-table-wrapper"
-					>
-						<table className="w-full border-collapse text-left sm:min-w-[760px]">
-							<thead>
-								<tr className="border-b border-line bg-canvas">
-									{columnsWithOpen.map((column) => (
-										<th
-											key={column.key}
-											className="px-4 py-3 text-[11px] font-bold tracking-wide text-ink-muted uppercase"
-										>
-											{column.header}
-										</th>
-									))}
-								</tr>
-							</thead>
-							<tbody>
-								{visibleGroups.map((group) => {
-									const expanded = expandedStages[group.stage.id] ?? true;
-									return (
-										<Fragment key={group.stage.id}>
-											<tr data-group-header="true" className="bg-ink-soft">
-												<th
-													scope="rowgroup"
-													colSpan={columnsWithOpen.length}
-													className="px-4 py-2 text-left"
-												>
-													<button
-														type="button"
-														aria-expanded={expanded}
-														onClick={() =>
-															setExpandedStages((current) => ({
-																...current,
-																[group.stage.id]: !expanded,
-															}))
-														}
-														className="flex w-full items-center justify-between gap-3 text-xs font-bold text-ink-strong"
-													>
-														<span>
-															{expanded ? "▾" : "▸"} {group.stage.name} (
-															{group.count} Leads •{" "}
-															{formatCurrency(group.total_value)})
-														</span>
-													</button>
-												</th>
-											</tr>
-											{expanded
-												? group.cards.map((card) => (
-														<tr
-															key={card.id}
-															className="border-b border-line last:border-b-0 hover:bg-canvas/60"
+									Ver toda a equipe
+								</Button>
+							</div>
+							<div className="flex gap-3 overflow-x-auto pb-2">
+								{visibleGroups.map((group) => (
+									<div
+										key={`prog-${group.stage.id}`}
+										className="flex w-[230px] shrink-0 flex-col rounded-lg border border-line bg-canvas p-2.5"
+									>
+										<div className="mb-2 flex items-center justify-between gap-2 border-b border-line pb-1.5">
+											<span className="flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-ink-strong">
+												<span
+													className="size-2 shrink-0 rounded-full"
+													style={{ backgroundColor: group.stage.color_hex }}
+												/>
+												<span className="truncate">{group.stage.name}</span>
+											</span>
+											<span className="rounded-full bg-line px-1.5 py-0.5 text-[10px] font-bold text-ink">
+												{group.count}
+											</span>
+										</div>
+										{group.cards.length === 0 ? (
+											<p className="py-2 text-[10px] text-ink-muted">
+												Sem leads nesta etapa.
+											</p>
+										) : (
+											<ul className="flex flex-col gap-1.5">
+												{group.cards.map((card) => (
+													<li key={`prog-card-${card.id}`}>
+														<button
+															type="button"
+															onClick={() => setSelectedLeadId(card.id)}
+															className="w-full rounded-md border border-line bg-surface p-2 text-left transition-colors hover:border-accent-400 focus-visible:outline-2 focus-visible:outline-accent-500"
 														>
-															{columnsWithOpen.map((column) => (
-																<td
-																	key={column.key}
-																	data-label={column.header}
-																	data-actions={
-																		column.key === "abrir" ? "true" : undefined
-																	}
-																	className="px-4 py-3 align-middle"
-																>
-																	{column.render(card)}
-																</td>
-															))}
-														</tr>
-													))
-												: null}
-										</Fragment>
-									);
-								})}
-							</tbody>
-						</table>
-					</section>
-				</Card>
+															<p className="truncate text-[11px] font-bold text-ink-strong">
+																{cardCompanyName(card)}
+															</p>
+															<p className="mt-0.5 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+																{formatCurrency(card.ticket_value)}
+															</p>
+															{card.has_alert ? (
+																<span className="mt-1 inline-block text-[9px] font-bold text-rose-600">
+																	⚠ Inativo +48h
+																</span>
+															) : null}
+														</button>
+													</li>
+												))}
+											</ul>
+										)}
+									</div>
+								))}
+							</div>
+						</section>
+					) : null}
+					<Card className="overflow-hidden p-0">
+						{session.operationalRole === "ADMIN" ? (
+							<div className="grid gap-3 border-b border-line bg-surface p-4 sm:grid-cols-2 xl:grid-cols-3">
+								<label className="grid gap-1 text-xs font-semibold text-ink-strong">
+									Vendedor responsável
+									<select
+										aria-label="Filtrar por vendedor"
+										value={sellerFilter}
+										onChange={(event) => setSellerFilter(event.target.value)}
+										className="h-10 rounded-md border border-line-strong bg-canvas px-3"
+									>
+										<option value="all">Todos</option>
+										<option value="me">Meus leads</option>
+										{sellers.map(([id, name]) => (
+											<option key={id} value={id}>
+												{name}
+											</option>
+										))}
+									</select>
+								</label>
+								<label className="grid gap-1 text-xs font-semibold text-ink-strong">
+									Cidade
+									<select
+										aria-label="Filtrar por cidade"
+										value={cityFilter}
+										onChange={(event) => setCityFilter(event.target.value)}
+										className="h-10 rounded-md border border-line-strong bg-canvas px-3"
+									>
+										<option value="todas">Todas</option>
+										{cities.map((city) => (
+											<option key={city} value={city}>
+												{city}
+											</option>
+										))}
+									</select>
+								</label>
+								<Field label="Ticket mínimo (R$)">
+									<TextInput
+										aria-label="Ticket mínimo (R$)"
+										type="number"
+										min="0"
+										value={minimumTicket}
+										onChange={(event) => setMinimumTicket(event.target.value)}
+										placeholder="Qualquer valor"
+									/>
+								</Field>
+							</div>
+						) : null}
+						<section
+							// biome-ignore lint/a11y/noNoninteractiveTabindex: tabela rolável por teclado
+							tabIndex={0}
+							aria-label="Lista de leads por etapa"
+							className="responsive-table-wrapper"
+						>
+							<table className="w-full border-collapse text-left sm:min-w-[760px]">
+								<thead>
+									<tr className="border-b border-line bg-canvas">
+										{columnsWithOpen.map((column) => (
+											<th
+												key={column.key}
+												className="px-4 py-3 text-[11px] font-bold tracking-wide text-ink-muted uppercase"
+											>
+												{column.header}
+											</th>
+										))}
+									</tr>
+								</thead>
+								<tbody>
+									{visibleGroups.map((group) => {
+										const expanded = expandedStages[group.stage.id] ?? true;
+										return (
+											<Fragment key={group.stage.id}>
+												<tr data-group-header="true" className="bg-ink-soft">
+													<th
+														scope="rowgroup"
+														colSpan={columnsWithOpen.length}
+														className="px-4 py-2 text-left"
+													>
+														<button
+															type="button"
+															aria-expanded={expanded}
+															onClick={() =>
+																setExpandedStages((current) => ({
+																	...current,
+																	[group.stage.id]: !expanded,
+																}))
+															}
+															className="flex w-full items-center justify-between gap-3 text-xs font-bold text-ink-strong"
+														>
+															<span>
+																{expanded ? "▾" : "▸"} {group.stage.name} (
+																{group.count} Leads •{" "}
+																{formatCurrency(group.total_value)})
+															</span>
+														</button>
+													</th>
+												</tr>
+												{expanded
+													? group.cards.map((card) => (
+															<tr
+																key={card.id}
+																className="border-b border-line last:border-b-0 hover:bg-canvas/60"
+															>
+																{columnsWithOpen.map((column) => (
+																	<td
+																		key={column.key}
+																		data-label={column.header}
+																		data-actions={
+																			column.key === "abrir"
+																				? "true"
+																				: undefined
+																		}
+																		className="px-4 py-3 align-middle"
+																	>
+																		{column.render(card)}
+																	</td>
+																))}
+															</tr>
+														))
+													: null}
+											</Fragment>
+										);
+									})}
+								</tbody>
+							</table>
+						</section>
+					</Card>
+				</>
 			) : null}
 
 			<LeadDrawer

@@ -440,9 +440,18 @@ function AdminBody({ data }: { data: AdminDashboard }) {
 											</p>
 										</div>
 									</div>
-									<span className="rounded-full border border-emerald-500 bg-emerald-50 px-3.5 py-1 text-[11px] font-bold text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
-										{formatCurrency(person.total_value)}
-									</span>
+									<div className="flex items-center gap-2">
+										<span className="rounded-full border border-emerald-500 bg-emerald-50 px-3.5 py-1 text-[11px] font-bold text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-300">
+											{formatCurrency(person.total_value)}
+										</span>
+										<Link
+											to="/pipeline"
+											search={{ view: "lista", seller: person.user_id }}
+											className="rounded-md border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-accent-500 transition-colors hover:border-accent-200 hover:bg-accent-50"
+										>
+											Ver progresso
+										</Link>
+									</div>
 								</li>
 							))}
 						</ul>

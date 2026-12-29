@@ -53,6 +53,8 @@ export interface PipelineCard {
 	loss_reason_code: string | null;
 	loss_reason_notes: string | null;
 	last_contact_at: string | null;
+	claimed_at?: string | null;
+	personal_stage_name?: string | null;
 	version: number;
 	has_alert: boolean;
 }
@@ -86,6 +88,7 @@ export interface PipelineFilters {
 	has_alerts?: boolean;
 	q?: string;
 	order_by?: PipelineOrderBy;
+	seller_board?: boolean;
 }
 
 export interface LeadDetailLead {
@@ -154,6 +157,38 @@ export interface LeadFiscal {
 	sector: string | null;
 }
 
+export interface LeadStageProgress {
+	id: string;
+	name: string;
+	code: string;
+	position: number;
+	color_hex: string;
+	is_lost_stage: boolean;
+	is_current: boolean;
+	is_completed: boolean;
+}
+
+export interface LeadLinkedAgendaEvent {
+	id: string;
+	title: string;
+	starts_at: string;
+	ends_at: string;
+	completed_at: string | null;
+	kind: string;
+	owner: { id: string; name: string; avatar_url: string | null };
+}
+
+export interface LeadLinkedTask {
+	id: string;
+	page_id: string;
+	title: string;
+	column_name: string;
+	completed_at: string | null;
+	due_at: string | null;
+	priority: string;
+	assignee: { id: string; name: string; avatar_url: string | null } | null;
+}
+
 export interface LeadDetail {
 	id: string;
 	version: number;
@@ -165,6 +200,9 @@ export interface LeadDetail {
 	loss_reason_code: string | null;
 	loss_reason_notes: string | null;
 	last_contact_at: string | null;
+	claimed_at?: string | null;
+	created_at?: string;
+	updated_at?: string;
 	stage: PipelineStage;
 	assigned_user: {
 		id: string;
@@ -177,6 +215,9 @@ export interface LeadDetail {
 	contacts: LeadContact[];
 	special_dates: LeadSpecialDate[];
 	fiscal: LeadFiscal;
+	stages_progress?: LeadStageProgress[];
+	agenda_events?: LeadLinkedAgendaEvent[];
+	linked_tasks?: LeadLinkedTask[];
 }
 
 export type TimelineNoteType =
@@ -221,6 +262,7 @@ function toPipelineQuery(filters: PipelineFilters): Record<string, QueryValue> {
 		has_alerts: filters.has_alerts,
 		q: filters.q,
 		order_by: filters.order_by,
+		seller_board: filters.seller_board,
 	};
 }
 
