@@ -11,6 +11,7 @@ export type TaskPriority = "BAIXA" | "NORMAL" | "ALTA" | "URGENTE";
 export interface TaskPerson {
 	id: string;
 	name: string;
+	avatar_url?: string | null;
 }
 
 export interface TaskLabelItem {
@@ -263,6 +264,7 @@ export interface TaskCommentItem {
 export interface TaskViewItem {
 	user_id: string;
 	name: string;
+	avatar_url?: string | null;
 	first_viewed_at: string;
 	last_viewed_at: string;
 }

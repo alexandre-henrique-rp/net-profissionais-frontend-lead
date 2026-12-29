@@ -1263,7 +1263,7 @@ function TaskCardBody({
 							key={pessoa.id}
 							className="flex max-w-full items-center gap-1 rounded-full border border-line bg-canvas py-0.5 pl-0.5 pr-2 text-[10px] font-semibold text-ink"
 						>
-							<Avatar name={pessoa.name} size="xs" />
+							<Avatar name={pessoa.name} src={pessoa.avatar_url} size="xs" />
 							<span className="truncate">{pessoa.name}</span>
 						</span>
 					))}

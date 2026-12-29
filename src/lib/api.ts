@@ -113,6 +113,25 @@ export function resolveApiUrl(
 	return `${API_BASE_URL}${normalized}${buildQueryString(query)}`;
 }
 
+/** Resolve a URL de um recurso binário da API (ex.: avatar de perfil). */
+export function apiAssetUrl(path: string | null | undefined): string | null {
+	if (!path) return null;
+
+	const trimmed = path.trim();
+	if (!trimmed) return null;
+
+	if (
+		trimmed.startsWith("http://") ||
+		trimmed.startsWith("https://") ||
+		trimmed.startsWith("blob:") ||
+		trimmed.startsWith("data:")
+	) {
+		return trimmed;
+	}
+
+	return resolveApiUrl(trimmed);
+}
+
 interface SuccessEnvelope<T> {
 	success: true;
 	data: T;

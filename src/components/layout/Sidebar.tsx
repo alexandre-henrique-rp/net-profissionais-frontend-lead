@@ -29,6 +29,7 @@ import { Avatar } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 import { useToast } from "../ui/Toast";
+import { ProfileDialog } from "./ProfileDialog";
 
 export interface SidebarProps {
 	session: Session;
@@ -402,6 +403,7 @@ export function Sidebar({
 	);
 	const logout = useLogout();
 	const closeButtonRef = useRef<HTMLButtonElement>(null);
+	const [profileOpen, setProfileOpen] = useState(false);
 
 	useEffect(() => {
 		if (!mobileOpen) return;
@@ -586,15 +588,27 @@ export function Sidebar({
 
 				{/* Cartão de Perfil no Rodapé da Sidebar */}
 				<div className="mx-3 mb-3 mt-auto flex items-center gap-2 rounded-xl border border-line bg-canvas p-2.5">
-					<Avatar name={session.name} tone="brand" size="sm" />
-					<div className="min-w-0 flex-1 leading-tight text-left">
-						<p className="truncate text-[13px] font-bold text-ink-strong">
-							{session.name}
-						</p>
-						<p className="truncate text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-							● {ROLE_LABELS[session.operationalRole]}
-						</p>
-					</div>
+					<button
+						type="button"
+						aria-label="Abrir meu perfil"
+						onClick={() => setProfileOpen(true)}
+						className="flex min-w-0 flex-1 items-center gap-2 rounded-lg text-left transition-colors hover:opacity-85 focus-visible:outline-2 focus-visible:outline-accent-500"
+					>
+						<Avatar
+							name={session.name}
+							src={session.avatarUrl}
+							tone="brand"
+							size="sm"
+						/>
+						<div className="min-w-0 flex-1 leading-tight text-left">
+							<p className="truncate text-[13px] font-bold text-ink-strong">
+								{session.name}
+							</p>
+							<p className="truncate text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+								● {ROLE_LABELS[session.operationalRole]}
+							</p>
+						</div>
+					</button>
 					<button
 						type="button"
 						aria-label="Sair da conta"
@@ -607,6 +621,12 @@ export function Sidebar({
 					</button>
 				</div>
 			</aside>
+
+			<ProfileDialog
+				open={profileOpen}
+				session={session}
+				onClose={() => setProfileOpen(false)}
+			/>
 
 			{/* Barra de navegação inferior fixa no mobile (< lg) */}
 			<nav

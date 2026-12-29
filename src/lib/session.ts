@@ -33,6 +33,8 @@ export interface Session {
 	role: UserRole;
 	/** Subfunção operacional: define dashboard e navegação. */
 	operationalRole: OperationalRole;
+	/** URL relativa da foto de perfil (`null` usa as iniciais). */
+	avatarUrl?: string | null;
 }
 
 /** Rótulo do papel exibido no cartão de perfil da sidebar e da topbar. */
@@ -57,6 +59,7 @@ export const mockSession: Session = {
 	email: "carlos.admin@netprofissional.com.br",
 	role: "ADMIN",
 	operationalRole: "ADMIN",
+	avatarUrl: null,
 };
 
 /** Resposta de `GET /auth/me`. */
@@ -67,6 +70,7 @@ export interface MeResponse {
 		email: string;
 		role: UserRole;
 		operationalRole: OperationalRole;
+		avatarUrl?: string | null;
 	};
 	tenant: { id: string; name: string; tradeName: string | null };
 }
@@ -81,6 +85,7 @@ export function toSession(me: MeResponse): Session {
 		email: me.user.email,
 		role: me.user.role,
 		operationalRole: me.user.operationalRole,
+		avatarUrl: me.user.avatarUrl ?? null,
 	};
 }
 
@@ -127,6 +132,51 @@ export function useSession(): Session {
 	}
 
 	return data;
+}
+
+/** Envia nova foto de perfil (`PUT /auth/me/avatar`) e atualiza a sessão. */
+export function useUploadAvatar() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (file: File) => {
+			const formData = new FormData();
+			formData.append("file", file);
+
+			return apiFetch<{ avatar_url: string }>("/auth/me/avatar", {
+				method: "PUT",
+				body: formData,
+			});
+		},
+		onSuccess: (result) => {
+			client.setQueryData<Session>(sessionQueryKey, (current) =>
+				current ? { ...current, avatarUrl: result.avatar_url } : current,
+			);
+			void client.invalidateQueries({ queryKey: sessionQueryKey });
+			void client.invalidateQueries({ queryKey: ["tasks"] });
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+			void client.invalidateQueries({ queryKey: ["users"] });
+		},
+	});
+}
+
+/** Remove a foto de perfil (`DELETE /auth/me/avatar`) e volta para as iniciais. */
+export function useRemoveAvatar() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: () =>
+			apiFetch<{ avatar_url: null }>("/auth/me/avatar", { method: "DELETE" }),
+		onSuccess: () => {
+			client.setQueryData<Session>(sessionQueryKey, (current) =>
+				current ? { ...current, avatarUrl: null } : current,
+			);
+			void client.invalidateQueries({ queryKey: sessionQueryKey });
+			void client.invalidateQueries({ queryKey: ["tasks"] });
+			void client.invalidateQueries({ queryKey: ["agenda"] });
+			void client.invalidateQueries({ queryKey: ["users"] });
+		},
+	});
 }
 
 /**

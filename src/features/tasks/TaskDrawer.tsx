@@ -331,7 +331,11 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 											title={`${visualizacao.name} · ${dataHoraCurta(visualizacao.last_viewed_at)}`}
 											className="inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-2 py-0.5 text-[11px]"
 										>
-											<Avatar name={visualizacao.name} size="xs" />
+											<Avatar
+												name={visualizacao.name}
+												src={visualizacao.avatar_url}
+												size="xs"
+											/>
 											<span className="font-semibold text-ink-strong">
 												{visualizacao.name}
 											</span>

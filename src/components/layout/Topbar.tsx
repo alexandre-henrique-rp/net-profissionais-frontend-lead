@@ -14,6 +14,7 @@ import { ROLE_LABELS, type Session } from "../../lib/session";
 import { useColorScheme } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
 import { NotificationBell } from "./NotificationBell";
+import { ProfileDialog } from "./ProfileDialog";
 
 export interface TopbarProps {
 	session: Session;
@@ -89,6 +90,7 @@ export function Topbar({ session }: TopbarProps) {
 	const searchRef = useRef<HTMLInputElement>(null);
 	const searchBoxRef = useRef<HTMLDivElement>(null);
 	const [createOpen, setCreateOpen] = useState(false);
+	const [profileOpen, setProfileOpen] = useState(false);
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [termo, setTermo] = useState("");
@@ -400,9 +402,19 @@ export function Topbar({ session }: TopbarProps) {
 					{/* Sino de alertas (`Tela 07-B` do Penpot) */}
 					<NotificationBell />
 
-					{/* Cartão de Perfil na Topbar */}
-					<div className="flex h-9 items-center gap-2.5">
-						<Avatar name={session.name} tone="brand" size="sm" />
+					{/* Cartão de Perfil na Topbar (abre modal Meu Perfil / Avatar) */}
+					<button
+						type="button"
+						aria-label="Abrir meu perfil"
+						onClick={() => setProfileOpen(true)}
+						className="flex h-9 items-center gap-2.5 rounded-lg px-1.5 transition-colors hover:bg-ink-soft focus-visible:outline-2 focus-visible:outline-accent-500"
+					>
+						<Avatar
+							name={session.name}
+							src={session.avatarUrl}
+							tone="brand"
+							size="sm"
+						/>
 						<div className="hidden text-left leading-tight md:block">
 							<p className="text-[13px] font-bold text-ink-strong">
 								{session.name}
@@ -411,7 +423,7 @@ export function Topbar({ session }: TopbarProps) {
 								● {ROLE_LABELS[session.operationalRole]}
 							</p>
 						</div>
-					</div>
+					</button>
 				</div>
 			</header>
 
@@ -425,6 +437,12 @@ export function Topbar({ session }: TopbarProps) {
 				open={createOpen}
 				onClose={() => setCreateOpen(false)}
 				onCreated={saveLead}
+			/>
+
+			<ProfileDialog
+				open={profileOpen}
+				session={session}
+				onClose={() => setProfileOpen(false)}
 			/>
 		</>
 	);
