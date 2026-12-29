@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { startRealtime, stopRealtime } from "../../lib/realtime";
 import { useSession } from "../../lib/session";
+import { CompletionCelebrationHost } from "../ui/CompletionCelebration";
 import { ToastProvider } from "../ui/Toast";
 import { InstallAppBanner } from "./InstallAppBanner";
 import { Sidebar } from "./Sidebar";
@@ -32,6 +33,7 @@ export function AppShell({ children }: AppShellProps) {
 
 	return (
 		<ToastProvider>
+			<CompletionCelebrationHost />
 			<div className="grid h-dvh w-full max-w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden overflow-x-clip bg-canvas">
 				<Topbar session={session} />
 				<div className="grid min-h-0 min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[250px_minmax(0,1fr)]">

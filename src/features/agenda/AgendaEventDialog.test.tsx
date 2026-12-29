@@ -7,6 +7,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { subscribeCompletionCelebration } from "#/components/ui/CompletionCelebration";
 import { ToastProvider } from "#/components/ui/Toast";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import type { AgendaEvent } from "#/features/agenda/api";
@@ -789,6 +790,42 @@ describe("Modal de evento da agenda", () => {
 						call.method === "POST" && call.path === "/agenda/evt-1/reopen",
 				),
 			).toBe(true);
+		});
+
+		it("dispara a animação de celebração só ao concluir (não ao desfazer)", async () => {
+			const onCelebrate = vi.fn();
+			const unsubscribe = subscribeCompletionCelebration(onCelebrate);
+
+			try {
+				installApiMock({
+					"GET /auth/me": () => envelope(meResponse(SELLER_USER)),
+				});
+				renderDialog({ event: EVENTO });
+
+				const dialog = await screen.findByRole("dialog", {
+					name: "Editar evento",
+				});
+				fireEvent.click(
+					await within(dialog).findByRole("button", {
+						name: "Marcar como concluída",
+					}),
+				);
+
+				await within(dialog).findByRole("button", {
+					name: "Desfazer conclusão",
+				});
+				expect(onCelebrate).toHaveBeenCalledTimes(1);
+
+				fireEvent.click(
+					within(dialog).getByRole("button", { name: "Desfazer conclusão" }),
+				);
+				await within(dialog).findByRole("button", {
+					name: "Marcar como concluída",
+				});
+				expect(onCelebrate).toHaveBeenCalledTimes(1);
+			} finally {
+				unsubscribe();
+			}
 		});
 
 		it("@spec:AC-320 quem não é dono nem Administrador não vê o botão", async () => {

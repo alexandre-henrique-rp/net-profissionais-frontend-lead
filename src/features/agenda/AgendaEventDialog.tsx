@@ -8,6 +8,7 @@ import {
 	useState,
 } from "react";
 import { Button } from "#/components/ui/Button";
+import { triggerCompletionCelebration } from "#/components/ui/CompletionCelebration";
 import { ConfirmDialog } from "#/components/ui/ConfirmDialog";
 import { Dialog } from "#/components/ui/Dialog";
 import { Field, TextInput } from "#/components/ui/Field";
@@ -153,12 +154,18 @@ function useCompletionAction(
 	function toggle() {
 		if (!event) return;
 
+		const nextCompleted = !completed;
+
 		setCompleted.mutate(
-			{ id: event.id, completed: !completed },
+			{ id: event.id, completed: nextCompleted },
 			{
 				onSuccess: (updated) => {
-					setCompletedState(isCompletedAgendaEvent(updated));
+					const isDone = isCompletedAgendaEvent(updated);
+					setCompletedState(isDone);
 					setCompletionError(null);
+					if (nextCompleted && isDone) {
+						triggerCompletionCelebration();
+					}
 				},
 				onError: (error) => setCompletionError(errorMessage(error)),
 			},

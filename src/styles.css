@@ -590,3 +590,144 @@ video {
 		transition-behavior: allow-discrete;
 	}
 }
+
+/* Animação de celebração ao concluir um agendamento (Foguete NP + rastro arco-íris da marca) */
+@keyframes np-celebration-flight {
+	0% {
+		transform: translate(-18vw, 94vh) rotate(26deg) scale(0.78);
+		opacity: 0;
+	}
+	12% {
+		opacity: 1;
+	}
+	48% {
+		transform: translate(44vw, 38vh) rotate(32deg) scale(1.06);
+		opacity: 1;
+	}
+	86% {
+		opacity: 1;
+	}
+	100% {
+		transform: translate(116vw, -18vh) rotate(38deg) scale(0.92);
+		opacity: 0;
+	}
+}
+
+@keyframes np-celebration-trail {
+	0% {
+		stroke-dashoffset: 1300;
+		opacity: 0;
+	}
+	16% {
+		opacity: 0.92;
+	}
+	62% {
+		stroke-dashoffset: 0;
+		opacity: 0.88;
+	}
+	100% {
+		stroke-dashoffset: -450;
+		opacity: 0;
+	}
+}
+
+@keyframes np-celebration-sparkle {
+	0% {
+		transform: scale(0) rotate(0deg);
+		opacity: 0;
+	}
+	32% {
+		transform: scale(1.18) rotate(38deg);
+		opacity: 1;
+	}
+	100% {
+		transform: scale(0.25) rotate(130deg) translateY(-18px);
+		opacity: 0;
+	}
+}
+
+@keyframes np-celebration-flame {
+	0%,
+	100% {
+		transform: scaleY(0.92) scaleX(0.96);
+	}
+	50% {
+		transform: scaleY(1.24) scaleX(1.08);
+	}
+}
+
+@keyframes np-celebration-flash {
+	0% {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	25% {
+		opacity: 0.65;
+	}
+	100% {
+		opacity: 0;
+		transform: translateY(-6px);
+	}
+}
+
+@keyframes np-celebration-reduced-badge {
+	0% {
+		opacity: 0;
+		transform: scale(0.84);
+	}
+	30% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	75% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(0.96);
+	}
+}
+
+.np-celebration-flash {
+	animation: np-celebration-flash 0.9s ease-out forwards;
+}
+
+.np-celebration-trail {
+	stroke-dasharray: 1300;
+	stroke-dashoffset: 1300;
+	animation: np-celebration-trail 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.np-celebration-rocket {
+	will-change: transform, opacity;
+	animation: np-celebration-flight 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.np-celebration-flame {
+	transform-box: fill-box;
+	transform-origin: center top;
+	animation: np-celebration-flame 0.14s ease-in-out infinite;
+}
+
+.np-celebration-sparkle {
+	transform-box: fill-box;
+	transform-origin: center;
+	opacity: 0;
+	animation: np-celebration-sparkle 0.85s ease-out forwards;
+}
+
+.np-celebration-reduced {
+	display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.np-celebration-motion {
+		display: none;
+	}
+
+	.np-celebration-reduced {
+		display: flex;
+		animation: np-celebration-reduced-badge 0.7s ease-out forwards;
+	}
+}
