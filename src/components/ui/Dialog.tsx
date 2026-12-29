@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import {
+	type ReactNode,
+	type TouchEvent,
+	useEffect,
+	useId,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 export interface DialogProps {
@@ -12,10 +19,11 @@ export interface DialogProps {
 	headerAction?: ReactNode;
 	/**
 	 * Formato responsivo: `modal` (bottom-sheet no mobile, centrado em sm+),
-	 * `drawer` (gaveta lateral, tela cheia no mobile) ou `sheet` (lateral no
-	 * desktop e **folha de baixo** no mobile).
+	 * `drawer` (gaveta lateral, tela cheia no mobile), `sheet` (lateral no
+	 * desktop e folha de baixo no mobile) ou `bottom-sheet` (down-drawer com
+	 * alça e gesto de arrastar para baixo no mobile; modal centrado em sm+).
 	 */
-	variant?: "modal" | "drawer" | "sheet";
+	variant?: "modal" | "drawer" | "sheet" | "bottom-sheet";
 }
 
 /**
@@ -69,8 +77,42 @@ export function Dialog({
 	const backdropRef = useRef<HTMLDivElement>(null);
 	const panelRef = useRef<HTMLDivElement>(null);
 	const pressedBackdropRef = useRef(false);
+	const touchStartYRef = useRef<number | null>(null);
+	const [dragOffsetY, setDragOffsetY] = useState(0);
 	const onCloseRef = useRef(onClose);
 	onCloseRef.current = onClose;
+
+	useEffect(() => {
+		if (!open) {
+			touchStartYRef.current = null;
+			setDragOffsetY(0);
+		}
+	}, [open]);
+
+	const supportsSwipeClose = variant === "bottom-sheet" || variant === "sheet";
+
+	function handleSheetTouchStart(event: TouchEvent<HTMLElement>) {
+		if (!supportsSwipeClose || event.touches.length !== 1) return;
+		touchStartYRef.current = event.touches[0].clientY;
+	}
+
+	function handleSheetTouchMove(event: TouchEvent<HTMLElement>) {
+		if (!supportsSwipeClose || touchStartYRef.current === null) return;
+		const delta = event.touches[0].clientY - touchStartYRef.current;
+		if (delta > 0) {
+			setDragOffsetY(delta);
+		}
+	}
+
+	function handleSheetTouchEnd() {
+		if (!supportsSwipeClose || touchStartYRef.current === null) return;
+		const finalOffset = dragOffsetY;
+		touchStartYRef.current = null;
+		setDragOffsetY(0);
+		if (finalOffset > 80) {
+			onCloseRef.current();
+		}
+	}
 
 	useEffect(() => {
 		if (!open) return;
@@ -184,6 +226,7 @@ export function Dialog({
 
 	const isDrawer = variant === "drawer";
 	const isSheet = variant === "sheet";
+	const isBottomSheet = variant === "bottom-sheet";
 
 	return createPortal(
 		<div
@@ -203,15 +246,45 @@ export function Dialog({
 				aria-labelledby={titleId}
 				aria-describedby={description ? descriptionId : undefined}
 				tabIndex={-1}
+				data-variant={variant}
+				style={
+					dragOffsetY > 0
+						? {
+								transform: `translateY(${dragOffsetY}px)`,
+								transition: "none",
+							}
+						: undefined
+				}
 				className={
 					isDrawer
 						? `flex h-dvh w-full max-w-none flex-col overflow-hidden rounded-none border-l border-line bg-surface shadow-2xl outline-none safe-pb sm:max-w-[520px] sm:pb-0 ${className}`
 						: isSheet
-							? `flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-2xl outline-none safe-pb sm:h-dvh sm:max-h-none sm:max-w-[520px] sm:rounded-none sm:border-t-0 sm:border-l sm:pb-0 ${className}`
-							: `flex max-h-[92dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-xl outline-none safe-pb sm:max-h-[min(90dvh,820px)] sm:max-w-[560px] sm:rounded-xl sm:pb-0 ${className}`
+							? `flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-2xl border-t border-line bg-surface shadow-2xl outline-none safe-pb transition-transform sm:h-dvh sm:max-h-none sm:max-w-[520px] sm:rounded-none sm:border-t-0 sm:border-l sm:pb-0 ${className}`
+							: isBottomSheet
+								? `flex max-h-[92dvh] w-full max-w-full flex-col overflow-hidden rounded-t-3xl border border-line bg-surface shadow-2xl outline-none safe-pb transition-transform sm:max-h-[min(90dvh,820px)] sm:max-w-[560px] sm:rounded-xl sm:pb-0 ${className}`
+								: `flex max-h-[92dvh] w-full max-w-full flex-col overflow-hidden rounded-t-2xl border border-line bg-surface shadow-xl outline-none safe-pb sm:max-h-[min(90dvh,820px)] sm:max-w-[560px] sm:rounded-xl sm:pb-0 ${className}`
 				}
 			>
-				<header className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-line px-4 py-3.5 sm:flex-nowrap sm:gap-4 sm:px-5 sm:py-4">
+				{supportsSwipeClose ? (
+					<div
+						data-testid="dialog-drag-handle"
+						onTouchStart={handleSheetTouchStart}
+						onTouchMove={handleSheetTouchMove}
+						onTouchEnd={handleSheetTouchEnd}
+						className="flex shrink-0 cursor-grab touch-none justify-center pt-2.5 pb-1 sm:hidden"
+					>
+						<span
+							aria-hidden="true"
+							className="h-1.5 w-12 rounded-full bg-line-strong"
+						/>
+					</div>
+				) : null}
+				<header
+					onTouchStart={supportsSwipeClose ? handleSheetTouchStart : undefined}
+					onTouchMove={supportsSwipeClose ? handleSheetTouchMove : undefined}
+					onTouchEnd={supportsSwipeClose ? handleSheetTouchEnd : undefined}
+					className="flex shrink-0 items-start justify-between gap-3 border-b border-line px-4 py-3 sm:gap-4 sm:px-5 sm:py-4"
+				>
 					<div className="min-w-0 flex-1">
 						<h2
 							id={titleId}
@@ -228,15 +301,27 @@ export function Dialog({
 							</p>
 						) : null}
 					</div>
-					<div className="flex shrink-0 items-center gap-2">
+					<div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
 						{headerAction}
 						<button
 							type="button"
 							aria-label="Fechar"
 							onClick={onClose}
-							className="touch-target flex size-9 items-center justify-center rounded-md text-lg leading-none text-ink-muted hover:bg-canvas focus-visible:outline-2 focus-visible:outline-accent-500"
+							className="touch-target inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-ink-soft text-ink-strong transition-colors hover:bg-line focus-visible:outline-2 focus-visible:outline-accent-500 sm:size-9"
 						>
-							×
+							<svg
+								aria-hidden="true"
+								viewBox="0 0 24 24"
+								fill="none"
+								className="size-5"
+							>
+								<path
+									d="M6 6l12 12M18 6 6 18"
+									stroke="currentColor"
+									strokeWidth="2.2"
+									strokeLinecap="round"
+								/>
+							</svg>
 						</button>
 					</div>
 				</header>

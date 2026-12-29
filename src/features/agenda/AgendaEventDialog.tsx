@@ -525,6 +525,7 @@ export function AgendaEventDialog({
 		<>
 			<Dialog
 				open={open}
+				variant="bottom-sheet"
 				title={event ? "Editar evento" : "Novo evento"}
 				description={
 					event
@@ -1206,6 +1207,7 @@ function AgendaEventDetails({
 		<>
 			<Dialog
 				open={open}
+				variant="bottom-sheet"
 				title={event.title}
 				description={
 					readOnly

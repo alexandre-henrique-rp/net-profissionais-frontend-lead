@@ -169,4 +169,27 @@ describe("diálogo aninhado", () => {
 		const dialog = screen.getByRole("dialog", { name: "Ficha lateral" });
 		expect(dialog).toHaveClass("h-dvh", "w-full", "sm:max-w-[520px]");
 	});
+
+	it("bottom-sheet exibe alça de arraste, botão fechar ampliado e fecha ao arrastar para baixo", () => {
+		const onClose = vi.fn();
+		render(
+			<Dialog open variant="bottom-sheet" title="Detalhes" onClose={onClose}>
+				<p>Conteúdo do evento</p>
+			</Dialog>,
+		);
+
+		const dialog = screen.getByRole("dialog", { name: "Detalhes" });
+		expect(dialog).toHaveAttribute("data-variant", "bottom-sheet");
+
+		const closeBtn = screen.getByRole("button", { name: "Fechar" });
+		expect(closeBtn).toHaveClass("size-11");
+		expect(closeBtn.querySelector("svg")).not.toBeNull();
+
+		const handle = screen.getByTestId("dialog-drag-handle");
+		fireEvent.touchStart(handle, { touches: [{ clientY: 100 }] });
+		fireEvent.touchMove(handle, { touches: [{ clientY: 220 }] });
+		fireEvent.touchEnd(handle);
+
+		expect(onClose).toHaveBeenCalledTimes(1);
+	});
 });
