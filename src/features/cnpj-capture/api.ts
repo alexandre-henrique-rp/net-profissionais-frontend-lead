@@ -193,28 +193,17 @@ export function useCnpjStates(enabled = true) {
 	});
 }
 
-export function useCnpjCities(estadoId: string, nome: string, enabled = true) {
-	const cleanedName = nome.trim();
+export function useCnpjCities(estadoId: string, enabled = true) {
 	const cleanedState = estadoId.trim().toUpperCase();
-	const canFetch = enabled && cleanedName.length >= 2;
 
 	return useQuery({
-		queryKey: [
-			"integrations",
-			"cnpj-capture",
-			"cities",
-			cleanedState,
-			cleanedName,
-		],
+		queryKey: ["integrations", "cnpj-capture", "cities", cleanedState || "ALL"],
 		queryFn: () =>
 			apiFetch<CnpjCityOption[]>("/integrations/cnpj-capture/cities", {
-				query: {
-					...(cleanedState ? { estado_id: cleanedState } : {}),
-					nome: cleanedName,
-				},
+				query: cleanedState ? { estado_id: cleanedState } : undefined,
 			}),
-		enabled: canFetch,
-		staleTime: 60_000,
+		enabled,
+		staleTime: 10 * 60 * 1000,
 		retry: false,
 	});
 }

@@ -106,11 +106,20 @@ describe("CnpjCapturePage", () => {
 					{ id: "MG", nome: "Minas Gerais" },
 					{ id: "SP", nome: "São Paulo" },
 				]),
-			"GET /integrations/cnpj-capture/cities": () =>
-				envelope([
+			"GET /integrations/cnpj-capture/cities": ({ url }) => {
+				const uf = url.searchParams.get("estado_id");
+				if (uf === "SP") {
+					return envelope([
+						{ id: "7107", nome: "SAO PAULO" },
+						{ id: "6001", nome: "CAMPINAS" },
+					]);
+				}
+				return envelope([
 					{ id: "7107", nome: "SAO PAULO" },
 					{ id: "6001", nome: "CAMPINAS" },
-				]),
+					{ id: "4123", nome: "BELO HORIZONTE" },
+				]);
+			},
 			"GET /integrations/cnpj-capture/cnaes": () =>
 				envelope([
 					{
@@ -185,6 +194,36 @@ describe("CnpjCapturePage", () => {
 		expect(screen.getByText(/Base 2026-12/i)).toBeInTheDocument();
 		expect(screen.getByText(/999\.500/)).toBeInTheDocument();
 
+		// Carrega todas as cidades inicialmente (sem estado_id)
+		const citySelect = screen.getByLabelText("Cidade");
+		expect(
+			await screen.findByRole("option", { name: "BELO HORIZONTE (4123)" }),
+		).toBeInTheDocument();
+		expect(
+			api.calls.some(
+				(call) =>
+					call.method === "GET" &&
+					call.path === "/integrations/cnpj-capture/cities" &&
+					!call.url.searchParams.get("estado_id"),
+			),
+		).toBe(true);
+
+		// Seleciona UF = SP e confirma filtro de cidades por estado
+		fireEvent.change(screen.getByLabelText("UF"), { target: { value: "SP" } });
+		await waitFor(() => {
+			expect(
+				screen.queryByRole("option", { name: "BELO HORIZONTE (4123)" }),
+			).not.toBeInTheDocument();
+		});
+		expect(
+			api.calls.some(
+				(call) =>
+					call.method === "GET" &&
+					call.path === "/integrations/cnpj-capture/cities" &&
+					call.url.searchParams.get("estado_id") === "SP",
+			),
+		).toBe(true);
+
 		// Seleciona CNAE principal via catálogo
 		fireEvent.change(
 			screen.getByPlaceholderText("Buscar CNAE por nome ou prefixo"),
@@ -192,19 +231,16 @@ describe("CnpjCapturePage", () => {
 		);
 		fireEvent.click(await screen.findByText("6203100"));
 
-		// Seleciona duas cidades e verifica aviso de múltiplas cidades + CNAE
-		fireEvent.change(
-			screen.getByPlaceholderText("Buscar cidade (ex.: campinas)"),
-			{ target: { value: "sa" } },
-		);
-		fireEvent.click(await screen.findByText("SAO PAULO"));
+		// Seleciona duas cidades no select e verifica aviso de múltiplas cidades + CNAE
+		fireEvent.change(citySelect, { target: { value: "7107" } });
+		fireEvent.change(citySelect, { target: { value: "6001" } });
 
-		fireEvent.change(
-			screen.getByPlaceholderText("Buscar cidade (ex.: campinas)"),
-			{ target: { value: "ca" } },
-		);
-		fireEvent.click(await screen.findByText("CAMPINAS"));
-
+		expect(
+			screen.getByRole("button", { name: "Remover cidade SAO PAULO" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Remover cidade CAMPINAS" }),
+		).toBeInTheDocument();
 		expect(screen.getByTestId("multicity-cnae-warning")).toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: "Buscar empresas" }));

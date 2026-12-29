@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useMemo, useState } from "react";
 import { PageHeader } from "#/components/layout/PageHeader";
 import { Badge } from "#/components/ui/Badge";
 import { Button } from "#/components/ui/Button";
@@ -312,17 +312,17 @@ export function CnpjCapturePage() {
 		"atividade_principal_id" | "atividade_id"
 	>("atividade_principal_id");
 	const [cnaeSearch, setCnaeSearch] = useState("");
-	const [citySearch, setCitySearch] = useState("");
 	const [selectedCities, setSelectedCities] = useState<CnpjCityOption[]>([]);
 
 	const apiEnabled = statusQuery.data?.enabled === true;
 	const statesQuery = useCnpjStates(apiEnabled);
-	const citiesQuery = useCnpjCities(
-		filters.estado_id ?? "",
-		citySearch,
-		apiEnabled,
-	);
+	const citiesQuery = useCnpjCities(filters.estado_id ?? "", apiEnabled);
 	const cnaesQuery = useCnpjCnaes(cnaeSearch, apiEnabled);
+
+	const cityOptions = useMemo(() => {
+		const list = citiesQuery.data ?? [];
+		return [...list].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+	}, [citiesQuery.data]);
 
 	const [limite, setLimite] = useState(20);
 	const [maxBatchLeads, setMaxBatchLeads] = useState(25);
@@ -373,6 +373,15 @@ export function CnpjCapturePage() {
 		setFilters((prev) => ({ ...prev, [key]: value }));
 	}
 
+	function handleStateChange(nextState: string) {
+		setSelectedCities([]);
+		setFilters((prev) => ({
+			...prev,
+			estado_id: nextState,
+			cidade_id: "",
+		}));
+	}
+
 	function addCity(city: CnpjCityOption) {
 		setSelectedCities((prev) => {
 			if (prev.some((c) => c.id === city.id) || prev.length >= 50) return prev;
@@ -383,7 +392,6 @@ export function CnpjCapturePage() {
 			}));
 			return next;
 		});
-		setCitySearch("");
 	}
 
 	function removeCity(cityId: string) {
@@ -724,7 +732,7 @@ export function CnpjCapturePage() {
 									<select
 										aria-label="UF"
 										value={filters.estado_id ?? ""}
-										onChange={(e) => updateFilter("estado_id", e.target.value)}
+										onChange={(e) => handleStateChange(e.target.value)}
 										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
 									>
 										{stateOptions.map((opt) => (
@@ -886,36 +894,52 @@ export function CnpjCapturePage() {
 								</Field>
 							</div>
 
-							<div className="relative flex flex-col gap-1 sm:col-span-2">
+							<div className="flex flex-col gap-1 sm:col-span-2">
 								<Field label="Cidades (até 50, catálogo sem cota)">
-									<TextInput
-										placeholder="Buscar cidade (ex.: campinas)"
-										value={citySearch}
-										onChange={(e) => setCitySearch(e.target.value)}
-									/>
-								</Field>
-								{citiesQuery.data && citiesQuery.data.length > 0 ? (
-									<ul
-										aria-label="Sugestões de cidades"
-										className="absolute left-0 right-0 top-[62px] z-20 max-h-48 overflow-auto rounded-md border border-line bg-surface shadow-md"
+									<select
+										aria-label="Cidade"
+										value=""
+										disabled={
+											!apiEnabled ||
+											citiesQuery.isLoading ||
+											selectedCities.length >= 50
+										}
+										onChange={(e) => {
+											const cityId = e.target.value;
+											if (!cityId) return;
+											const city = cityOptions.find((c) => c.id === cityId);
+											if (city) addCity(city);
+										}}
+										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
 									>
-										{citiesQuery.data.slice(0, 12).map((city) => (
-											<li key={city.id}>
-												<button
-													type="button"
-													onClick={() => addCity(city)}
-													className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-xs hover:bg-canvas"
-												>
-													<span className="font-semibold text-ink-strong">
-														{city.nome}
-													</span>
-													<span className="font-mono text-ink-muted">
-														{city.id}
-													</span>
-												</button>
-											</li>
+										{citiesQuery.isLoading ? (
+											<option value="">Carregando cidades…</option>
+										) : (
+											<option value="">
+												{filters.estado_id
+													? `Selecione uma cidade de ${filters.estado_id}`
+													: "Selecione uma cidade (todas do Brasil)"}
+											</option>
+										)}
+										{cityOptions.map((city) => (
+											<option
+												key={city.id}
+												value={city.id}
+												disabled={selectedCities.some((c) => c.id === city.id)}
+											>
+												{city.nome} ({city.id})
+											</option>
 										))}
-									</ul>
+									</select>
+								</Field>
+								{citiesQuery.isError ? (
+									<p className="text-[11px] font-semibold text-brand-600">
+										Não foi possível carregar a lista de cidades da API.
+									</p>
+								) : !citiesQuery.isLoading && cityOptions.length > 0 ? (
+									<p className="text-[11px] text-ink-muted">
+										{NUMBER_FMT.format(cityOptions.length)} cidades disponíveis
+									</p>
 								) : null}
 								{selectedCities.length > 0 ? (
 									<div className="mt-1 flex flex-wrap gap-1.5">
