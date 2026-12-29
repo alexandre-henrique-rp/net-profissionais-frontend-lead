@@ -12,12 +12,16 @@ import {
 	type CnpjCaptureFiltersInput,
 	type CnpjCaptureSearchResult,
 	type CnpjCaptureTemperature,
-	hasHeavySpWarning,
+	type CnpjCityOption,
+	hasHeavyMultiCityCnaeWarning,
 	useCnpjCaptureImport,
 	useCnpjCaptureImportBatch,
 	useCnpjCaptureLookup,
 	useCnpjCaptureSearch,
 	useCnpjCaptureStatus,
+	useCnpjCities,
+	useCnpjCnaes,
+	useCnpjStates,
 } from "./api";
 
 type CaptureTab = "search" | "single";
@@ -46,24 +50,88 @@ const CURRENCY = new Intl.NumberFormat("pt-BR", {
 
 const NUMBER_FMT = new Intl.NumberFormat("pt-BR");
 
-function formatError(error: unknown, fallback: string): string {
+function extractErrorDetails(error: unknown): {
+	message: string;
+	upgradeUrl?: string;
+} {
 	if (error instanceof ApiError) {
+		const details =
+			error.details && typeof error.details === "object"
+				? (error.details as {
+						upgrade_url?: unknown;
+						retry_after_seconds?: unknown;
+					})
+				: undefined;
+		const upgradeUrl =
+			typeof details?.upgrade_url === "string"
+				? details.upgrade_url
+				: undefined;
+		const retryAfter =
+			typeof details?.retry_after_seconds === "number"
+				? details.retry_after_seconds
+				: undefined;
+
 		if (error.code === "CNPJ_API_TIMEOUT" || error.status === 503) {
-			return (
-				error.message ||
-				"A consulta demorou demais na API de CNPJ (503). Evite combinar estado SP com CNAE, município, CEP, razão social, nome fantasia, sócio ou natureza jurídica."
-			);
+			return {
+				message:
+					error.message ||
+					"A busca passou do tempo limite (8s); use mais filtros ou evite combinar várias cidades com CNAE.",
+			};
+		}
+		if (error.code === "CNPJ_API_QUOTA_EXCEEDED") {
+			return {
+				message:
+					error.message ||
+					"Cota mensal da API de CNPJ esgotada. Faça upgrade ou aguarde a renovação.",
+				upgradeUrl,
+			};
+		}
+		if (error.code === "CNPJ_API_PLAN_NO_SEARCH") {
+			return {
+				message:
+					error.message ||
+					"Seu plano na API de CNPJ não inclui busca por filtros.",
+				upgradeUrl,
+			};
+		}
+		if (error.code === "CNPJ_API_RATE_LIMIT") {
+			return {
+				message: retryAfter
+					? `${error.message || "Limite de requisições por minuto atingido."} Tente novamente em ${retryAfter}s.`
+					: error.message || "Limite de requisições por minuto atingido.",
+			};
 		}
 		if (error.code === "CNPJ_FILTER_REQUIRED") {
-			return "Informe pelo menos um filtro para pesquisar CNPJs (ex.: situação cadastral, UF, CNAE ou data de abertura).";
+			return {
+				message:
+					"Informe pelo menos um filtro para pesquisar CNPJs (ex.: situação cadastral, UF, CNAE ou data de abertura).",
+			};
 		}
 		if (error.code === "CNPJ_API_NOT_CONFIGURED") {
-			return "API de CNPJ não configurada no servidor. Configure CNPJ_API_CLIENT_ID e CNPJ_API_CLIENT_SECRET.";
+			return {
+				message:
+					"API de CNPJ não configurada no servidor. Configure CNPJ_API_CLIENT_ID e CNPJ_API_CLIENT_SECRET.",
+			};
 		}
-		return error.message || fallback;
+		return {
+			message: error.message || "Não foi possível concluir a operação.",
+		};
 	}
-	if (error instanceof Error && error.message) return error.message;
-	return fallback;
+	if (error instanceof Error && error.message)
+		return { message: error.message };
+	return { message: "Não foi possível concluir a operação." };
+}
+
+function formatError(error: unknown, fallback: string): string {
+	return extractErrorDetails(error).message || fallback;
+}
+
+function formatEstabelecimentos(count: number | undefined): string {
+	if (!count || count <= 0) return "";
+	if (count >= 1_000_000) {
+		return `${(count / 1_000_000).toFixed(1).replace(".", ",")}M empresas`;
+	}
+	return `${NUMBER_FMT.format(count)} empresas`;
 }
 
 function buildFiltersPayload(
@@ -219,12 +287,14 @@ export function CnpjCapturePage() {
 	const [tab, setTab] = useState<CaptureTab>("search");
 	const [feedback, setFeedback] = useState("");
 	const [errorMsg, setErrorMsg] = useState("");
+	const [errorUpgradeUrl, setErrorUpgradeUrl] = useState<string | null>(null);
 
 	// Filtros da busca
 	const [filters, setFilters] = useState<CnpjCaptureFiltersInput>({
 		situacao_cadastral: "02",
 		data_inicio_atividade_de: "2020-01-01",
 		estado_id: "",
+		atividade_principal_id: "",
 		atividade_id: "",
 		porte_id: "",
 		razao_social: "",
@@ -238,6 +308,22 @@ export function CnpjCapturePage() {
 		data_situacao_cadastral_de: "",
 		data_situacao_cadastral_ate: "",
 	});
+	const [cnaeField, setCnaeField] = useState<
+		"atividade_principal_id" | "atividade_id"
+	>("atividade_principal_id");
+	const [cnaeSearch, setCnaeSearch] = useState("");
+	const [citySearch, setCitySearch] = useState("");
+	const [selectedCities, setSelectedCities] = useState<CnpjCityOption[]>([]);
+
+	const apiEnabled = statusQuery.data?.enabled === true;
+	const statesQuery = useCnpjStates(apiEnabled);
+	const citiesQuery = useCnpjCities(
+		filters.estado_id ?? "",
+		citySearch,
+		apiEnabled,
+	);
+	const cnaesQuery = useCnpjCnaes(cnaeSearch, apiEnabled);
+
 	const [limite, setLimite] = useState(20);
 	const [maxBatchLeads, setMaxBatchLeads] = useState(25);
 	const [customSector, setCustomSector] = useState("");
@@ -256,8 +342,29 @@ export function CnpjCapturePage() {
 	// Consulta individual
 	const [singleCnpj, setSingleCnpj] = useState("");
 
-	const spWarning = hasHeavySpWarning(filters);
+	const multiCityCnaeWarning = hasHeavyMultiCityCnaeWarning(filters);
 	const quota = statusQuery.data?.quota;
+	const healthCnpj = statusQuery.data?.health?.bases?.cnpj;
+
+	const stateOptions =
+		statesQuery.data && statesQuery.data.length > 0
+			? [
+					{ value: "", label: "Todas" },
+					...statesQuery.data.map((s) => ({
+						value: s.id,
+						label: `${s.id} — ${s.nome}`,
+					})),
+				]
+			: UF_OPTIONS.map((opt) => ({
+					value: opt.value === "all" ? "" : opt.value,
+					label: opt.label,
+				}));
+
+	function setErrorFromUnknown(error: unknown, fallback: string) {
+		const info = extractErrorDetails(error);
+		setErrorMsg(info.message || fallback);
+		setErrorUpgradeUrl(info.upgradeUrl ?? null);
+	}
 
 	function updateFilter<K extends keyof CnpjCaptureFiltersInput>(
 		key: K,
@@ -266,11 +373,46 @@ export function CnpjCapturePage() {
 		setFilters((prev) => ({ ...prev, [key]: value }));
 	}
 
+	function addCity(city: CnpjCityOption) {
+		setSelectedCities((prev) => {
+			if (prev.some((c) => c.id === city.id) || prev.length >= 50) return prev;
+			const next = [...prev, city];
+			setFilters((f) => ({
+				...f,
+				cidade_id: next.map((c) => c.id).join(","),
+			}));
+			return next;
+		});
+		setCitySearch("");
+	}
+
+	function removeCity(cityId: string) {
+		setSelectedCities((prev) => {
+			const next = prev.filter((c) => c.id !== cityId);
+			setFilters((f) => ({
+				...f,
+				cidade_id: next.map((c) => c.id).join(","),
+			}));
+			return next;
+		});
+	}
+
+	function selectCnae(codigo: string) {
+		setFilters((prev) => ({
+			...prev,
+			atividade_principal_id:
+				cnaeField === "atividade_principal_id" ? codigo : "",
+			atividade_id: cnaeField === "atividade_id" ? codigo : "",
+		}));
+		setCnaeSearch("");
+	}
+
 	function runSearch(
 		cursorToUse: string | undefined,
 		nextStack: Array<string | undefined>,
 	) {
 		setErrorMsg("");
+		setErrorUpgradeUrl(null);
 		setFeedback("");
 		const cleaned = buildFiltersPayload(filters);
 
@@ -289,9 +431,7 @@ export function CnpjCapturePage() {
 					setSelectedCnpjs(new Set());
 				},
 				onError: (error) => {
-					setErrorMsg(
-						formatError(error, "Não foi possível pesquisar CNPJs agora."),
-					);
+					setErrorFromUnknown(error, "Não foi possível pesquisar CNPJs agora.");
 				},
 			},
 		);
@@ -461,6 +601,14 @@ export function CnpjCapturePage() {
 									: "API Não configurada"}
 							</Badge>
 						) : null}
+						{healthCnpj?.mes_dump ? (
+							<Badge tone={healthCnpj.ok ? "neutral" : "warning"}>
+								Base {healthCnpj.mes_dump}
+								{healthCnpj.estabelecimentos
+									? ` · ${formatEstabelecimentos(healthCnpj.estabelecimentos)}`
+									: ""}
+							</Badge>
+						) : null}
 						{quota?.quotaRemaining !== null &&
 						quota?.quotaRemaining !== undefined ? (
 							<Badge tone="info">
@@ -527,12 +675,22 @@ export function CnpjCapturePage() {
 			</div>
 
 			{errorMsg ? (
-				<p
+				<div
 					role="alert"
-					className="mb-4 rounded-lg border border-brand-500 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-600"
+					className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-500 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-600"
 				>
-					{errorMsg}
-				</p>
+					<span>{errorMsg}</span>
+					{errorUpgradeUrl ? (
+						<a
+							href={errorUpgradeUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="underline"
+						>
+							Ver planos
+						</a>
+					) : null}
+				</div>
 			) : null}
 
 			{feedback ? (
@@ -569,25 +727,92 @@ export function CnpjCapturePage() {
 										onChange={(e) => updateFilter("estado_id", e.target.value)}
 										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
 									>
-										{UF_OPTIONS.map((opt) => (
-											<option
-												key={opt.value}
-												value={opt.value === "all" ? "" : opt.value}
-											>
+										{stateOptions.map((opt) => (
+											<option key={opt.value} value={opt.value}>
 												{opt.label}
 											</option>
 										))}
 									</select>
 								</Field>
-								<Field label="CNAE (atividade_id)">
-									<TextInput
-										placeholder="Ex.: 6201501"
-										value={filters.atividade_id ?? ""}
-										onChange={(e) =>
-											updateFilter("atividade_id", e.target.value)
-										}
-									/>
-								</Field>
+								<div className="flex flex-col gap-1 sm:col-span-2">
+									<div className="flex items-center justify-between gap-2">
+										<span className="text-xs font-bold text-ink-strong">
+											CNAE (
+											{cnaeField === "atividade_principal_id"
+												? "principal"
+												: "principal ou secundário"}
+											)
+										</span>
+										<select
+											aria-label="Escopo do CNAE"
+											value={cnaeField}
+											onChange={(e) => {
+												const next = e.target.value as
+													| "atividade_principal_id"
+													| "atividade_id";
+												const currentCode =
+													filters.atividade_principal_id ||
+													filters.atividade_id ||
+													"";
+												setCnaeField(next);
+												setFilters((prev) => ({
+													...prev,
+													atividade_principal_id:
+														next === "atividade_principal_id"
+															? currentCode
+															: "",
+													atividade_id:
+														next === "atividade_id" ? currentCode : "",
+												}));
+											}}
+											className="rounded border border-line-strong bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink"
+										>
+											<option value="atividade_principal_id">
+												CNAE principal (mais rápido)
+											</option>
+											<option value="atividade_id">
+												Principal ou secundário
+											</option>
+										</select>
+									</div>
+									<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+										<TextInput
+											placeholder="Código (ex.: 6203100)"
+											value={filters[cnaeField] ?? ""}
+											onChange={(e) => updateFilter(cnaeField, e.target.value)}
+										/>
+										<div className="relative">
+											<TextInput
+												placeholder="Buscar CNAE por nome ou prefixo"
+												value={cnaeSearch}
+												onChange={(e) => setCnaeSearch(e.target.value)}
+											/>
+											{cnaesQuery.data && cnaesQuery.data.length > 0 ? (
+												<ul
+													aria-label="Sugestões de CNAE"
+													className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-auto rounded-md border border-line bg-surface shadow-md"
+												>
+													{cnaesQuery.data.slice(0, 10).map((cnae) => (
+														<li key={cnae.codigo}>
+															<button
+																type="button"
+																onClick={() => selectCnae(cnae.codigo)}
+																className="flex w-full flex-col px-2.5 py-1.5 text-left text-xs hover:bg-canvas"
+															>
+																<strong className="text-ink-strong">
+																	{cnae.codigo}
+																</strong>
+																<span className="truncate text-ink-muted">
+																	{cnae.descricao}
+																</span>
+															</button>
+														</li>
+													))}
+												</ul>
+											) : null}
+										</div>
+									</div>
+								</div>
 								<Field label="Porte">
 									<select
 										aria-label="Porte"
@@ -661,14 +886,66 @@ export function CnpjCapturePage() {
 								</Field>
 							</div>
 
-							<details className="rounded-lg border border-line bg-canvas px-3 py-2">
+							<div className="relative flex flex-col gap-1 sm:col-span-2">
+								<Field label="Cidades (até 50, catálogo sem cota)">
+									<TextInput
+										placeholder="Buscar cidade (ex.: campinas)"
+										value={citySearch}
+										onChange={(e) => setCitySearch(e.target.value)}
+									/>
+								</Field>
+								{citiesQuery.data && citiesQuery.data.length > 0 ? (
+									<ul
+										aria-label="Sugestões de cidades"
+										className="absolute left-0 right-0 top-[62px] z-20 max-h-48 overflow-auto rounded-md border border-line bg-surface shadow-md"
+									>
+										{citiesQuery.data.slice(0, 12).map((city) => (
+											<li key={city.id}>
+												<button
+													type="button"
+													onClick={() => addCity(city)}
+													className="flex w-full items-center justify-between px-2.5 py-1.5 text-left text-xs hover:bg-canvas"
+												>
+													<span className="font-semibold text-ink-strong">
+														{city.nome}
+													</span>
+													<span className="font-mono text-ink-muted">
+														{city.id}
+													</span>
+												</button>
+											</li>
+										))}
+									</ul>
+								) : null}
+								{selectedCities.length > 0 ? (
+									<div className="mt-1 flex flex-wrap gap-1.5">
+										{selectedCities.map((city) => (
+											<span
+												key={city.id}
+												className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
+											>
+												{city.nome} ({city.id})
+												<button
+													type="button"
+													aria-label={`Remover cidade ${city.nome}`}
+													onClick={() => removeCity(city.id)}
+													className="ml-0.5 font-bold hover:text-brand-600"
+												>
+													×
+												</button>
+											</span>
+										))}
+									</div>
+								) : null}
+							</div>
+							<details className="rounded-lg border border-line bg-canvas px-3 py-2 sm:col-span-2 lg:col-span-4">
 								<summary className="cursor-pointer text-xs font-bold text-ink-strong">
 									Filtros avançados
 								</summary>
 								<div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-									<Field label="Município (cidade_id)">
+									<Field label="Código cidade_id (manual / vírgula)">
 										<TextInput
-											placeholder="Ex.: 9701"
+											placeholder="Ex.: 7107,6001"
 											value={filters.cidade_id ?? ""}
 											onChange={(e) =>
 												updateFilter("cidade_id", e.target.value)
@@ -728,16 +1005,16 @@ export function CnpjCapturePage() {
 								</div>
 							</details>
 
-							{spWarning ? (
+							{multiCityCnaeWarning ? (
 								<output
-									data-testid="sp-heavy-warning"
+									data-testid="multicity-cnae-warning"
 									className="block rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-ink-strong"
 								>
-									<strong>Atenção (SP):</strong> combinar o estado{" "}
-									<strong>SP</strong> com CNAE, município, CEP, razão social,
-									nome fantasia, sócio ou natureza jurídica pode demorar demais
-									(erro 503). Se falhar, refine por data de abertura ou remova
-									um dos filtros.
+									<strong>Atenção:</strong> combinar{" "}
+									<strong>várias cidades</strong> com <strong>CNAE</strong> pode
+									passar do tempo limite de 8 segundos (erro 503). Se falhar,
+									pesquise uma cidade por vez ou use o estado (UF) com CNAE
+									principal.
 								</output>
 							) : null}
 

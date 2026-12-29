@@ -60,10 +60,42 @@ export interface CnpjCaptureCandidate {
 	enrichmentFailed?: boolean;
 }
 
+export interface CnpjApiHealth {
+	status: string;
+	versao?: string;
+	verificado_em?: string;
+	bases?: {
+		cnpj?: {
+			ok: boolean;
+			estabelecimentos?: number;
+			mes_dump?: string;
+		};
+	};
+}
+
+export interface CnpjStateOption {
+	id: string;
+	nome: string;
+}
+
+export interface CnpjCityOption {
+	id: string;
+	nome: string;
+}
+
+export interface CnpjCnaeOption {
+	codigo: string;
+	descricao: string;
+	divisao?: string;
+	grupo?: string;
+	classe?: string;
+}
+
 export interface CnpjCaptureStatus {
 	enabled: boolean;
 	baseUrl: string;
 	quota: CnpjApiQuotaInfo | null;
+	health?: CnpjApiHealth | null;
 }
 
 export interface CnpjCaptureLookupResponse {
@@ -146,6 +178,63 @@ export function useCnpjCaptureStatus() {
 		queryKey: cnpjCaptureStatusQueryKey,
 		queryFn: () =>
 			apiFetch<CnpjCaptureStatus>("/integrations/cnpj-capture/status"),
+		retry: false,
+	});
+}
+
+export function useCnpjStates(enabled = true) {
+	return useQuery({
+		queryKey: ["integrations", "cnpj-capture", "states"],
+		queryFn: () =>
+			apiFetch<CnpjStateOption[]>("/integrations/cnpj-capture/states"),
+		enabled,
+		staleTime: Number.POSITIVE_INFINITY,
+		retry: false,
+	});
+}
+
+export function useCnpjCities(estadoId: string, nome: string, enabled = true) {
+	const cleanedName = nome.trim();
+	const cleanedState = estadoId.trim().toUpperCase();
+	const canFetch = enabled && cleanedName.length >= 2;
+
+	return useQuery({
+		queryKey: [
+			"integrations",
+			"cnpj-capture",
+			"cities",
+			cleanedState,
+			cleanedName,
+		],
+		queryFn: () =>
+			apiFetch<CnpjCityOption[]>("/integrations/cnpj-capture/cities", {
+				query: {
+					...(cleanedState ? { estado_id: cleanedState } : {}),
+					nome: cleanedName,
+				},
+			}),
+		enabled: canFetch,
+		staleTime: 60_000,
+		retry: false,
+	});
+}
+
+export function useCnpjCnaes(query: string, enabled = true) {
+	const cleaned = query.trim();
+	const digitsOnly = cleaned.replace(/\D/g, "");
+	const isPrefix =
+		digitsOnly.length >= 2 && digitsOnly.length <= 7 && /^\d+$/.test(cleaned);
+	const isName = !isPrefix && cleaned.length >= 2;
+	const canFetch = enabled && (isPrefix || isName);
+
+	return useQuery({
+		queryKey: ["integrations", "cnpj-capture", "cnaes", cleaned],
+		queryFn: () =>
+			apiFetch<CnpjCnaeOption[]>("/integrations/cnpj-capture/cnaes", {
+				query: isPrefix ? { prefixo: digitsOnly } : { nome: cleaned },
+			}),
+		enabled: canFetch,
+		staleTime: 60_000,
 		retry: false,
 	});
 }
@@ -246,4 +335,20 @@ export function hasHeavySpWarning(filters: CnpjCaptureFiltersInput): boolean {
 		const value = filters[field];
 		return typeof value === "string" && value.trim().length > 0;
 	});
+}
+
+/** Detecta múltiplas cidades combinadas com CNAE (pode estourar 8s / 503). */
+export function hasHeavyMultiCityCnaeWarning(
+	filters: CnpjCaptureFiltersInput,
+): boolean {
+	const cities = (filters.cidade_id ?? "")
+		.split(",")
+		.map((id) => id.trim())
+		.filter(Boolean);
+	if (cities.length < 2) return false;
+	return Boolean(
+		filters.atividade_principal_id?.trim() ||
+			filters.atividade_secundaria_id?.trim() ||
+			filters.atividade_id?.trim(),
+	);
 }

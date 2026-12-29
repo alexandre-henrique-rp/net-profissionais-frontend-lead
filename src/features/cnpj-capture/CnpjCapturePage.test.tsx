@@ -83,14 +83,41 @@ describe("CnpjCapturePage", () => {
 		navigateMock.mockReset();
 	});
 
-	it("mostra status conectado, aviso para SP+CNAE, pagina com cursor e importa selecionados", async () => {
+	it("mostra saúde da base, busca catálogos (cidades múltiplas + CNAE), alerta e importa selecionados", async () => {
 		const api = installApiMock({
 			"GET /integrations/cnpj-capture/status": () =>
 				envelope({
 					enabled: true,
 					baseUrl: "https://cnpj.kingdevtec.com",
 					quota: QUOTA,
+					health: {
+						status: "ok",
+						bases: {
+							cnpj: {
+								ok: true,
+								estabelecimentos: 74791846,
+								mes_dump: "2026-12",
+							},
+						},
+					},
 				}),
+			"GET /integrations/cnpj-capture/states": () =>
+				envelope([
+					{ id: "MG", nome: "Minas Gerais" },
+					{ id: "SP", nome: "São Paulo" },
+				]),
+			"GET /integrations/cnpj-capture/cities": () =>
+				envelope([
+					{ id: "7107", nome: "SAO PAULO" },
+					{ id: "6001", nome: "CAMPINAS" },
+				]),
+			"GET /integrations/cnpj-capture/cnaes": () =>
+				envelope([
+					{
+						codigo: "6203100",
+						descricao: "Desenvolvimento e licenciamento de software",
+					},
+				]),
 			"POST /integrations/cnpj-capture/search": ({ body }) => {
 				const input = body as { cursor?: string };
 				if (input.cursor === "cursor-p2") {
@@ -155,22 +182,44 @@ describe("CnpjCapturePage", () => {
 		renderPage();
 
 		expect(await screen.findByText("API Conectada")).toBeInTheDocument();
+		expect(screen.getByText(/Base 2026-12/i)).toBeInTheDocument();
 		expect(screen.getByText(/999\.500/)).toBeInTheDocument();
 
-		// Aviso preventivo para estado SP combinado com CNAE
-		fireEvent.change(screen.getByLabelText("UF"), { target: { value: "SP" } });
-		fireEvent.change(screen.getByPlaceholderText("Ex.: 6201501"), {
-			target: { value: "6201501" },
-		});
-		expect(screen.getByTestId("sp-heavy-warning")).toBeInTheDocument();
+		// Seleciona CNAE principal via catálogo
+		fireEvent.change(
+			screen.getByPlaceholderText("Buscar CNAE por nome ou prefixo"),
+			{ target: { value: "6203" } },
+		);
+		fireEvent.click(await screen.findByText("6203100"));
 
-		// Ajusta para MG e busca
-		fireEvent.change(screen.getByLabelText("UF"), { target: { value: "MG" } });
-		expect(screen.queryByTestId("sp-heavy-warning")).not.toBeInTheDocument();
+		// Seleciona duas cidades e verifica aviso de múltiplas cidades + CNAE
+		fireEvent.change(
+			screen.getByPlaceholderText("Buscar cidade (ex.: campinas)"),
+			{ target: { value: "sa" } },
+		);
+		fireEvent.click(await screen.findByText("SAO PAULO"));
+
+		fireEvent.change(
+			screen.getByPlaceholderText("Buscar cidade (ex.: campinas)"),
+			{ target: { value: "ca" } },
+		);
+		fireEvent.click(await screen.findByText("CAMPINAS"));
+
+		expect(screen.getByTestId("multicity-cnae-warning")).toBeInTheDocument();
 
 		fireEvent.click(screen.getByRole("button", { name: "Buscar empresas" }));
 
 		expect(await screen.findByText("Empresa Já No Pool")).toBeInTheDocument();
+		expect(
+			api.calls.some(
+				(call) =>
+					call.method === "POST" &&
+					call.path === "/integrations/cnpj-capture/search" &&
+					(call.body as { cidade_id?: string })?.cidade_id === "7107,6001" &&
+					(call.body as { atividade_principal_id?: string })
+						?.atividade_principal_id === "6203100",
+			),
+		).toBe(true);
 		expect(screen.getByText("Cache 304")).toBeInTheDocument();
 		expect(screen.getByText("Já no Pool")).toBeInTheDocument();
 		expect(
@@ -208,6 +257,36 @@ describe("CnpjCapturePage", () => {
 					(call.body as { cursor?: string })?.cursor === "cursor-p2",
 			),
 		).toBe(true);
+	});
+
+	it("exibe link de upgrade quando cota mensal é esgotada (429 quota_exceeded)", async () => {
+		installApiMock({
+			"GET /integrations/cnpj-capture/status": () =>
+				envelope({
+					enabled: true,
+					baseUrl: "https://cnpj.kingdevtec.com",
+					quota: null,
+				}),
+			"POST /integrations/cnpj-capture/search": () => ({
+				status: 429,
+				body: {
+					success: false,
+					error: {
+						code: "CNPJ_API_QUOTA_EXCEEDED",
+						message: "cota mensal do plano esgotada",
+						details: { upgrade_url: "https://cnpj.kingdevtec.com/planos" },
+					},
+				},
+			}),
+		});
+
+		renderPage();
+		fireEvent.click(screen.getByRole("button", { name: "Buscar empresas" }));
+
+		const alert = await screen.findByRole("alert");
+		expect(alert).toHaveTextContent(/cota mensal/i);
+		const link = screen.getByRole("link", { name: "Ver planos" });
+		expect(link).toHaveAttribute("href", "https://cnpj.kingdevtec.com/planos");
 	});
 
 	it("exibe mensagem clara para erro 503 (consulta_demorou_demais)", async () => {
