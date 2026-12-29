@@ -30,5 +30,33 @@
       "type": "image/png",
       "purpose": "maskable"
     }
+  ],
+  "shortcuts": [
+    {
+      "name": "Nova tarefa por voz",
+      "short_name": "Tarefa por voz",
+      "description": "Abrir o app para criar uma nova tarefa falando.",
+      "url": "/?voz=tarefa",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Novo agendamento por voz",
+      "short_name": "Agenda por voz",
+      "description": "Abrir o app para criar um novo agendamento falando.",
+      "url": "/?voz=agenda",
+      "icons": [
+        {
+          "src": "/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }
