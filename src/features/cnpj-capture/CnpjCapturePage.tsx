@@ -1,0 +1,956 @@
+import { useNavigate } from "@tanstack/react-router";
+import { type FormEvent, useState } from "react";
+import { PageHeader } from "#/components/layout/PageHeader";
+import { Badge } from "#/components/ui/Badge";
+import { Button } from "#/components/ui/Button";
+import { Card } from "#/components/ui/Card";
+import { Field, TextInput } from "#/components/ui/Field";
+import { maskCnpj, onlyDigits, UF_OPTIONS } from "#/features/leads-pool/data";
+import { ApiError } from "#/lib/api";
+import {
+	type CnpjCaptureCandidate,
+	type CnpjCaptureFiltersInput,
+	type CnpjCaptureSearchResult,
+	type CnpjCaptureTemperature,
+	hasHeavySpWarning,
+	useCnpjCaptureImport,
+	useCnpjCaptureImportBatch,
+	useCnpjCaptureLookup,
+	useCnpjCaptureSearch,
+	useCnpjCaptureStatus,
+} from "./api";
+
+type CaptureTab = "search" | "single";
+
+const SITUACAO_OPTIONS = [
+	{ value: "", label: "Todas" },
+	{ value: "02", label: "02 · Ativa" },
+	{ value: "03", label: "03 · Suspensa" },
+	{ value: "04", label: "04 · Inapta" },
+	{ value: "08", label: "08 · Baixada" },
+];
+
+const PORTE_OPTIONS = [
+	{ value: "", label: "Todos" },
+	{ value: "01", label: "Microempresa (ME)" },
+	{ value: "03", label: "Pequeno Porte (EPP)" },
+	{ value: "05", label: "Demais" },
+];
+
+const LIMIT_OPTIONS = [10, 20, 50, 100];
+
+const CURRENCY = new Intl.NumberFormat("pt-BR", {
+	style: "currency",
+	currency: "BRL",
+});
+
+const NUMBER_FMT = new Intl.NumberFormat("pt-BR");
+
+function formatError(error: unknown, fallback: string): string {
+	if (error instanceof ApiError) {
+		if (error.code === "CNPJ_API_TIMEOUT" || error.status === 503) {
+			return (
+				error.message ||
+				"A consulta demorou demais na API de CNPJ (503). Evite combinar estado SP com CNAE, município, CEP, razão social, nome fantasia, sócio ou natureza jurídica."
+			);
+		}
+		if (error.code === "CNPJ_FILTER_REQUIRED") {
+			return "Informe pelo menos um filtro para pesquisar CNPJs (ex.: situação cadastral, UF, CNAE ou data de abertura).";
+		}
+		if (error.code === "CNPJ_API_NOT_CONFIGURED") {
+			return "API de CNPJ não configurada no servidor. Configure CNPJ_API_CLIENT_ID e CNPJ_API_CLIENT_SECRET.";
+		}
+		return error.message || fallback;
+	}
+	if (error instanceof Error && error.message) return error.message;
+	return fallback;
+}
+
+function buildFiltersPayload(
+	raw: CnpjCaptureFiltersInput,
+): CnpjCaptureFiltersInput {
+	const cleaned: CnpjCaptureFiltersInput = {};
+	for (const [key, value] of Object.entries(raw)) {
+		if (typeof value === "string" && value.trim().length > 0) {
+			cleaned[key as keyof CnpjCaptureFiltersInput] = value.trim();
+		}
+	}
+	return cleaned;
+}
+
+function CandidateCard({
+	item,
+	selectable,
+	selected,
+	onToggleSelect,
+}: {
+	item: CnpjCaptureCandidate;
+	selectable?: boolean;
+	selected?: boolean;
+	onToggleSelect?: () => void;
+}) {
+	const address = [
+		[item.street, item.number].filter(Boolean).join(", "),
+		item.neighborhood,
+		[item.city, item.state].filter(Boolean).join("/"),
+		item.postalCode ? `CEP ${item.postalCode}` : null,
+	]
+		.filter(Boolean)
+		.join(" · ");
+
+	return (
+		<article
+			data-testid={`cnpj-candidate-${item.cnpj}`}
+			className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-xs transition-colors hover:border-line-strong"
+		>
+			<div className="flex flex-wrap items-start justify-between gap-2">
+				<div className="flex min-w-0 flex-1 items-start gap-3">
+					{selectable ? (
+						<input
+							type="checkbox"
+							checked={Boolean(selected)}
+							disabled={item.alreadyInPool}
+							aria-label={`Selecionar ${item.companyName ?? item.cnpj}`}
+							onChange={onToggleSelect}
+							className="mt-1 size-4 shrink-0 accent-primary-500 disabled:cursor-not-allowed disabled:opacity-50"
+						/>
+					) : null}
+					<div className="min-w-0">
+						<p className="truncate text-sm font-bold text-ink-strong">
+							{item.companyName ?? `CNPJ ${maskCnpj(item.cnpj)}`}
+						</p>
+						{item.tradeName ? (
+							<p className="truncate text-xs text-ink-muted">
+								Fantasia: {item.tradeName}
+							</p>
+						) : null}
+						<p className="mt-0.5 font-mono text-xs text-ink-muted">
+							{maskCnpj(item.cnpj)}
+						</p>
+					</div>
+				</div>
+				<div className="flex flex-wrap items-center gap-1.5">
+					{item.situacaoCadastral ? (
+						<Badge
+							tone={
+								item.situacaoCadastral.toLowerCase() === "ativa"
+									? "success"
+									: "warning"
+							}
+						>
+							{item.situacaoCadastral}
+						</Badge>
+					) : null}
+					{item.cached304 ? <Badge tone="info">Cache 304</Badge> : null}
+					{item.alreadyInPool ? <Badge tone="neutral">Já no Pool</Badge> : null}
+					{item.enrichmentFailed ? (
+						<Badge tone="warning">Sem detalhe</Badge>
+					) : null}
+				</div>
+			</div>
+
+			{!item.enrichmentFailed ? (
+				<div className="grid grid-cols-1 gap-2 text-xs text-ink sm:grid-cols-2 lg:grid-cols-3">
+					{item.primaryCnae ? (
+						<p className="min-w-0 truncate">
+							<strong className="text-ink-strong">CNAE:</strong>{" "}
+							{item.primaryCnae}
+							{item.cnaeDescription ? ` — ${item.cnaeDescription}` : ""}
+						</p>
+					) : null}
+					{item.companySizeLabel ? (
+						<p>
+							<strong className="text-ink-strong">Porte:</strong>{" "}
+							{item.companySizeLabel}
+						</p>
+					) : null}
+					{item.openingDate ? (
+						<p>
+							<strong className="text-ink-strong">Abertura:</strong>{" "}
+							{item.openingDate}
+						</p>
+					) : null}
+					{item.capitalSocial !== null ? (
+						<p>
+							<strong className="text-ink-strong">Capital:</strong>{" "}
+							{CURRENCY.format(item.capitalSocial)}
+						</p>
+					) : null}
+					{item.phone1 ? (
+						<p>
+							<strong className="text-ink-strong">Tel.:</strong> {item.phone1}
+							{item.phone2 ? ` / ${item.phone2}` : ""}
+						</p>
+					) : null}
+					{item.email ? (
+						<p className="truncate">
+							<strong className="text-ink-strong">E-mail:</strong> {item.email}
+						</p>
+					) : null}
+					{address ? (
+						<p className="sm:col-span-2 lg:col-span-3">
+							<strong className="text-ink-strong">Endereço:</strong> {address}
+						</p>
+					) : null}
+					{item.socios.length > 0 ? (
+						<p className="sm:col-span-2 lg:col-span-3">
+							<strong className="text-ink-strong">Sócios:</strong>{" "}
+							{item.socios
+								.slice(0, 4)
+								.map((s) => (s.role ? `${s.name} (${s.role})` : s.name))
+								.join(" · ")}
+							{item.socios.length > 4 ? ` (+${item.socios.length - 4})` : ""}
+						</p>
+					) : null}
+				</div>
+			) : null}
+		</article>
+	);
+}
+
+export function CnpjCapturePage() {
+	const navigate = useNavigate();
+	const statusQuery = useCnpjCaptureStatus();
+	const searchMutation = useCnpjCaptureSearch();
+	const lookupMutation = useCnpjCaptureLookup();
+	const importMutation = useCnpjCaptureImport();
+	const importBatchMutation = useCnpjCaptureImportBatch();
+
+	const [tab, setTab] = useState<CaptureTab>("search");
+	const [feedback, setFeedback] = useState("");
+	const [errorMsg, setErrorMsg] = useState("");
+
+	// Filtros da busca
+	const [filters, setFilters] = useState<CnpjCaptureFiltersInput>({
+		situacao_cadastral: "02",
+		data_inicio_atividade_de: "2020-01-01",
+		estado_id: "",
+		atividade_id: "",
+		porte_id: "",
+		razao_social: "",
+		nome_fantasia: "",
+		cep: "",
+		cidade_id: "",
+		natureza_juridica_id: "",
+		socio_nome: "",
+		socio_cpf_cnpj: "",
+		data_inicio_atividade_ate: "",
+		data_situacao_cadastral_de: "",
+		data_situacao_cadastral_ate: "",
+	});
+	const [limite, setLimite] = useState(20);
+	const [maxBatchLeads, setMaxBatchLeads] = useState(25);
+	const [customSector, setCustomSector] = useState("");
+	const [temperature, setTemperature] =
+		useState<CnpjCaptureTemperature>("MORNO");
+
+	// Estado de paginação por cursor
+	const [searchResult, setSearchResult] =
+		useState<CnpjCaptureSearchResult | null>(null);
+	const [cursorStack, setCursorStack] = useState<Array<string | undefined>>([]);
+	const [currentCursor, setCurrentCursor] = useState<string | undefined>(
+		undefined,
+	);
+	const [selectedCnpjs, setSelectedCnpjs] = useState<Set<string>>(new Set());
+
+	// Consulta individual
+	const [singleCnpj, setSingleCnpj] = useState("");
+
+	const spWarning = hasHeavySpWarning(filters);
+	const quota = statusQuery.data?.quota;
+
+	function updateFilter<K extends keyof CnpjCaptureFiltersInput>(
+		key: K,
+		value: string,
+	) {
+		setFilters((prev) => ({ ...prev, [key]: value }));
+	}
+
+	function runSearch(
+		cursorToUse: string | undefined,
+		nextStack: Array<string | undefined>,
+	) {
+		setErrorMsg("");
+		setFeedback("");
+		const cleaned = buildFiltersPayload(filters);
+
+		searchMutation.mutate(
+			{
+				...cleaned,
+				limite,
+				...(cursorToUse ? { cursor: cursorToUse } : {}),
+				enrich: true,
+			},
+			{
+				onSuccess: (data) => {
+					setSearchResult(data);
+					setCurrentCursor(cursorToUse);
+					setCursorStack(nextStack);
+					setSelectedCnpjs(new Set());
+				},
+				onError: (error) => {
+					setErrorMsg(
+						formatError(error, "Não foi possível pesquisar CNPJs agora."),
+					);
+				},
+			},
+		);
+	}
+
+	function handleSearchSubmit(event: FormEvent) {
+		event.preventDefault();
+		runSearch(undefined, []);
+	}
+
+	function handleNextPage() {
+		const nextCursor = searchResult?.pagination.proximo_cursor;
+		if (!nextCursor) return;
+		runSearch(nextCursor, [...cursorStack, currentCursor]);
+	}
+
+	function handlePrevPage() {
+		if (cursorStack.length === 0) return;
+		const previous = cursorStack[cursorStack.length - 1];
+		runSearch(previous, cursorStack.slice(0, -1));
+	}
+
+	function toggleCnpj(cnpj: string) {
+		setSelectedCnpjs((prev) => {
+			const next = new Set(prev);
+			if (next.has(cnpj)) next.delete(cnpj);
+			else next.add(cnpj);
+			return next;
+		});
+	}
+
+	const availableItems = (searchResult?.items ?? []).filter(
+		(item) => !item.alreadyInPool,
+	);
+	const allAvailableSelected =
+		availableItems.length > 0 &&
+		availableItems.every((item) => selectedCnpjs.has(item.cnpj));
+
+	function toggleSelectAll() {
+		if (allAvailableSelected) {
+			setSelectedCnpjs(new Set());
+		} else {
+			setSelectedCnpjs(new Set(availableItems.map((item) => item.cnpj)));
+		}
+	}
+
+	function importSelected(cnpjs: string[]) {
+		if (cnpjs.length === 0) return;
+		setErrorMsg("");
+		setFeedback("");
+
+		importMutation.mutate(
+			{
+				cnpjs,
+				custom_sector: customSector.trim() || undefined,
+				temperature,
+			},
+			{
+				onSuccess: (result) => {
+					const importedSet = new Set(cnpjs);
+					setSearchResult((prev) =>
+						prev
+							? {
+									...prev,
+									items: prev.items.map((item) =>
+										importedSet.has(item.cnpj)
+											? { ...item, alreadyInPool: true }
+											: item,
+									),
+								}
+							: prev,
+					);
+					if (
+						lookupMutation.data &&
+						importedSet.has(lookupMutation.data.item.cnpj)
+					) {
+						lookupMutation.data.item.alreadyInPool = true;
+					}
+					setSelectedCnpjs(new Set());
+					setFeedback(
+						`${result.importedCount} lead(s) importado(s) para o Pool` +
+							(result.skippedCount > 0
+								? ` · ${result.skippedCount} já existia(m)`
+								: "") +
+							(result.failedCount > 0
+								? ` · ${result.failedCount} falha(s)`
+								: "") +
+							".",
+					);
+				},
+				onError: (error) => {
+					setErrorMsg(
+						formatError(error, "Não foi possível importar os CNPJs."),
+					);
+				},
+			},
+		);
+	}
+
+	function handleBatchCapture() {
+		setErrorMsg("");
+		setFeedback("");
+		const cleaned = buildFiltersPayload(filters);
+
+		importBatchMutation.mutate(
+			{
+				...cleaned,
+				max_leads: maxBatchLeads,
+				...(currentCursor ? { cursor: currentCursor } : {}),
+				custom_sector: customSector.trim() || undefined,
+				temperature,
+			},
+			{
+				onSuccess: (result) => {
+					setFeedback(
+						`Captura em lote concluída: ${result.importedCount} importado(s) em ${result.pagesVisited} página(s)` +
+							(result.skippedCount > 0
+								? ` · ${result.skippedCount} ignorado(s)`
+								: "") +
+							(result.failedCount > 0
+								? ` · ${result.failedCount} falha(s)`
+								: "") +
+							".",
+					);
+				},
+				onError: (error) => {
+					setErrorMsg(
+						formatError(error, "Não foi possível executar a captura em lote."),
+					);
+				},
+			},
+		);
+	}
+
+	function handleSingleLookup(event: FormEvent) {
+		event.preventDefault();
+		const digits = onlyDigits(singleCnpj);
+		if (digits.length !== 14) {
+			setErrorMsg("Informe os 14 dígitos do CNPJ.");
+			return;
+		}
+		setErrorMsg("");
+		setFeedback("");
+		lookupMutation.mutate(digits, {
+			onError: (error) => {
+				setErrorMsg(formatError(error, "Não foi possível consultar o CNPJ."));
+			},
+		});
+	}
+
+	const busy =
+		searchMutation.isPending ||
+		importMutation.isPending ||
+		importBatchMutation.isPending;
+
+	return (
+		<>
+			<PageHeader
+				eyebrow="🏢 PROSPECÇÃO RECEITA FEDERAL"
+				title="Captura de Leads por CNPJ"
+				actions={
+					<div className="flex flex-wrap items-center gap-2">
+						{statusQuery.data ? (
+							<Badge tone={statusQuery.data.enabled ? "success" : "warning"}>
+								{statusQuery.data.enabled
+									? "API Conectada"
+									: "API Não configurada"}
+							</Badge>
+						) : null}
+						{quota?.quotaRemaining !== null &&
+						quota?.quotaRemaining !== undefined ? (
+							<Badge tone="info">
+								Cota: {NUMBER_FMT.format(quota.quotaRemaining)}
+								{quota.quotaLimit !== null
+									? ` / ${NUMBER_FMT.format(quota.quotaLimit)}`
+									: ""}
+							</Badge>
+						) : null}
+						<Button
+							variant="outline"
+							size="sm"
+							onClick={() => void navigate({ to: "/leads-pool" })}
+						>
+							Ir para o Pool
+						</Button>
+					</div>
+				}
+			/>
+
+			{statusQuery.data && !statusQuery.data.enabled ? (
+				<div
+					role="alert"
+					className="mb-4 rounded-xl border border-warning-200 bg-warning-50 px-4 py-3 text-xs text-ink-strong"
+				>
+					<strong>API de CNPJ não configurada no servidor.</strong> Defina{" "}
+					<code>CNPJ_API_BASE</code>, <code>CNPJ_API_CLIENT_ID</code> e{" "}
+					<code>CNPJ_API_CLIENT_SECRET</code> no ambiente do backend.
+				</div>
+			) : null}
+
+			{/* Seletor de abas */}
+			<div
+				role="tablist"
+				aria-label="Modos de captura por CNPJ"
+				className="mb-4 inline-flex rounded-lg border border-line bg-surface p-1"
+			>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === "search"}
+					onClick={() => setTab("search")}
+					className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+						tab === "search"
+							? "bg-primary-500 text-white"
+							: "text-ink-muted hover:text-ink-strong"
+					}`}
+				>
+					Busca por filtros (Paginada)
+				</button>
+				<button
+					type="button"
+					role="tab"
+					aria-selected={tab === "single"}
+					onClick={() => setTab("single")}
+					className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+						tab === "single"
+							? "bg-primary-500 text-white"
+							: "text-ink-muted hover:text-ink-strong"
+					}`}
+				>
+					Consultar CNPJ único
+				</button>
+			</div>
+
+			{errorMsg ? (
+				<p
+					role="alert"
+					className="mb-4 rounded-lg border border-brand-500 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-600"
+				>
+					{errorMsg}
+				</p>
+			) : null}
+
+			{feedback ? (
+				<output className="mb-4 block rounded-lg border border-success-500 bg-success-50 px-4 py-3 text-sm font-semibold text-success-600">
+					{feedback}
+				</output>
+			) : null}
+
+			{tab === "search" ? (
+				<div className="flex flex-col gap-4">
+					<Card className="p-4 sm:p-5">
+						<form onSubmit={handleSearchSubmit} className="flex flex-col gap-4">
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+								<Field label="Situação cadastral">
+									<select
+										aria-label="Situação cadastral"
+										value={filters.situacao_cadastral ?? ""}
+										onChange={(e) =>
+											updateFilter("situacao_cadastral", e.target.value)
+										}
+										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+									>
+										{SITUACAO_OPTIONS.map((opt) => (
+											<option key={opt.value} value={opt.value}>
+												{opt.label}
+											</option>
+										))}
+									</select>
+								</Field>
+								<Field label="UF (estado_id)">
+									<select
+										aria-label="UF"
+										value={filters.estado_id ?? ""}
+										onChange={(e) => updateFilter("estado_id", e.target.value)}
+										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+									>
+										{UF_OPTIONS.map((opt) => (
+											<option
+												key={opt.value}
+												value={opt.value === "all" ? "" : opt.value}
+											>
+												{opt.label}
+											</option>
+										))}
+									</select>
+								</Field>
+								<Field label="CNAE (atividade_id)">
+									<TextInput
+										placeholder="Ex.: 6201501"
+										value={filters.atividade_id ?? ""}
+										onChange={(e) =>
+											updateFilter("atividade_id", e.target.value)
+										}
+									/>
+								</Field>
+								<Field label="Porte">
+									<select
+										aria-label="Porte"
+										value={filters.porte_id ?? ""}
+										onChange={(e) => updateFilter("porte_id", e.target.value)}
+										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+									>
+										{PORTE_OPTIONS.map((opt) => (
+											<option key={opt.value} value={opt.value}>
+												{opt.label}
+											</option>
+										))}
+									</select>
+								</Field>
+								<Field label="Abertura de">
+									<TextInput
+										type="date"
+										value={filters.data_inicio_atividade_de ?? ""}
+										onChange={(e) =>
+											updateFilter("data_inicio_atividade_de", e.target.value)
+										}
+									/>
+								</Field>
+								<Field label="Abertura até">
+									<TextInput
+										type="date"
+										value={filters.data_inicio_atividade_ate ?? ""}
+										onChange={(e) =>
+											updateFilter("data_inicio_atividade_ate", e.target.value)
+										}
+									/>
+								</Field>
+								<Field label="Razão social">
+									<TextInput
+										placeholder="Ex.: SOLAR"
+										value={filters.razao_social ?? ""}
+										onChange={(e) =>
+											updateFilter("razao_social", e.target.value)
+										}
+									/>
+								</Field>
+								<Field label="Nome fantasia">
+									<TextInput
+										placeholder="Ex.: VILLA"
+										value={filters.nome_fantasia ?? ""}
+										onChange={(e) =>
+											updateFilter("nome_fantasia", e.target.value)
+										}
+									/>
+								</Field>
+								<Field label="CEP">
+									<TextInput
+										placeholder="Somente dígitos"
+										value={filters.cep ?? ""}
+										onChange={(e) => updateFilter("cep", e.target.value)}
+									/>
+								</Field>
+								<Field label="Por página">
+									<select
+										aria-label="Resultados por página"
+										value={limite}
+										onChange={(e) => setLimite(Number(e.target.value))}
+										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+									>
+										{LIMIT_OPTIONS.map((val) => (
+											<option key={val} value={val}>
+												{val} empresas
+											</option>
+										))}
+									</select>
+								</Field>
+							</div>
+
+							<details className="rounded-lg border border-line bg-canvas px-3 py-2">
+								<summary className="cursor-pointer text-xs font-bold text-ink-strong">
+									Filtros avançados
+								</summary>
+								<div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+									<Field label="Município (cidade_id)">
+										<TextInput
+											placeholder="Ex.: 9701"
+											value={filters.cidade_id ?? ""}
+											onChange={(e) =>
+												updateFilter("cidade_id", e.target.value)
+											}
+										/>
+									</Field>
+									<Field label="Natureza jurídica">
+										<TextInput
+											placeholder="Ex.: 2062"
+											value={filters.natureza_juridica_id ?? ""}
+											onChange={(e) =>
+												updateFilter("natureza_juridica_id", e.target.value)
+											}
+										/>
+									</Field>
+									<Field label="Nome do sócio">
+										<TextInput
+											placeholder="Ex.: SILVA"
+											value={filters.socio_nome ?? ""}
+											onChange={(e) =>
+												updateFilter("socio_nome", e.target.value)
+											}
+										/>
+									</Field>
+									<Field label="CPF/CNPJ do sócio">
+										<TextInput
+											value={filters.socio_cpf_cnpj ?? ""}
+											onChange={(e) =>
+												updateFilter("socio_cpf_cnpj", e.target.value)
+											}
+										/>
+									</Field>
+									<Field label="Situação cadastral de">
+										<TextInput
+											type="date"
+											value={filters.data_situacao_cadastral_de ?? ""}
+											onChange={(e) =>
+												updateFilter(
+													"data_situacao_cadastral_de",
+													e.target.value,
+												)
+											}
+										/>
+									</Field>
+									<Field label="Situação cadastral até">
+										<TextInput
+											type="date"
+											value={filters.data_situacao_cadastral_ate ?? ""}
+											onChange={(e) =>
+												updateFilter(
+													"data_situacao_cadastral_ate",
+													e.target.value,
+												)
+											}
+										/>
+									</Field>
+								</div>
+							</details>
+
+							{spWarning ? (
+								<output
+									data-testid="sp-heavy-warning"
+									className="block rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-ink-strong"
+								>
+									<strong>Atenção (SP):</strong> combinar o estado{" "}
+									<strong>SP</strong> com CNAE, município, CEP, razão social,
+									nome fantasia, sócio ou natureza jurídica pode demorar demais
+									(erro 503). Se falhar, refine por data de abertura ou remova
+									um dos filtros.
+								</output>
+							) : null}
+
+							<div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
+								<div className="flex flex-wrap items-end gap-2">
+									<Field label="Capturar em lote (qtd)">
+										<TextInput
+											type="number"
+											min={1}
+											max={100}
+											value={maxBatchLeads}
+											onChange={(e) =>
+												setMaxBatchLeads(
+													Math.min(
+														100,
+														Math.max(1, Number(e.target.value) || 1),
+													),
+												)
+											}
+											className="w-28"
+										/>
+									</Field>
+									<Button
+										type="button"
+										variant="outline"
+										disabled={busy}
+										onClick={handleBatchCapture}
+									>
+										{importBatchMutation.isPending
+											? "Capturando…"
+											: "Capturar em lote"}
+									</Button>
+								</div>
+								<Button type="submit" variant="primary" disabled={busy}>
+									{searchMutation.isPending ? "Buscando…" : "Buscar empresas"}
+								</Button>
+							</div>
+						</form>
+					</Card>
+
+					{searchResult ? (
+						<Card className="flex flex-col gap-4 p-4 sm:p-5">
+							{searchResult.warnings.length > 0 ? (
+								<div className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-ink-strong">
+									{searchResult.warnings.map((w) => (
+										<p key={w}>{w}</p>
+									))}
+								</div>
+							) : null}
+
+							<div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
+								<div className="flex flex-wrap items-center gap-3">
+									<label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-strong">
+										<input
+											type="checkbox"
+											checked={allAvailableSelected}
+											disabled={availableItems.length === 0}
+											onChange={toggleSelectAll}
+											className="size-4 accent-primary-500"
+										/>
+										Selecionar todos disponíveis ({availableItems.length})
+									</label>
+									<span className="text-xs text-ink-muted">
+										Total:{" "}
+										<strong>
+											{searchResult.pagination.total_limitado ? "+" : ""}
+											{NUMBER_FMT.format(searchResult.pagination.total)}
+										</strong>{" "}
+										· Página {cursorStack.length + 1}
+									</span>
+								</div>
+
+								<div className="flex flex-wrap items-end gap-2">
+									<Field label="Categoria interna">
+										<TextInput
+											placeholder="Opcional"
+											value={customSector}
+											onChange={(e) => setCustomSector(e.target.value)}
+											className="w-40"
+										/>
+									</Field>
+									<Field label="Temperatura">
+										<select
+											aria-label="Temperatura dos leads"
+											value={temperature}
+											onChange={(e) =>
+												setTemperature(e.target.value as CnpjCaptureTemperature)
+											}
+											className="h-10 rounded-md border border-line-strong bg-surface px-2.5 text-sm"
+										>
+											<option value="QUENTE">Quente</option>
+											<option value="MORNO">Morno</option>
+											<option value="FRIO">Frio</option>
+										</select>
+									</Field>
+									<Button
+										type="button"
+										variant="brand"
+										disabled={selectedCnpjs.size === 0 || busy}
+										onClick={() => importSelected(Array.from(selectedCnpjs))}
+									>
+										{importMutation.isPending
+											? "Importando…"
+											: `Importar selecionados para o Pool (${selectedCnpjs.size})`}
+									</Button>
+								</div>
+							</div>
+
+							{searchResult.items.length === 0 ? (
+								<p className="py-8 text-center text-sm text-ink-muted">
+									Nenhuma empresa encontrada para os filtros selecionados.
+								</p>
+							) : (
+								<div className="grid grid-cols-1 gap-3">
+									{searchResult.items.map((item) => (
+										<CandidateCard
+											key={item.cnpj}
+											item={item}
+											selectable
+											selected={selectedCnpjs.has(item.cnpj)}
+											onToggleSelect={() => toggleCnpj(item.cnpj)}
+										/>
+									))}
+								</div>
+							)}
+
+							<div className="flex items-center justify-between border-t border-line pt-3">
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={cursorStack.length === 0 || busy}
+									onClick={handlePrevPage}
+								>
+									← Anterior
+								</Button>
+								<span className="text-xs text-ink-muted">
+									Página {cursorStack.length + 1}
+								</span>
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={
+										!searchResult.pagination.tem_proxima_pagina ||
+										!searchResult.pagination.proximo_cursor ||
+										busy
+									}
+									onClick={handleNextPage}
+								>
+									Próxima página →
+								</Button>
+							</div>
+						</Card>
+					) : null}
+				</div>
+			) : (
+				<Card className="flex flex-col gap-4 p-4 sm:p-5">
+					<form
+						onSubmit={handleSingleLookup}
+						className="flex flex-wrap items-end gap-3"
+					>
+						<div className="min-w-[220px] flex-1">
+							<Field label="CNPJ">
+								<TextInput
+									inputMode="numeric"
+									maxLength={18}
+									placeholder="00.000.000/0001-91"
+									value={singleCnpj}
+									onChange={(e) => setSingleCnpj(maskCnpj(e.target.value))}
+								/>
+							</Field>
+						</div>
+						<Button
+							type="submit"
+							variant="primary"
+							disabled={lookupMutation.isPending}
+						>
+							{lookupMutation.isPending ? "Consultando…" : "Consultar"}
+						</Button>
+					</form>
+
+					{lookupMutation.data ? (
+						<div className="flex flex-col gap-3">
+							<CandidateCard item={lookupMutation.data.item} />
+							<div className="flex flex-wrap items-center justify-between gap-2">
+								<span className="text-xs text-ink-muted">
+									{lookupMutation.data.item.cached304
+										? "Cache 304 — sem consumo de cota."
+										: "Consulta atualizada diretamente da API."}
+								</span>
+								<Button
+									type="button"
+									variant="brand"
+									disabled={
+										lookupMutation.data.item.alreadyInPool ||
+										importMutation.isPending
+									}
+									onClick={() =>
+										importSelected([lookupMutation.data.item.cnpj])
+									}
+								>
+									{lookupMutation.data.item.alreadyInPool
+										? "Já está no Pool"
+										: importMutation.isPending
+											? "Importando…"
+											: "Importar para o Pool"}
+								</Button>
+							</div>
+						</div>
+					) : null}
+				</Card>
+			)}
+		</>
+	);
+}

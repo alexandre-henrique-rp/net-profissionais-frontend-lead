@@ -323,6 +323,14 @@ function LeadsPoolPage() {
 							variant="outline"
 							size="sm"
 							className="flex-1 font-bold shadow-xs sm:flex-initial"
+							onClick={() => void navigate({ to: "/captura-cnpj" })}
+						>
+							🏢 Capturar via CNPJ
+						</Button>
+						<Button
+							variant="outline"
+							size="sm"
+							className="flex-1 font-bold shadow-xs sm:flex-initial"
 							onClick={() => setAisaOpen(true)}
 						>
 							✨ Buscar Leads com Aisa

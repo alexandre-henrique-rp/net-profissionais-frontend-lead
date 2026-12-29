@@ -16,6 +16,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as RecuperarSenhaRouteImport } from './routes/recuperar-senha'
 import { Route as AppAgendaRouteImport } from './routes/_app/agenda'
 import { Route as AppAgendaPessoalRouteImport } from './routes/_app/agenda-pessoal'
+import { Route as AppCapturaCnpjRouteImport } from './routes/_app/captura-cnpj'
 import { Route as AppComissoesRouteImport } from './routes/_app/comissoes'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppFaturamentoRouteImport } from './routes/_app/faturamento'
@@ -63,6 +64,11 @@ const AppAgendaRoute = AppAgendaRouteImport.update({
 const AppAgendaPessoalRoute = AppAgendaPessoalRouteImport.update({
   id: '/agenda-pessoal',
   path: '/agenda-pessoal',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCapturaCnpjRoute = AppCapturaCnpjRouteImport.update({
+  id: '/captura-cnpj',
+  path: '/captura-cnpj',
   getParentRoute: () => AppRoute,
 } as any)
 const AppComissoesRoute = AppComissoesRouteImport.update({
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
   '/agenda-pessoal': typeof AppAgendaPessoalRoute
+  '/captura-cnpj': typeof AppCapturaCnpjRoute
   '/comissoes': typeof AppComissoesRoute
   '/dashboard': typeof AppDashboardRoute
   '/faturamento': typeof AppFaturamentoRoute
@@ -165,6 +172,7 @@ export interface FileRoutesByTo {
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/agenda': typeof AppAgendaRoute
   '/agenda-pessoal': typeof AppAgendaPessoalRoute
+  '/captura-cnpj': typeof AppCapturaCnpjRoute
   '/comissoes': typeof AppComissoesRoute
   '/dashboard': typeof AppDashboardRoute
   '/faturamento': typeof AppFaturamentoRoute
@@ -187,6 +195,7 @@ export interface FileRoutesById {
   '/recuperar-senha': typeof RecuperarSenhaRoute
   '/_app/agenda': typeof AppAgendaRoute
   '/_app/agenda-pessoal': typeof AppAgendaPessoalRoute
+  '/_app/captura-cnpj': typeof AppCapturaCnpjRoute
   '/_app/comissoes': typeof AppComissoesRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/faturamento': typeof AppFaturamentoRoute
@@ -211,6 +220,7 @@ export interface FileRouteTypes {
     | '/recuperar-senha'
     | '/agenda'
     | '/agenda-pessoal'
+    | '/captura-cnpj'
     | '/comissoes'
     | '/dashboard'
     | '/faturamento'
@@ -233,6 +243,7 @@ export interface FileRouteTypes {
     | '/recuperar-senha'
     | '/agenda'
     | '/agenda-pessoal'
+    | '/captura-cnpj'
     | '/comissoes'
     | '/dashboard'
     | '/faturamento'
@@ -254,6 +265,7 @@ export interface FileRouteTypes {
     | '/recuperar-senha'
     | '/_app/agenda'
     | '/_app/agenda-pessoal'
+    | '/_app/captura-cnpj'
     | '/_app/comissoes'
     | '/_app/dashboard'
     | '/_app/faturamento'
@@ -327,6 +339,13 @@ declare module '@tanstack/react-router' {
       path: '/agenda-pessoal'
       fullPath: '/agenda-pessoal'
       preLoaderRoute: typeof AppAgendaPessoalRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/captura-cnpj': {
+      id: '/_app/captura-cnpj'
+      path: '/captura-cnpj'
+      fullPath: '/captura-cnpj'
+      preLoaderRoute: typeof AppCapturaCnpjRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/comissoes': {
@@ -463,6 +482,7 @@ const AppTarefasRouteWithChildren = AppTarefasRoute._addFileChildren(
 interface AppRouteChildren {
   AppAgendaRoute: typeof AppAgendaRoute
   AppAgendaPessoalRoute: typeof AppAgendaPessoalRoute
+  AppCapturaCnpjRoute: typeof AppCapturaCnpjRoute
   AppComissoesRoute: typeof AppComissoesRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppFaturamentoRoute: typeof AppFaturamentoRoute
@@ -477,6 +497,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppAgendaRoute: AppAgendaRoute,
   AppAgendaPessoalRoute: AppAgendaPessoalRoute,
+  AppCapturaCnpjRoute: AppCapturaCnpjRoute,
   AppComissoesRoute: AppComissoesRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppFaturamentoRoute: AppFaturamentoRoute,

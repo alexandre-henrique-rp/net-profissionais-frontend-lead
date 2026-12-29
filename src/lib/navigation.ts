@@ -44,6 +44,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					icon: "📥",
 					badgeKey: "pool",
 				},
+				{ to: "/captura-cnpj", label: "Captura CNPJ", icon: "🏢" },
 				{ to: "/pipeline", label: "Funil de Vendas", icon: "📊" },
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
 				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
@@ -91,6 +92,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					icon: "📥",
 					badgeKey: "pool",
 				},
+				{ to: "/captura-cnpj", label: "Captura CNPJ", icon: "🏢" },
 				{
 					to: "/pipeline",
 					label: "Meu Funil (Kanban)",
@@ -126,6 +128,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 					icon: "📥",
 					badgeKey: "pool",
 				},
+				{ to: "/captura-cnpj", label: "Captura CNPJ", icon: "🏢" },
 				{ to: "/agenda", label: "Agenda do Time", icon: "📅" },
 				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
