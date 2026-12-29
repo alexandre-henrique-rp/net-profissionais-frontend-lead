@@ -372,7 +372,7 @@ describe("menu Tarefa (módulo Tarefas)", () => {
 		operationalRole: "VENDEDOR" as const,
 	};
 
-	it("@spec:AC-370 quem tem acesso ao módulo vê o item Tarefa", async () => {
+	it("@spec:AC-370 quem tem acesso ao módulo vê o item Tarefas", async () => {
 		installApiMock({
 			"GET /tasks/access/me": () => envelope({ has_access: true }),
 			"GET /tasks/pages": () => envelope(TASK_PAGES),
@@ -381,9 +381,9 @@ describe("menu Tarefa (módulo Tarefas)", () => {
 
 		renderRoute("/dashboard");
 
-		expect(
-			await screen.findByRole("button", { name: /Tarefa/ }),
-		).toBeInTheDocument();
+		const botao = await screen.findByRole("button", { name: /Tarefas/ });
+		expect(botao).toBeInTheDocument();
+		expect(botao).toHaveTextContent("Tarefas");
 	});
 
 	it("@spec:AC-370 quem não tem acesso ao módulo não vê o item Tarefa", async () => {

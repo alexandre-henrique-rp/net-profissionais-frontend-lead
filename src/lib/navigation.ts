@@ -49,7 +49,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
-					label: "Tarefa",
+					label: "Tarefas",
 					icon: "✅",
 					submenuKey: "task-pages",
 				},
@@ -108,7 +108,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
-					label: "Tarefa",
+					label: "Tarefas",
 					icon: "✅",
 					submenuKey: "task-pages",
 				},
@@ -130,7 +130,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
-					label: "Tarefa",
+					label: "Tarefas",
 					icon: "✅",
 					submenuKey: "task-pages",
 				},
@@ -170,7 +170,7 @@ export const NAVIGATION: Record<OperationalRole, NavGroup[]> = {
 				{ to: "/agenda-pessoal", label: "Agenda Pessoal", icon: "🗓️" },
 				{
 					to: "/tarefas",
-					label: "Tarefa",
+					label: "Tarefas",
 					icon: "✅",
 					submenuKey: "task-pages",
 				},
