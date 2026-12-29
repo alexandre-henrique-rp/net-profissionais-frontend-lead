@@ -3,7 +3,7 @@ import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
 import { TextInput } from "#/components/ui/Field";
 import { ApiError } from "#/lib/api";
-import { useCreateTask } from "./api";
+import { useCreateTask, useToggleTaskCompleted } from "./api";
 import {
 	formatarDataCurta,
 	PRIORITY_CLASS,
@@ -37,6 +37,7 @@ export function TaskListView({
 	onOpenTask,
 }: TaskListViewProps) {
 	const createTask = useCreateTask(pageId);
+	const toggleCompleted = useToggleTaskCompleted(pageId);
 	const [recolhidos, setRecolhidos] = useState<Record<string, boolean>>({});
 	const [adicionandoEm, setAdicionandoEm] = useState<string | null>(null);
 	const [titulo, setTitulo] = useState("");
@@ -119,40 +120,72 @@ export function TaskListView({
 
 							{recolhido ? null : (
 								<>
-									{tarefas.map((tarefa) => (
-										<div
-											key={tarefa.id}
-											className={`flex flex-col gap-1.5 border-b border-line/60 px-3 py-3 text-[12px] ${COLUNAS_MD} md:px-4 md:py-2`}
-										>
-											<span className="flex min-w-0 items-center gap-2">
-												<span
-													aria-hidden
-													className="size-4 shrink-0 rounded-full border border-line-strong"
-												/>
-												<button
-													type="button"
-													onClick={() => onOpenTask?.(tarefa.id)}
-													aria-label={`Abrir ${tarefa.title}`}
-													className="min-w-0 flex-1 truncate text-left font-semibold text-ink-strong hover:underline"
-												>
-													{tarefa.title}
-												</button>
-											</span>
-											<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-[11px] md:contents md:pl-0 md:text-[12px]">
-												<span className="truncate text-ink-muted">
-													{tarefa.assignee?.name ?? "Sem responsável"}
+									{tarefas.map((tarefa) => {
+										const concluida = tarefa.completed_at !== null;
+
+										return (
+											<div
+												key={tarefa.id}
+												className={`flex flex-col gap-1.5 border-b border-line/60 px-3 py-3 text-[12px] ${COLUNAS_MD} md:px-4 md:py-2`}
+											>
+												<span className="flex min-w-0 items-center gap-2">
+													<label className="relative flex size-5 shrink-0 items-center justify-center">
+														<input
+															type="checkbox"
+															checked={concluida}
+															aria-label={`Marcar ${tarefa.title} como concluída`}
+															onChange={() => {
+																setFalha("");
+																toggleCompleted.mutate(
+																	{ id: tarefa.id, completed: !concluida },
+																	{
+																		onError: (erro: unknown) =>
+																			setFalha(
+																				erro instanceof ApiError
+																					? erro.message
+																					: "Não foi possível atualizar a conclusão da tarefa.",
+																			),
+																	},
+																);
+															}}
+															className="peer size-4 cursor-pointer appearance-none rounded-full border-2 border-line-strong bg-surface transition-colors checked:border-success-500 checked:bg-success-500"
+														/>
+														<span
+															aria-hidden
+															className="pointer-events-none absolute text-[9px] font-black text-white opacity-0 peer-checked:opacity-100"
+														>
+															✓
+														</span>
+													</label>
+													<button
+														type="button"
+														onClick={() => onOpenTask?.(tarefa.id)}
+														aria-label={`Abrir ${tarefa.title}`}
+														className={`min-w-0 flex-1 truncate text-left font-semibold hover:underline ${
+															concluida
+																? "text-ink-muted line-through"
+																: "text-ink-strong"
+														}`}
+													>
+														{tarefa.title}
+													</button>
 												</span>
-												<span className="text-ink-muted">
-													{formatarDataCurta(tarefa.due_at) ?? "—"}
-												</span>
-												<span
-													className={`font-semibold ${PRIORITY_CLASS[tarefa.priority]}`}
-												>
-													⚑ {PRIORITY_LABEL[tarefa.priority]}
-												</span>
+												<div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-[11px] md:contents md:pl-0 md:text-[12px]">
+													<span className="truncate text-ink-muted">
+														{tarefa.assignee?.name ?? "Sem responsável"}
+													</span>
+													<span className="text-ink-muted">
+														{formatarDataCurta(tarefa.due_at) ?? "—"}
+													</span>
+													<span
+														className={`font-semibold ${PRIORITY_CLASS[tarefa.priority]}`}
+													>
+														⚑ {PRIORITY_LABEL[tarefa.priority]}
+													</span>
+												</div>
 											</div>
-										</div>
-									))}
+										);
+									})}
 
 									{adicionandoEm === coluna.id ? (
 										<form

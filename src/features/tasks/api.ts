@@ -187,7 +187,10 @@ export function useUpdateTaskColumn(pageId: string) {
 				client.setQueryData(key, contexto.anterior);
 			}
 		},
-		onSettled: () => invalidateBoard(client, pageId),
+		onSettled: (_data, _error, input) => {
+			void invalidateBoard(client, pageId);
+			void client.invalidateQueries({ queryKey: taskDetailQueryKey(input.id) });
+		},
 	});
 }
 
@@ -295,7 +298,10 @@ export function useMoveTask(pageId: string) {
 				client.setQueryData(key, contexto.anterior);
 			}
 		},
-		onSettled: () => invalidateBoard(client, pageId),
+		onSettled: (_data, _error, input) => {
+			void invalidateBoard(client, pageId);
+			void client.invalidateQueries({ queryKey: taskDetailQueryKey(input.id) });
+		},
 	});
 }
 
@@ -456,6 +462,106 @@ export interface UpdateTaskInput {
 	assignee_id?: string | null;
 	due_at?: string | null;
 	priority?: TaskPriority;
+	completed?: boolean;
+}
+
+/**
+ * Conclui ou reabre uma tarefa com atualização otimista no quadro e no painel,
+ * garantindo feedback imediato em card, lista e detalhe.
+ */
+export function useToggleTaskCompleted(pageId: string) {
+	const client = useQueryClient();
+	const boardKey = taskBoardQueryKey(pageId);
+
+	return useMutation({
+		mutationFn: (input: { id: string; completed: boolean }) =>
+			apiFetch<TaskDetail>(`/tasks/${input.id}`, {
+				method: "PATCH",
+				body: { completed: input.completed },
+			}),
+		onMutate: async (input) => {
+			const detailKey = taskDetailQueryKey(input.id);
+			await Promise.all([
+				client.cancelQueries({ queryKey: boardKey }),
+				client.cancelQueries({ queryKey: detailKey }),
+			]);
+
+			const previousBoard = client.getQueryData<TaskBoard>(boardKey);
+			const previousDetail = client.getQueryData<TaskDetail>(detailKey);
+			const completedAt = input.completed ? new Date().toISOString() : null;
+
+			if (previousBoard) {
+				const doneColumn = previousBoard.columns.find((col) => col.is_done);
+				const firstOpenColumn = previousBoard.columns.find(
+					(col) => !col.is_done,
+				);
+				const currentColumn = previousBoard.columns.find((col) =>
+					col.tasks.some((task) => task.id === input.id),
+				);
+
+				if (
+					input.completed &&
+					doneColumn &&
+					currentColumn?.id !== doneColumn.id
+				) {
+					client.setQueryData<TaskBoard>(
+						boardKey,
+						moverCardNoBoard(previousBoard, {
+							id: input.id,
+							column_id: doneColumn.id,
+							position: 0,
+						}),
+					);
+				} else if (
+					!input.completed &&
+					currentColumn?.is_done &&
+					firstOpenColumn
+				) {
+					client.setQueryData<TaskBoard>(
+						boardKey,
+						moverCardNoBoard(previousBoard, {
+							id: input.id,
+							column_id: firstOpenColumn.id,
+							position: 0,
+						}),
+					);
+				} else {
+					client.setQueryData<TaskBoard>(boardKey, {
+						...previousBoard,
+						columns: previousBoard.columns.map((col) => ({
+							...col,
+							tasks: col.tasks.map((task) =>
+								task.id === input.id
+									? { ...task, completed_at: completedAt }
+									: task,
+							),
+						})),
+					});
+				}
+			}
+
+			if (previousDetail) {
+				client.setQueryData<TaskDetail>(detailKey, {
+					...previousDetail,
+					completed_at: completedAt,
+				});
+			}
+
+			return { previousBoard, previousDetail, detailKey };
+		},
+		onError: (_erro, _input, contexto) => {
+			if (contexto?.previousBoard) {
+				client.setQueryData(boardKey, contexto.previousBoard);
+			}
+			if (contexto?.previousDetail && contexto.detailKey) {
+				client.setQueryData(contexto.detailKey, contexto.previousDetail);
+			}
+		},
+		onSettled: (_data, _error, input) => {
+			void invalidateBoard(client, pageId);
+			void client.invalidateQueries({ queryKey: taskDetailQueryKey(input.id) });
+		},
+	});
 }
 
 /** `PATCH /tasks/:id` — salva um campo e recarrega painel e quadro. */

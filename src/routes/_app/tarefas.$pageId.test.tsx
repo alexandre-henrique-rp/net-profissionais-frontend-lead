@@ -514,7 +514,7 @@ describe("quadro de tarefas", () => {
 					(chamada) =>
 						chamada.method === "PATCH" &&
 						chamada.path === "/tasks/task-3" &&
-						(chamada.body as { column_id?: string }).column_id === "task-col-1",
+						(chamada.body as { completed?: boolean }).completed === false,
 				),
 			).toBe(true),
 		);
@@ -1458,5 +1458,56 @@ describe("rolagem mobile no quadro de tarefas", () => {
 		const corpoColuna = coluna.querySelector(".overflow-y-auto");
 		expect(corpoColuna).not.toBeNull();
 		expect(corpoColuna).toHaveClass("overscroll-y-contain");
+	});
+});
+
+describe("conclusão imediata na lista e no detalhe", () => {
+	it("conclui tarefa pela visão Lista salvando na hora via PATCH { completed: true }", async () => {
+		const api = comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1?view=lista");
+
+		const checkbox = await screen.findByLabelText(
+			"Marcar Enviar proposta como concluída",
+		);
+		expect(checkbox).not.toBeChecked();
+
+		fireEvent.click(checkbox);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1" &&
+						(chamada.body as { completed?: boolean }).completed === true,
+				),
+			).toBe(true),
+		);
+	});
+
+	it("conclui tarefa pelo botão no cabeçalho do TaskDrawer salvando na hora", async () => {
+		const api = comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1?task=task-1");
+
+		const botaoConcluir = await screen.findByRole("button", {
+			name: "Concluir tarefa",
+		});
+
+		fireEvent.click(botaoConcluir);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1" &&
+						(chamada.body as { completed?: boolean }).completed === true,
+				),
+			).toBe(true),
+		);
 	});
 });

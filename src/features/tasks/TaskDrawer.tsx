@@ -31,6 +31,7 @@ import {
 	useTaskPageLabels,
 	useTaskPageMembers,
 	useTaskReminders,
+	useToggleTaskCompleted,
 	useUnlinkTaskLabel,
 	useUpdateTask,
 	useUpdateTaskComment,
@@ -81,6 +82,7 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const id = taskId ?? "";
 
 	const atualizar = useUpdateTask(pageId, id);
+	const toggleCompleted = useToggleTaskCompleted(pageId);
 	const excluir = useDeleteTask(pageId);
 	const restaurar = useRestoreTask(pageId);
 	const toast = useToast();
@@ -262,6 +264,33 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 					tarefa?.created_by
 						? `Criada por ${tarefa.created_by.name} em ${dataHoraCurta(tarefa.created_at)}`
 						: undefined
+				}
+				headerAction={
+					tarefa ? (
+						<Button
+							type="button"
+							size="sm"
+							variant={tarefa.completed_at ? "success" : "outline"}
+							disabled={toggleCompleted.isPending}
+							onClick={() => {
+								setFalha("");
+								toggleCompleted.mutate(
+									{ id: tarefa.id, completed: tarefa.completed_at === null },
+									{
+										onError: (erro: unknown) =>
+											setFalha(
+												mensagemDeErro(
+													erro,
+													"Não foi possível atualizar a conclusão da tarefa.",
+												),
+											),
+									},
+								);
+							}}
+						>
+							{tarefa.completed_at ? "Concluída ✓" : "Concluir tarefa"}
+						</Button>
+					) : undefined
 				}
 				onClose={onClose}
 			>

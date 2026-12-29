@@ -41,6 +41,7 @@ import {
 	useDeleteTaskColumn,
 	useMoveTask,
 	useRestoreTaskColumn,
+	useToggleTaskCompleted,
 	useUpdateTaskColumn,
 } from "./api";
 import {
@@ -239,6 +240,7 @@ export function TaskBoard({
 }: TaskBoardProps) {
 	const createTask = useCreateTask(pageId);
 	const moveTask = useMoveTask(pageId);
+	const toggleCompleted = useToggleTaskCompleted(pageId);
 	const createColumn = useCreateTaskColumn(pageId);
 	const updateColumn = useUpdateTaskColumn(pageId);
 	const deleteColumn = useDeleteTaskColumn(pageId);
@@ -296,24 +298,24 @@ export function TaskBoard({
 		[moveMutate],
 	);
 
+	const toggleMutate = toggleCompleted.mutate;
 	const alternarConclusaoCard = useCallback(
 		(tarefa: TaskBoardCard) => {
-			const colunasAtuais = boardRef.current.columns;
-			const colunaConcluida = colunasAtuais.find((coluna) => coluna.is_done);
-			if (!colunaConcluida) return;
-
-			const concluida = tarefa.completed_at !== null;
-			const alvo = concluida
-				? colunasAtuais.find((coluna) => !coluna.is_done)
-				: colunaConcluida;
-
-			if (!alvo) return;
-
-			const posicao = alvo.tasks.filter((item) => item.id !== tarefa.id).length;
-
-			mover(tarefa.id, alvo.id, posicao);
+			setFalha("");
+			toggleMutate(
+				{ id: tarefa.id, completed: tarefa.completed_at === null },
+				{
+					onError: (erro: unknown) =>
+						setFalha(
+							mensagemDeErro(
+								erro,
+								"Não foi possível atualizar a conclusão da tarefa.",
+							),
+						),
+				},
+			);
 		},
-		[mover],
+		[toggleMutate],
 	);
 
 	function handleDragStart(event: DragStartEvent) {
@@ -1139,7 +1141,7 @@ function TaskColumnOverlay({ coluna }: { coluna: TaskBoardColumn }) {
 
 function TaskCardBody({
 	tarefa,
-	temColunaConcluida,
+	temColunaConcluida: _temColunaConcluida,
 	onAlternarConclusao,
 	onPointerDown,
 	onClick,
@@ -1171,7 +1173,7 @@ function TaskCardBody({
 					<input
 						type="checkbox"
 						checked={concluida}
-						disabled={!temColunaConcluida || !onAlternarConclusao}
+						disabled={!onAlternarConclusao}
 						aria-label={`Marcar ${tarefa.title} como concluída`}
 						onChange={onAlternarConclusao}
 						className="peer size-5 cursor-pointer appearance-none rounded-full border-2 border-line-strong bg-surface transition-colors checked:border-success-500 checked:bg-success-500 disabled:cursor-not-allowed disabled:opacity-40"
