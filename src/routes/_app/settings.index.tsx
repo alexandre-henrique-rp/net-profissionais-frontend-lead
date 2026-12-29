@@ -105,6 +105,26 @@ function IntegrationSettingsPage() {
 						Endpoint, documentação de campos e simulador de payload.
 					</p>
 				</Card>
+				<Card className="min-w-0 p-4 sm:p-5">
+					<div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3">
+						<div className="min-w-0">
+							<h2 className="text-base font-bold text-ink-strong">
+								Assistentes de Voz (Siri / Ok Google)
+							</h2>
+							<p className="mt-1 text-sm text-ink-muted">
+								Conecte seu celular para criar tarefas e agendamentos falando
+								com a Siri, Google Assistente ou outros assistentes.
+							</p>
+						</div>
+						<span className="shrink-0 rounded-full bg-info-50 px-2.5 py-1 text-[11px] font-bold text-info-500">
+							API Bearer
+						</span>
+					</div>
+					<p className="mt-4 rounded-md bg-canvas p-3 text-sm text-ink">
+						Gere sua chave pessoal e siga o passo a passo em{" "}
+						<strong>Meu Perfil → Assistentes (Siri / Ok Google)</strong>.
+					</p>
+				</Card>
 				<Card className="min-w-0 p-4 sm:p-5 xl:col-span-2">
 					<div className="flex flex-wrap items-start justify-between gap-3">
 						<div>

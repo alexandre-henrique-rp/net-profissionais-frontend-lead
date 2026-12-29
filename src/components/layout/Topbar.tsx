@@ -10,7 +10,6 @@ import {
 	type SearchTask,
 	useSearch,
 } from "../../features/search/api";
-import { VoiceCommandDialog } from "../../features/voice/VoiceCommandDialog";
 import { ROLE_LABELS, type Session } from "../../lib/session";
 import { useColorScheme } from "../../lib/theme";
 import { Avatar } from "../ui/Avatar";
@@ -92,7 +91,6 @@ export function Topbar({ session }: TopbarProps) {
 	const searchBoxRef = useRef<HTMLDivElement>(null);
 	const [createOpen, setCreateOpen] = useState(false);
 	const [profileOpen, setProfileOpen] = useState(false);
-	const [voiceOpen, setVoiceOpen] = useState(false);
 	const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
 	const [notice, setNotice] = useState("");
 	const [termo, setTermo] = useState("");
@@ -247,30 +245,6 @@ export function Topbar({ session }: TopbarProps) {
 						<span aria-hidden="true" className="hidden sm:inline">
 							{scheme === "dark" ? "\u00a0Dark" : "\u00a0Light"}
 						</span>
-					</button>
-
-					{/* Botão de comando por voz (tarefas e agendamentos) */}
-					<button
-						type="button"
-						aria-label="Comando por voz"
-						title="Criar tarefa ou agendamento por voz"
-						onClick={() => setVoiceOpen(true)}
-						className="inline-flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-ink-strong transition-colors hover:bg-line focus-visible:outline-2 focus-visible:outline-primary-500"
-					>
-						<svg
-							aria-hidden="true"
-							viewBox="0 0 24 24"
-							className="size-[18px]"
-							fill="none"
-							stroke="currentColor"
-							strokeWidth="2"
-							strokeLinecap="round"
-							strokeLinejoin="round"
-						>
-							<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
-							<path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-							<line x1="12" x2="12" y1="19" y2="22" />
-						</svg>
 					</button>
 
 					{/* Gatilho da busca global no mobile */}
@@ -469,11 +443,6 @@ export function Topbar({ session }: TopbarProps) {
 				open={profileOpen}
 				session={session}
 				onClose={() => setProfileOpen(false)}
-			/>
-
-			<VoiceCommandDialog
-				open={voiceOpen}
-				onClose={() => setVoiceOpen(false)}
 			/>
 		</>
 	);

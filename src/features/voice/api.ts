@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
 	AgendaKind,
 	AgendaPriority,
@@ -100,6 +100,71 @@ export function useExecuteVoiceCommand() {
 		onSuccess: () => {
 			void client.invalidateQueries({ queryKey: ["agenda"] });
 			void client.invalidateQueries({ queryKey: ["tasks"] });
+		},
+	});
+}
+
+export interface AssistantTokenStatus {
+	connected: boolean;
+	created_at: string | null;
+	expires_at: string | null;
+}
+
+export interface GeneratedAssistantToken {
+	token: string;
+	token_type: "Bearer";
+	created_at: string;
+	expires_at: string;
+}
+
+export const assistantTokenStatusQueryKey = [
+	"voice",
+	"assistant-token",
+] as const;
+
+export function useAssistantTokenStatus(enabled = true) {
+	return useQuery({
+		queryKey: assistantTokenStatusQueryKey,
+		queryFn: () => apiFetch<AssistantTokenStatus>("/voice/assistant-token"),
+		enabled,
+		retry: false,
+	});
+}
+
+export function useGenerateAssistantToken() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: () =>
+			apiFetch<GeneratedAssistantToken>("/voice/assistant-token", {
+				method: "POST",
+			}),
+		onSuccess: (data) => {
+			client.setQueryData<AssistantTokenStatus>(assistantTokenStatusQueryKey, {
+				connected: true,
+				created_at: data.created_at,
+				expires_at: data.expires_at,
+			});
+			void client.invalidateQueries({ queryKey: assistantTokenStatusQueryKey });
+		},
+	});
+}
+
+export function useRevokeAssistantToken() {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: () =>
+			apiFetch<{ revoked: true }>("/voice/assistant-token", {
+				method: "DELETE",
+			}),
+		onSuccess: () => {
+			client.setQueryData<AssistantTokenStatus>(assistantTokenStatusQueryKey, {
+				connected: false,
+				created_at: null,
+				expires_at: null,
+			});
+			void client.invalidateQueries({ queryKey: assistantTokenStatusQueryKey });
 		},
 	});
 }
