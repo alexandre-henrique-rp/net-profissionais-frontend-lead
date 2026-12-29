@@ -119,7 +119,7 @@ export interface LeadTimelineEntry {
 	created_at: string;
 	/** Preenchido quando a anotação já foi editada — vira "editado em DD/MM". */
 	updated_at?: string | null;
-	user: { id: string; name: string } | null;
+	user: { id: string; name: string; avatar_url?: string | null } | null;
 }
 
 export interface LeadContact {
@@ -166,7 +166,12 @@ export interface LeadDetail {
 	loss_reason_notes: string | null;
 	last_contact_at: string | null;
 	stage: PipelineStage;
-	assigned_user: { id: string; name: string; email: string } | null;
+	assigned_user: {
+		id: string;
+		name: string;
+		email: string;
+		avatar_url?: string | null;
+	} | null;
 	lead: LeadDetailLead;
 	timeline: LeadTimelineEntry[];
 	contacts: LeadContact[];

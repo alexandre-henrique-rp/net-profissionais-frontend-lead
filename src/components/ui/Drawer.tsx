@@ -7,6 +7,7 @@ export interface DrawerProps {
 	description?: string;
 	onClose: () => void;
 	children: ReactNode;
+	className?: string;
 }
 
 export function Drawer({
@@ -15,6 +16,7 @@ export function Drawer({
 	description,
 	onClose,
 	children,
+	className = "",
 }: DrawerProps) {
 	return (
 		<Dialog
@@ -22,7 +24,8 @@ export function Drawer({
 			title={title}
 			description={description}
 			onClose={onClose}
-			variant="drawer"
+			variant="sheet"
+			className={`sm:max-w-[600px] ${className}`}
 		>
 			{children}
 		</Dialog>

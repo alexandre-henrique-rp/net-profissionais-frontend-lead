@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Avatar } from "#/components/ui/Avatar";
 import { Badge } from "#/components/ui/Badge";
 import { Button } from "#/components/ui/Button";
 import { Drawer } from "#/components/ui/Drawer";
@@ -222,21 +223,61 @@ export function LeadDrawer({
 
 			{lead ? (
 				<div className="grid gap-5">
-					<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-canvas px-4 py-3 shadow-xs">
-						<div className="flex min-w-0 items-center gap-2">
-							<span
-								className="size-2 shrink-0 rounded-full"
-								style={{ backgroundColor: lead.stage.color_hex }}
-							/>
-							<span className="truncate text-xs font-bold tracking-wide text-ink-strong uppercase">
-								Etapa: {lead.stage.name}
-							</span>
+					{/* Cabeçalho de resumo: etapa, vendedor com avatar, ticket e probabilidade */}
+					<div className="rounded-2xl border border-line bg-gradient-to-br from-canvas to-surface p-4 shadow-xs">
+						<div className="flex flex-wrap items-center justify-between gap-2.5">
+							<div className="flex min-w-0 items-center gap-2 rounded-full border border-line bg-surface px-3 py-1">
+								<span
+									className="size-2.5 shrink-0 rounded-full"
+									style={{ backgroundColor: lead.stage.color_hex }}
+								/>
+								<span className="truncate text-[11px] font-bold tracking-wide text-ink-strong uppercase">
+									Etapa: {lead.stage.name}
+								</span>
+							</div>
+							<div className="flex items-center gap-2">
+								{lead.assigned_user ? (
+									<Avatar
+										name={lead.assigned_user.name}
+										src={lead.assigned_user.avatar_url}
+										size="xs"
+									/>
+								) : null}
+								<span className="text-xs font-bold text-ink-strong">
+									{lead.assigned_user?.name ?? "Sem vendedor"}
+								</span>
+							</div>
 						</div>
-						<span className="text-[11px] font-bold text-ink-muted">
-							{lead.assigned_user?.name ?? "Sem vendedor"}
-						</span>
+
+						<div className="mt-3.5 grid grid-cols-2 gap-3 border-t border-line/70 pt-3 sm:grid-cols-3">
+							<div>
+								<p className="text-[10px] font-bold tracking-wider text-ink-muted uppercase">
+									Ticket estimado
+								</p>
+								<p className="mt-0.5 text-sm font-black text-emerald-600 dark:text-emerald-400">
+									{formatCurrency(lead.ticket_value)}
+								</p>
+							</div>
+							<div>
+								<p className="text-[10px] font-bold tracking-wider text-ink-muted uppercase">
+									Probabilidade
+								</p>
+								<p className="mt-0.5 text-sm font-bold text-ink-strong">
+									{formatProbability(lead.close_probability)}
+								</p>
+							</div>
+							<div className="col-span-2 sm:col-span-1">
+								<p className="text-[10px] font-bold tracking-wider text-ink-muted uppercase">
+									Previsão
+								</p>
+								<p className="mt-0.5 text-sm font-bold text-ink-strong">
+									{formatDateBR(lead.expected_close_date)}
+								</p>
+							</div>
+						</div>
 					</div>
 
+					{/* Barra de ações rápidas */}
 					<div className="grid grid-cols-2 gap-2 border-b border-line pb-4 sm:flex sm:flex-wrap">
 						{primaryContact?.whatsapp_url ? (
 							<a
@@ -308,158 +349,42 @@ export function LeadDrawer({
 						</p>
 					) : null}
 
-					{showBilling ? (
-						<BillingSection
-							leadId={lead.id}
-							onEditValue={() => onEditTerms(termosDaFicha(lead))}
-						/>
-					) : null}
-
-					<section className="rounded-xl border border-line bg-canvas p-4 shadow-xs">
-						<h3 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-ink-strong uppercase">
-							<span>👤</span>
-							<span>Contatos</span>
-						</h3>
-						{contacts.length === 0 ? (
-							<p className="mt-3 text-xs text-ink-muted">
-								Nenhum contato cadastrado.
-							</p>
-						) : (
-							<ul className="mt-3 grid gap-2">
-								{contacts.map((contact) => (
-									<li
-										key={contact.id}
-										className="rounded-lg border border-line bg-surface p-3.5 shadow-xs"
-									>
-										<div className="flex flex-wrap items-center justify-between gap-2">
-											<p className="text-[13px] font-bold text-ink-strong">
-												{displayText(contact.name, "Contato sem nome")}
-												{contact.is_decision_maker ? " (Decisor)" : ""}
-											</p>
-											{firstNonBlankText(contact.role) ? (
-												<Badge tone="accent">
-													{firstNonBlankText(contact.role)}
-												</Badge>
-											) : null}
-										</div>
-										<p className="mt-1 break-words text-xs text-ink-muted">
-											{firstNonBlankText(contact.phone)
-												? `📱 ${formatPhone(firstNonBlankText(contact.phone))}`
-												: "Sem telefone"}
-											{firstNonBlankText(contact.email)
-												? ` • ✉️ ${firstNonBlankText(contact.email)}`
-												: ""}
-										</p>
-									</li>
-								))}
-							</ul>
-						)}
-					</section>
-
-					<section>
-						<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
-							Datas especiais
-						</h3>
-						{specialDates.length === 0 ? (
-							<p className="mt-2 text-xs text-ink-muted">
-								Nenhuma data especial cadastrada.
-							</p>
-						) : (
-							<ul className="mt-2 flex flex-wrap gap-2">
-								{specialDates.map((date) => (
-									<li
-										key={date.id}
-										className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
-									>
-										<span>🎂</span>
-										<span>
-											{displayText(date.description, "Data especial")}
-										</span>
-									</li>
-								))}
-							</ul>
-						)}
-					</section>
-
-					<section className="rounded-xl border border-line bg-canvas p-4 shadow-xs">
-						<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
-							Dados fiscais
-						</h3>
-						<dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-2">
-							<div>
-								<dt className="text-ink-muted">
-									{lead.lead.person_type === "PF" ? "CPF" : "CNPJ"}
-								</dt>
-								<dd className="font-semibold text-ink-strong">
-									{formatDocument(
-										firstNonBlankText(lead.lead.cnpj, lead.lead.cpf),
-									) || "—"}
-								</dd>
-							</div>
-							<div>
-								<dt className="text-ink-muted">Porte</dt>
-								<dd className="font-semibold text-ink-strong">
-									{displayText(lead.fiscal.company_size, "—")}
-								</dd>
-							</div>
-							<div>
-								<dt className="text-ink-muted">CNAE</dt>
-								<dd className="font-semibold text-ink-strong">
-									{displayText(lead.fiscal.primary_cnae, "—")}
-								</dd>
-							</div>
-							<div>
-								<dt className="text-ink-muted">Capital social</dt>
-								<dd className="font-semibold text-ink-strong">
-									{formatCurrency(lead.fiscal.capital_social)}
-								</dd>
-							</div>
-							<div className="sm:col-span-2">
-								<dt className="text-ink-muted">Atividade</dt>
-								<dd className="font-semibold text-ink-strong">
-									{displayText(lead.fiscal.cnae_description, "—")}
-								</dd>
-							</div>
-						</dl>
-					</section>
-
-					<section className="grid gap-2 rounded-xl border border-line bg-surface p-4 text-xs">
-						<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
-							Negociação
-						</h3>
-						<p className="text-ink-muted">
-							Ticket estimado:{" "}
-							<strong className="font-bold text-emerald-600 dark:text-emerald-400">
-								{formatCurrency(lead.ticket_value)}
-							</strong>
-						</p>
-						<p className="text-ink-muted">
-							Probabilidade:{" "}
-							<strong className="font-bold text-ink-strong">
-								{formatProbability(lead.close_probability)}
-							</strong>
-						</p>
-						<p className="text-ink-muted">
-							Previsão de fechamento:{" "}
-							<strong className="font-bold text-ink-strong">
-								{formatDateBR(lead.expected_close_date)}
-							</strong>
-						</p>
+					{/* 1. Descrição */}
+					<section
+						data-testid="lead-section-description"
+						className="rounded-xl border border-line bg-surface p-4 shadow-xs"
+					>
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
+								Descrição
+							</h3>
+							<Button
+								variant="ghost"
+								size="sm"
+								className="h-7 px-2 text-[11px] font-semibold text-accent-500"
+								onClick={() => onEditTerms(termosDaFicha(lead))}
+							>
+								{lead.proposal_scope ? "Editar descrição" : "Adicionar"}
+							</Button>
+						</div>
 						{lead.proposal_scope ? (
-							<p className="text-ink-muted">
-								Escopo:{" "}
-								<span className="font-semibold text-ink-strong">
-									{lead.proposal_scope}
-								</span>
+							<p className="mt-2 whitespace-pre-line text-xs leading-relaxed text-ink">
+								{lead.proposal_scope}
 							</p>
-						) : null}
+						) : (
+							<p className="mt-2 text-xs text-ink-muted">
+								Nenhuma descrição registrada para esta oportunidade.
+							</p>
+						)}
 					</section>
 
-					<LeadTaskList leadId={lead.id} />
-
-					<section>
+					{/* 2. Comentários (Linha do tempo) */}
+					<section
+						data-testid="lead-section-comments"
+						className="rounded-xl border border-line bg-surface p-4 shadow-xs"
+					>
 						<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
-							Linha do tempo ({timeline.length})
+							Comentários ({timeline.length})
 						</h3>
 						<form className="mt-3 grid gap-2" onSubmit={handleNoteSubmit}>
 							<label className="sr-only" htmlFor="lead-note">
@@ -495,98 +420,262 @@ export function LeadDrawer({
 										session.operationalRole === "ADMIN" ||
 										entry.user?.id === session.userId;
 									const emEdicao = editingNoteId === entry.id;
+									const autorNome = entry.user?.name ?? "Sistema";
 
 									return (
 										<li
 											key={entry.id}
 											className="rounded-xl border border-line bg-canvas p-3 text-xs text-ink"
 										>
-											<p className="font-semibold text-ink-strong">
-												{entry.title ??
-													TIPO_INTERACAO_LABEL[entry.type] ??
-													entry.type}
-											</p>
+											<div className="flex items-start gap-2.5">
+												<Avatar
+													name={autorNome}
+													src={entry.user?.avatar_url}
+													size="xs"
+													className="mt-0.5 !size-7 !text-[10px]"
+												/>
+												<div className="min-w-0 flex-1">
+													<p className="font-semibold text-ink-strong">
+														{entry.title ??
+															TIPO_INTERACAO_LABEL[entry.type] ??
+															entry.type}
+													</p>
 
-											{emEdicao ? (
-												<div className="mt-1.5 grid gap-2">
-													<label className="sr-only" htmlFor="edit-note">
-														Editar anotação
-													</label>
-													<textarea
-														id="edit-note"
-														value={editingContent}
-														onChange={(event) =>
-															setEditingContent(event.target.value)
-														}
-														className="min-h-20 rounded-xl border border-line-strong bg-surface p-3 text-xs text-ink-strong outline-none focus:border-accent-500"
-													/>
-													{noteEditError ? (
-														<p
-															role="alert"
-															className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
-														>
-															{noteEditError}
-														</p>
-													) : null}
-													<div className="flex justify-end gap-2">
-														<Button
-															size="sm"
-															variant="ghost"
-															onClick={() => {
-																setEditingNoteId(null);
-																setEditingContent("");
-																setNoteEditError("");
-															}}
-														>
-															Cancelar
-														</Button>
-														<Button
-															size="sm"
-															variant="brand"
-															disabled={
-																!editingContent.trim() || updateNote.isPending
-															}
-															onClick={() => saveNoteEdit(entry.id)}
-														>
-															{updateNote.isPending ? "Salvando…" : "Salvar"}
-														</Button>
-													</div>
-												</div>
-											) : (
-												<>
-													<p className="mt-0.5 whitespace-pre-line text-[11px]">
-														{entry.content}
-													</p>
-													<p className="mt-1 text-[10px] text-ink-muted">
-														{formatDateTime(entry.created_at)} •{" "}
-														{entry.user?.name ?? "Sistema"}
-														{entry.updated_at ? (
-															<span className="ml-1 font-semibold text-ink-subtle">
-																• editado em {formatDateBR(entry.updated_at)}
-															</span>
-														) : null}
-													</p>
-													{podeEditar ? (
-														<div className="mt-2 flex justify-end">
-															<Button
-																size="sm"
-																variant="outline"
-																onClick={() =>
-																	startEditingNote(entry.id, entry.content)
+													{emEdicao ? (
+														<div className="mt-1.5 grid gap-2">
+															<label className="sr-only" htmlFor="edit-note">
+																Editar anotação
+															</label>
+															<textarea
+																id="edit-note"
+																value={editingContent}
+																onChange={(event) =>
+																	setEditingContent(event.target.value)
 																}
-															>
-																Editar
-															</Button>
+																className="min-h-20 rounded-xl border border-line-strong bg-surface p-3 text-xs text-ink-strong outline-none focus:border-accent-500"
+															/>
+															{noteEditError ? (
+																<p
+																	role="alert"
+																	className="rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
+																>
+																	{noteEditError}
+																</p>
+															) : null}
+															<div className="flex justify-end gap-2">
+																<Button
+																	size="sm"
+																	variant="ghost"
+																	onClick={() => {
+																		setEditingNoteId(null);
+																		setEditingContent("");
+																		setNoteEditError("");
+																	}}
+																>
+																	Cancelar
+																</Button>
+																<Button
+																	size="sm"
+																	variant="brand"
+																	disabled={
+																		!editingContent.trim() ||
+																		updateNote.isPending
+																	}
+																	onClick={() => saveNoteEdit(entry.id)}
+																>
+																	{updateNote.isPending
+																		? "Salvando…"
+																		: "Salvar"}
+																</Button>
+															</div>
 														</div>
-													) : null}
-												</>
-											)}
+													) : (
+														<>
+															<p className="mt-0.5 whitespace-pre-line text-[11px] leading-relaxed">
+																{entry.content}
+															</p>
+															<p className="mt-1 text-[10px] text-ink-muted">
+																{formatDateTime(entry.created_at)} • {autorNome}
+																{entry.updated_at ? (
+																	<span className="ml-1 font-semibold text-ink-subtle">
+																		• editado em{" "}
+																		{formatDateBR(entry.updated_at)}
+																	</span>
+																) : null}
+															</p>
+															{podeEditar ? (
+																<div className="mt-2 flex justify-end">
+																	<Button
+																		size="sm"
+																		variant="outline"
+																		onClick={() =>
+																			startEditingNote(entry.id, entry.content)
+																		}
+																	>
+																		Editar
+																	</Button>
+																</div>
+															) : null}
+														</>
+													)}
+												</div>
+											</div>
 										</li>
 									);
 								})}
 							</ul>
 						)}
 					</section>
+
+					{/* 3. Subtarefas / Tarefas do Lead */}
+					<div
+						data-testid="lead-section-subtasks"
+						className="rounded-xl border border-line bg-surface p-4 shadow-xs"
+					>
+						<LeadTaskList leadId={lead.id} />
+					</div>
+
+					{/* 4. Demais informações */}
+					<div data-testid="lead-section-others" className="grid gap-4">
+						{showBilling ? (
+							<BillingSection
+								leadId={lead.id}
+								onEditValue={() => onEditTerms(termosDaFicha(lead))}
+							/>
+						) : null}
+
+						<section className="rounded-xl border border-line bg-canvas p-4 shadow-xs">
+							<h3 className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-ink-strong uppercase">
+								<span>👤</span>
+								<span>Contatos</span>
+							</h3>
+							{contacts.length === 0 ? (
+								<p className="mt-3 text-xs text-ink-muted">
+									Nenhum contato cadastrado.
+								</p>
+							) : (
+								<ul className="mt-3 grid gap-2">
+									{contacts.map((contact) => (
+										<li
+											key={contact.id}
+											className="rounded-lg border border-line bg-surface p-3.5 shadow-xs"
+										>
+											<div className="flex flex-wrap items-center justify-between gap-2">
+												<p className="text-[13px] font-bold text-ink-strong">
+													{displayText(contact.name, "Contato sem nome")}
+													{contact.is_decision_maker ? " (Decisor)" : ""}
+												</p>
+												{firstNonBlankText(contact.role) ? (
+													<Badge tone="accent">
+														{firstNonBlankText(contact.role)}
+													</Badge>
+												) : null}
+											</div>
+											<p className="mt-1 break-words text-xs text-ink-muted">
+												{firstNonBlankText(contact.phone)
+													? `📱 ${formatPhone(firstNonBlankText(contact.phone))}`
+													: "Sem telefone"}
+												{firstNonBlankText(contact.email)
+													? ` • ✉️ ${firstNonBlankText(contact.email)}`
+													: ""}
+											</p>
+										</li>
+									))}
+								</ul>
+							)}
+						</section>
+
+						<section className="grid gap-2 rounded-xl border border-line bg-surface p-4 text-xs shadow-xs">
+							<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
+								Negociação
+							</h3>
+							<p className="text-ink-muted">
+								Ticket estimado:{" "}
+								<strong className="font-bold text-emerald-600 dark:text-emerald-400">
+									{formatCurrency(lead.ticket_value)}
+								</strong>
+							</p>
+							<p className="text-ink-muted">
+								Probabilidade:{" "}
+								<strong className="font-bold text-ink-strong">
+									{formatProbability(lead.close_probability)}
+								</strong>
+							</p>
+							<p className="text-ink-muted">
+								Previsão de fechamento:{" "}
+								<strong className="font-bold text-ink-strong">
+									{formatDateBR(lead.expected_close_date)}
+								</strong>
+							</p>
+						</section>
+
+						<section className="rounded-xl border border-line bg-canvas p-4 shadow-xs">
+							<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
+								Datas especiais
+							</h3>
+							{specialDates.length === 0 ? (
+								<p className="mt-2 text-xs text-ink-muted">
+									Nenhuma data especial cadastrada.
+								</p>
+							) : (
+								<ul className="mt-2 flex flex-wrap gap-2">
+									{specialDates.map((date) => (
+										<li
+											key={date.id}
+											className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200"
+										>
+											<span>🎂</span>
+											<span>
+												{displayText(date.description, "Data especial")}
+											</span>
+										</li>
+									))}
+								</ul>
+							)}
+						</section>
+
+						<section className="rounded-xl border border-line bg-canvas p-4 shadow-xs">
+							<h3 className="text-xs font-bold tracking-wider text-ink-strong uppercase">
+								Dados fiscais
+							</h3>
+							<dl className="mt-3 grid grid-cols-1 gap-x-4 gap-y-2.5 text-xs sm:grid-cols-2">
+								<div>
+									<dt className="text-ink-muted">
+										{lead.lead.person_type === "PF" ? "CPF" : "CNPJ"}
+									</dt>
+									<dd className="font-semibold text-ink-strong">
+										{formatDocument(
+											firstNonBlankText(lead.lead.cnpj, lead.lead.cpf),
+										) || "—"}
+									</dd>
+								</div>
+								<div>
+									<dt className="text-ink-muted">Porte</dt>
+									<dd className="font-semibold text-ink-strong">
+										{displayText(lead.fiscal.company_size, "—")}
+									</dd>
+								</div>
+								<div>
+									<dt className="text-ink-muted">CNAE</dt>
+									<dd className="font-semibold text-ink-strong">
+										{displayText(lead.fiscal.primary_cnae, "—")}
+									</dd>
+								</div>
+								<div>
+									<dt className="text-ink-muted">Capital social</dt>
+									<dd className="font-semibold text-ink-strong">
+										{formatCurrency(lead.fiscal.capital_social)}
+									</dd>
+								</div>
+								<div className="sm:col-span-2">
+									<dt className="text-ink-muted">Atividade</dt>
+									<dd className="font-semibold text-ink-strong">
+										{displayText(lead.fiscal.cnae_description, "—")}
+									</dd>
+								</div>
+							</dl>
+						</section>
+					</div>
 				</div>
 			) : null}
 

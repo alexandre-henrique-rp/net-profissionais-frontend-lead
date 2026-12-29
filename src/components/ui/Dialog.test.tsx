@@ -159,7 +159,7 @@ describe("diálogo aninhado", () => {
 		expect(fecharBaixo).not.toHaveBeenCalled();
 	});
 
-	it("Drawer renderiza com painel em altura total de gaveta responsiva", () => {
+	it("Drawer renderiza com painel de down-drawer no mobile e gaveta ampla no desktop", () => {
 		render(
 			<Drawer open title="Ficha lateral" onClose={() => {}}>
 				<p>Detalhes</p>
@@ -167,7 +167,8 @@ describe("diálogo aninhado", () => {
 		);
 
 		const dialog = screen.getByRole("dialog", { name: "Ficha lateral" });
-		expect(dialog).toHaveClass("h-dvh", "w-full", "sm:max-w-[520px]");
+		expect(dialog).toHaveAttribute("data-variant", "sheet");
+		expect(dialog).toHaveClass("sm:h-dvh", "w-full", "sm:max-w-[600px]");
 	});
 
 	it("bottom-sheet exibe alça de arraste, botão fechar ampliado e fecha ao arrastar para baixo", () => {

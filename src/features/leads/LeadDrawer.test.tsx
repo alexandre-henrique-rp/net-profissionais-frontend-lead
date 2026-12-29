@@ -190,4 +190,27 @@ describe("diálogos abertos de dentro da gaveta", () => {
 		expect(campo).toHaveValue("Reunião de alinhamento");
 		expect(document.activeElement).toBe(campo);
 	});
+
+	it("exibe as seções na ordem Descrição → Comentários → Subtarefas → Demais", async () => {
+		installApiMock();
+		renderGaveta();
+
+		const descricao = await screen.findByTestId("lead-section-description");
+		const comentarios = screen.getByTestId("lead-section-comments");
+		const subtarefas = screen.getByTestId("lead-section-subtasks");
+		const demais = screen.getByTestId("lead-section-others");
+
+		expect(
+			descricao.compareDocumentPosition(comentarios) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(
+			comentarios.compareDocumentPosition(subtarefas) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+		expect(
+			subtarefas.compareDocumentPosition(demais) &
+				Node.DOCUMENT_POSITION_FOLLOWING,
+		).toBeTruthy();
+	});
 });
