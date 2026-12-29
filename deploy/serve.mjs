@@ -6,6 +6,7 @@
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { createServer, request } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const root = resolve('dist');
 const assetsDir = join(root, 'assets');
@@ -18,15 +19,26 @@ const upstreams = (process.env.API_UPSTREAMS ?? 'http://api:3000')
 	.split(',')
 	.map((u) => new URL(u.trim()));
 
-const MAX_BODY = 2 * 1024 * 1024;
+const parsedMaxBody = Number(process.env.MAX_BODY_BYTES ?? 0);
+const maxBodyBytes =
+	Number.isFinite(parsedMaxBody) && parsedMaxBody > 0 ? parsedMaxBody : 0;
 
-function sendToUpstream(req, res, body, index) {
-	const target = upstreams[index];
-	if (!target) {
-		res.writeHead(502, { 'Content-Type': 'application/json' });
-		res.end('{"success":false,"error":{"code":"API_UNAVAILABLE","message":"API indisponível"}}');
+function sendApiUnavailable(res) {
+	if (res.headersSent) {
+		res.destroy();
 		return;
 	}
+	res.writeHead(502, { 'Content-Type': 'application/json' });
+	res.end('{"success":false,"error":{"code":"API_UNAVAILABLE","message":"API indisponível"}}');
+}
+
+function sendToUpstream(targets, req, res, body, index) {
+	const target = targets[index];
+	if (!target) {
+		sendApiUnavailable(res);
+		return;
+	}
+	const isSse = String(req.headers.accept ?? '').includes('text/event-stream');
 	const upstream = request(
 		{
 			hostname: target.hostname,
@@ -38,7 +50,7 @@ function sendToUpstream(req, res, body, index) {
 				host: target.host,
 				'content-length': body.length,
 			},
-			timeout: 15000,
+			timeout: isSse ? 0 : 60000,
 		},
 		(reply) => {
 			res.writeHead(reply.statusCode ?? 502, reply.headers);
@@ -46,27 +58,85 @@ function sendToUpstream(req, res, body, index) {
 		},
 	);
 	upstream.on('timeout', () => upstream.destroy(new Error('timeout')));
-	upstream.on('error', () => sendToUpstream(req, res, body, index + 1));
+	upstream.on('error', () => sendToUpstream(targets, req, res, body, index + 1));
 	upstream.end(body);
 }
 
-function proxyApi(req, res) {
-	// O corpo é lido antes de proxiar: assim uma tentativa de retry para o
-	// outro slot envia o payload inteiro, nunca um stream meio consumido.
-	const chunks = [];
-	let size = 0;
-	req.on('data', (chunk) => {
-		size += chunk.length;
-		if (size > MAX_BODY) {
-			res.writeHead(413).end();
-			req.destroy();
+/**
+ * Cria o handler de proxy reverso para `/api/*`.
+ *
+ * Com um único upstream (padrão em produção), faz streaming direto sem buffer
+ * em memória e sem teto fixo de tamanho — uploads grandes chegam intactos ao
+ * backend. Com múltiplos upstreams, mantém buffering para retry entre slots
+ * (e só aplica limite se `MAX_BODY_BYTES` for definido explicitamente).
+ */
+export function createProxyApi(targets = upstreams, bodyLimit = maxBodyBytes) {
+	return function handleProxyApi(req, res) {
+		if (targets.length === 1) {
+			const target = targets[0];
+			const isSse = String(req.headers.accept ?? '').includes('text/event-stream');
+			const upstream = request(
+				{
+					hostname: target.hostname,
+					port: target.port,
+					path: req.url,
+					method: req.method,
+					headers: {
+						...req.headers,
+						host: target.host,
+					},
+					timeout: isSse ? 0 : 60000,
+				},
+				(reply) => {
+					res.writeHead(reply.statusCode ?? 502, reply.headers);
+					reply.pipe(res);
+				},
+			);
+
+			upstream.on('timeout', () => upstream.destroy(new Error('timeout')));
+			upstream.on('error', () => sendApiUnavailable(res));
+			res.on('close', () => {
+				if (!res.writableEnded) {
+					upstream.destroy();
+				}
+			});
+			req.on('error', () => upstream.destroy());
+			req.pipe(upstream);
 			return;
 		}
-		chunks.push(chunk);
-	});
-	req.on('end', () => sendToUpstream(req, res, Buffer.concat(chunks), 0));
-	req.on('error', () => res.destroy());
+
+		// O corpo é lido antes de proxiar: assim uma tentativa de retry para o
+		// outro slot envia o payload inteiro, nunca um stream meio consumido.
+		const chunks = [];
+		let size = 0;
+		let aborted = false;
+		req.on('data', (chunk) => {
+			if (aborted) return;
+			size += chunk.length;
+			if (bodyLimit > 0 && size > bodyLimit) {
+				aborted = true;
+				if (!res.headersSent) {
+					res.writeHead(413).end();
+				} else {
+					res.destroy();
+				}
+				req.destroy();
+				return;
+			}
+			chunks.push(chunk);
+		});
+		req.on('end', () => {
+			if (aborted) return;
+			sendToUpstream(targets, req, res, Buffer.concat(chunks), 0);
+		});
+		req.on('error', () => {
+			aborted = true;
+			res.destroy();
+		});
+	};
 }
+
+const proxyApi = createProxyApi(upstreams);
 
 const types = {
 	'.css': 'text/css; charset=utf-8',
@@ -118,7 +188,7 @@ async function sessaoAtiva(req) {
 	}
 }
 
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
 	const pathname = decodeURIComponent((req.url ?? '/').split('?')[0]);
 
 	if (pathname === '/api' || pathname.startsWith('/api/')) {
@@ -178,6 +248,13 @@ createServer(async (req, res) => {
 
 	res.writeHead(200, headers);
 	createReadStream(file).pipe(res);
-}).listen(port, () => {
-	console.log(`SPA servindo ${root} na porta ${port}`);
 });
+
+const isEntrypoint =
+	process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isEntrypoint) {
+	server.listen(port, () => {
+		console.log(`SPA servindo ${root} na porta ${port}`);
+	});
+}
