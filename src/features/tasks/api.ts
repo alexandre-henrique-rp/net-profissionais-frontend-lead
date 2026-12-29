@@ -218,9 +218,10 @@ export function useRestoreTaskColumn(pageId: string) {
 	});
 }
 
-/** `POST /tasks/pages/:id/tasks` — criação rápida: só o título. */
+/** `POST /tasks/pages/:id/tasks` — criação rápida: só o título, já inserida no topo da coluna. */
 export function useCreateTask(pageId: string) {
 	const client = useQueryClient();
+	const key = taskBoardQueryKey(pageId);
 
 	return useMutation({
 		mutationFn: (input: { column_id: string; title: string }) =>
@@ -228,7 +229,31 @@ export function useCreateTask(pageId: string) {
 				method: "POST",
 				body: input,
 			}),
-		onSuccess: () => invalidateBoard(client, pageId),
+		onSuccess: (criada, input) => {
+			client.setQueryData<TaskBoard>(key, (atual) => {
+				if (!atual) return atual;
+
+				return {
+					...atual,
+					columns: atual.columns.map((coluna) => {
+						if (coluna.id !== input.column_id) return coluna;
+
+						const restantes = coluna.tasks.filter(
+							(tarefa) => tarefa.id !== criada.id,
+						);
+
+						return {
+							...coluna,
+							tasks: [criada, ...restantes].map((tarefa, index) => ({
+								...tarefa,
+								position: index,
+							})),
+						};
+					}),
+				};
+			});
+			void invalidateBoard(client, pageId);
+		},
 	});
 }
 

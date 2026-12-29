@@ -158,6 +158,57 @@ export function calcularPreviewArrastoCard(
 	});
 }
 
+/**
+ * Calcula a coluna e a posição exatas ao soltar um card, cobrindo tanto a
+ * reordenação dentro da mesma coluna (cima→baixo e baixo→cima, mesmo com
+ * tarefas concluídas ocultas) quanto a movimentação entre colunas.
+ */
+export function calcularDestinoSolturaCard(
+	board: TaskBoardData,
+	ativoId: string,
+	alvoId: string,
+	origemOriginal?: { columnId: string; position: number } | null,
+): { column_id: string; position: number } | null {
+	const colunaDestino =
+		board.columns.find((coluna) => coluna.id === alvoId) ??
+		board.columns.find((coluna) =>
+			coluna.tasks.some((tarefa) => tarefa.id === alvoId),
+		);
+
+	if (!colunaDestino) return null;
+
+	const semCard = colunaDestino.tasks.filter((tarefa) => tarefa.id !== ativoId);
+	const indiceAtual = colunaDestino.tasks.findIndex(
+		(tarefa) => tarefa.id === ativoId,
+	);
+	const indiceAlvo = colunaDestino.tasks.findIndex(
+		(tarefa) => tarefa.id === alvoId,
+	);
+
+	let posicao: number;
+	if (alvoId === colunaDestino.id) {
+		posicao = semCard.length;
+	} else if (alvoId === ativoId && indiceAtual >= 0) {
+		posicao = indiceAtual;
+	} else if (indiceAlvo < 0) {
+		posicao = semCard.length;
+	} else {
+		// Quando o card já pertence à mesma coluna e o índice do alvo é real no
+		// array completo (incluindo concluídos ocultos), usar `indiceAlvo` mantém
+		// o comportamento exato de arrayMove tanto subindo quanto descendo.
+		posicao = Math.min(indiceAlvo, semCard.length);
+	}
+
+	const mudouDeLugar = origemOriginal
+		? colunaDestino.id !== origemOriginal.columnId ||
+			posicao !== origemOriginal.position
+		: indiceAtual < 0 || posicao !== indiceAtual;
+
+	if (!mudouDeLugar) return null;
+
+	return { column_id: colunaDestino.id, position: posicao };
+}
+
 const MEDICAO_DROPPABLE = {
 	droppable: { strategy: MeasuringStrategy.Always },
 } as const;
@@ -368,46 +419,18 @@ export function TaskBoard({
 			return;
 		}
 
-		const colunaDestino =
-			quadroAtual.columns.find((coluna) => coluna.id === alvoId) ??
-			quadroAtual.columns.find((coluna) =>
-				coluna.tasks.some((tarefa) => tarefa.id === alvoId),
-			);
-
-		if (!colunaDestino) {
-			setRascunhoBoard(null);
-			return;
-		}
-
-		const semCard = colunaDestino.tasks.filter(
-			(tarefa) => tarefa.id !== cardId,
+		const destinoSoltura = calcularDestinoSolturaCard(
+			quadroAtual,
+			cardId,
+			alvoId,
+			origemOriginal,
 		);
-		const indiceAtual = colunaDestino.tasks.findIndex(
-			(tarefa) => tarefa.id === cardId,
-		);
-		const indiceAlvo = colunaDestino.tasks.findIndex(
-			(tarefa) => tarefa.id === alvoId,
-		);
-		const posicao =
-			alvoId === colunaDestino.id
-				? semCard.length
-				: alvoId === cardId && indiceAtual >= 0
-					? indiceAtual
-					: Math.min(
-							indiceAlvo < 0 ? semCard.length : indiceAlvo,
-							semCard.length,
-						);
-
-		const mudouDeLugar = origemOriginal
-			? colunaDestino.id !== origemOriginal.columnId ||
-				posicao !== origemOriginal.position
-			: colunaDestino.id !== card.column_id || posicao !== indiceAtual;
 
 		setRascunhoBoard(null);
 
-		if (!mudouDeLugar) return;
+		if (!destinoSoltura) return;
 
-		mover(cardId, colunaDestino.id, posicao);
+		mover(cardId, destinoSoltura.column_id, destinoSoltura.position);
 	}
 
 	function criarTarefa(colunaId: string, titulo: string) {

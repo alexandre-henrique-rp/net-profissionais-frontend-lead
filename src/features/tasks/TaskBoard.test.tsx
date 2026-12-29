@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TASK_BOARD } from "#/test/apiMock";
 import { reordenarColunaNoBoard } from "./data";
 import {
+	calcularDestinoSolturaCard,
 	calcularPreviewArrastoCard,
 	detectarColisaoNoQuadro,
 	resolverDestinoColuna,
@@ -223,5 +224,54 @@ describe("calcularPreviewArrastoCard", () => {
 			"task-2",
 		]);
 		expect(saindoDaConcluida?.columns[0].tasks[1].completed_at).toBeNull();
+	});
+});
+
+describe("calcularDestinoSolturaCard", () => {
+	const quadroTresCards = {
+		...TASK_BOARD,
+		columns: [
+			{
+				...TASK_BOARD.columns[0],
+				tasks: [
+					{ ...TASK_BOARD.columns[0].tasks[0], id: "a", position: 0 },
+					{ ...TASK_BOARD.columns[0].tasks[1], id: "b", position: 1 },
+					{ ...TASK_BOARD.columns[0].tasks[0], id: "c", position: 2 },
+				],
+			},
+			...TASK_BOARD.columns.slice(1),
+		],
+	};
+
+	it("reordena dentro da mesma coluna de cima para baixo e de baixo para cima", () => {
+		expect(
+			calcularDestinoSolturaCard(quadroTresCards, "a", "c", {
+				columnId: "task-col-1",
+				position: 0,
+			}),
+		).toEqual({ column_id: "task-col-1", position: 2 });
+
+		expect(
+			calcularDestinoSolturaCard(quadroTresCards, "c", "a", {
+				columnId: "task-col-1",
+				position: 2,
+			}),
+		).toEqual({ column_id: "task-col-1", position: 0 });
+	});
+
+	it("retorna null quando solta na mesma posição e calcula destino em outra coluna", () => {
+		expect(
+			calcularDestinoSolturaCard(quadroTresCards, "b", "b", {
+				columnId: "task-col-1",
+				position: 1,
+			}),
+		).toBeNull();
+
+		expect(
+			calcularDestinoSolturaCard(quadroTresCards, "a", "task-col-2", {
+				columnId: "task-col-1",
+				position: 0,
+			}),
+		).toEqual({ column_id: "task-col-2", position: 0 });
 	});
 });
