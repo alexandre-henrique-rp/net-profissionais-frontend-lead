@@ -10,7 +10,6 @@ import { Avatar } from "../ui/Avatar";
 import { Button } from "../ui/Button";
 import { Dialog } from "../ui/Dialog";
 
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
 
 export interface ProfileDialogProps {
@@ -60,11 +59,6 @@ export function ProfileDialog({ open, session, onClose }: ProfileDialogProps) {
 
 		if (!ALLOWED_TYPES.has(file.type)) {
 			setError("Envie uma imagem PNG, JPEG ou WebP.");
-			return;
-		}
-
-		if (file.size > MAX_AVATAR_BYTES) {
-			setError("A foto de perfil pode ter no máximo 2 MB.");
 			return;
 		}
 
@@ -206,7 +200,7 @@ export function ProfileDialog({ open, session, onClose }: ProfileDialogProps) {
 						) : null}
 					</div>
 					<p className="text-[11px] text-ink-muted">
-						Formatos aceitos: PNG, JPEG ou WebP (máximo 2 MB).
+						Formatos aceitos: PNG, JPEG ou WebP.
 					</p>
 				</div>
 

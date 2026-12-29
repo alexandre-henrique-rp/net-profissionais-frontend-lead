@@ -58,6 +58,26 @@ describe("ProfileDialog", () => {
 		).toBeInTheDocument();
 	});
 
+	it("aceita selecionar imagem maior que 2 MB sem erro", async () => {
+		URL.createObjectURL = vi.fn(() => "blob:preview-large-avatar");
+		URL.revokeObjectURL = vi.fn();
+		installApiMock();
+
+		renderProfileDialog(null);
+
+		const input = screen.getByLabelText("Selecionar foto de perfil");
+		const file = new File(["pngbytes"], "perfil-grande.png", {
+			type: "image/png",
+		});
+		Object.defineProperty(file, "size", { value: 5 * 1024 * 1024 });
+		fireEvent.change(input, { target: { files: [file] } });
+
+		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+		expect(
+			await screen.findByRole("button", { name: "Salvar foto" }),
+		).toBeEnabled();
+	});
+
 	it("permite remover a foto de perfil existente", async () => {
 		const api = installApiMock({
 			"DELETE /auth/me/avatar": () => envelope({ avatar_url: null }),
