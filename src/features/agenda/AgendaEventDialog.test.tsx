@@ -382,20 +382,28 @@ describe("Modal de evento da agenda", () => {
 		});
 	});
 
-	it("evento novo em dia futuro nasce às 09:00 com 30 minutos @spec:AC-314", async () => {
-		installApiMock();
-		renderDialog({ date: "2099-11-28" });
+	it("evento novo em dia futuro nasce no horário mais próximo do atual com 30 minutos @spec:AC-314", async () => {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		// 10:12 em São Paulo (fuso fixado no vitest.config).
+		vi.setSystemTime(new Date("2026-12-03T13:12:00.000Z"));
 
-		const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
-		expect(within(dialog).getByLabelText("Data")).toHaveValue("2099-11-28");
-		expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("09:00");
-		expect(within(dialog).getByLabelText("Término")).toHaveValue("09:30");
+		try {
+			installApiMock();
+			renderDialog({ date: "2099-11-28" });
 
-		fireEvent.change(within(dialog).getByLabelText(/^Início/), {
-			target: { value: "14:00" },
-		});
+			const dialog = await screen.findByRole("dialog", { name: "Novo evento" });
+			expect(within(dialog).getByLabelText("Data")).toHaveValue("2099-11-28");
+			expect(within(dialog).getByLabelText(/^Início/)).toHaveValue("10:42");
+			expect(within(dialog).getByLabelText("Término")).toHaveValue("11:12");
 
-		expect(within(dialog).getByLabelText("Término")).toHaveValue("14:30");
+			fireEvent.change(within(dialog).getByLabelText(/^Início/), {
+				target: { value: "14:00" },
+			});
+
+			expect(within(dialog).getByLabelText("Término")).toHaveValue("14:30");
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it("evento novo hoje começa 30 minutos depois de agora @spec:AC-315", async () => {

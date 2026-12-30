@@ -36,15 +36,14 @@ export function useAgendaNow(): Date {
 /** Antecedência mínima de um evento novo, para a equipe se organizar. */
 export const MIN_NOTICE_MINUTES = 30;
 
-/** Início padrão quando o dia escolhido não é hoje. */
-const DEFAULT_START = "09:00";
-
 /**
  * Dia e hora iniciais de um evento novo.
  *
- * Hoje: sempre `agora + 30 min`, aceitando qualquer horário do dia (00:00–23:59).
- * Se `agora + 30 min` já virar o dia (ou atingir 23:59 sem margem para término),
- * avança para o dia seguinte no horário resultante. Outro dia futuro: 09:00 daquele dia.
+ * Sempre parte de `agora + 30 min` (horário mais próximo do atual respeitando
+ * a antecedência mínima), aceitando qualquer horário do dia (00:00–23:59).
+ * Em hoje, se `agora + 30 min` já virar o dia (ou atingir 23:59 sem margem
+ * para término), avança para o dia seguinte no horário resultante. Em outro
+ * dia futuro, mantém o dia escolhido e usa o mesmo horário mais próximo.
  */
 export function nextEventSlot(
 	now: Date,
@@ -53,11 +52,13 @@ export function nextEventSlot(
 	const today = dayKey(now.toISOString());
 	const day = preferredDay && preferredDay > today ? preferredDay : today;
 
-	if (day !== today) return { date: day, start: DEFAULT_START };
-
 	const earliest = new Date(now.getTime() + MIN_NOTICE_MINUTES * 60_000);
 	const earliestDay = dayKey(earliest.toISOString());
 	const time = timeInDay(earliest.toISOString());
+
+	if (day !== today) {
+		return { date: day, start: time >= "23:59" ? "00:00" : time };
+	}
 
 	if (earliestDay !== today) {
 		return { date: earliestDay, start: time };

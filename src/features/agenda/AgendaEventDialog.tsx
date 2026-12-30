@@ -243,9 +243,14 @@ export function AgendaEventDialog({
 	const [location, setLocation] = useState("");
 	const [videoUrl, setVideoUrl] = useState("");
 	const [day, setDay] = useState("");
-	const [start, setStart] = useState("09:00");
-	const [end, setEnd] = useState(
-		addMinutesToTime("09:00", DEFAULT_EVENT_MINUTES),
+	const [start, setStart] = useState(
+		() => nextEventSlot(new Date(), date).start,
+	);
+	const [end, setEnd] = useState(() =>
+		addMinutesToTime(
+			nextEventSlot(new Date(), date).start,
+			DEFAULT_EVENT_MINUTES,
+		),
 	);
 	const [priority, setPriority] = useState<AgendaPriority>("NORMAL");
 	const [kind, setKind] = useState<AgendaKind>("EVENTO");
@@ -297,7 +302,7 @@ export function AgendaEventDialog({
 			setDescription("");
 			setLocation("");
 			setVideoUrl("");
-			// Hoje: sempre 30 min à frente de agora, para a equipe se organizar.
+			// Sempre sugere o horário mais próximo de agora (30 min de antecedência), hoje ou em dia futuro.
 			const slot = nextEventSlot(new Date(), date);
 			setDay(slot.date);
 			setStart(slot.start);
@@ -1116,7 +1121,9 @@ function AgendaEventDetails({
 	);
 	const [reagendando, setReagendando] = useState(false);
 	const [novoDia, setNovoDia] = useState("");
-	const [novoInicio, setNovoInicio] = useState("09:00");
+	const [novoInicio, setNovoInicio] = useState(
+		() => nextEventSlot(new Date()).start,
+	);
 	const [erro, setErro] = useState<string | null>(null);
 	const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
 	const [deleteError, setDeleteError] = useState<string | null>(null);
