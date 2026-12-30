@@ -218,4 +218,19 @@ describe("atalho para ativar os avisos", () => {
 			await screen.findByRole("button", { name: "Ativar avisos" }),
 		).toBeInTheDocument();
 	});
+
+	it("permite fechar a mensagem de aviso exibida no banner", async () => {
+		navegadorComPush(false);
+		installApiMock();
+
+		renderizar();
+
+		const botao = await screen.findByRole("button", { name: "Ativar avisos" });
+		await waitFor(() => expect(botao).toBeEnabled());
+		fireEvent.click(botao);
+
+		expect(await screen.findByText(/Aparelho registrado/)).toBeInTheDocument();
+		fireEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
+		expect(screen.queryByText(/Aparelho registrado/)).not.toBeInTheDocument();
+	});
 });

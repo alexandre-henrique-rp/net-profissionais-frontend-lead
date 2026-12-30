@@ -162,7 +162,7 @@ export function InstallAppBanner() {
 	return (
 		<section
 			aria-label="Instalar aplicativo e ativar avisos"
-			className="mb-3 grid gap-2 rounded-xl border border-line bg-surface px-3 py-2"
+			className="mb-3 grid shrink-0 gap-2 rounded-xl border border-line bg-surface px-3 py-2"
 		>
 			{precisaAtivarAvisos ? (
 				<div className="flex flex-wrap items-center justify-between gap-3">
@@ -209,12 +209,22 @@ export function InstallAppBanner() {
 			) : null}
 
 			{mensagem ? (
-				<output
-					aria-live="polite"
-					className="block text-xs font-semibold text-ink"
-				>
-					{mensagem}
-				</output>
+				<div className="flex items-start justify-between gap-2">
+					<output
+						aria-live="polite"
+						className="block min-w-0 flex-1 text-xs font-semibold text-ink"
+					>
+						{mensagem}
+					</output>
+					<button
+						type="button"
+						aria-label="Fechar aviso"
+						onClick={() => setMensagem(null)}
+						className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-sm leading-none text-ink-muted transition-colors hover:bg-canvas hover:text-ink-strong focus-visible:outline-2 focus-visible:outline-accent-500"
+					>
+						×
+					</button>
+				</div>
 			) : null}
 		</section>
 	);

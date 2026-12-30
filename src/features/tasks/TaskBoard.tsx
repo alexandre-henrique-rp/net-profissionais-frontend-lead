@@ -24,8 +24,8 @@ import {
 	useSortable,
 	verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
-import type { CSSProperties, FormEvent } from "react";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import type { CSSProperties, FormEvent, WheelEvent } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
 import { Card } from "#/components/ui/Card";
@@ -258,6 +258,9 @@ export function TaskBoard({
 	const [rascunhoBoard, setRascunhoBoard] = useState<TaskBoardData | null>(
 		null,
 	);
+	const scrollContainerRef = useRef<HTMLDivElement>(null);
+	const [canScrollLeft, setCanScrollLeft] = useState(false);
+	const [canScrollRight, setCanScrollRight] = useState(false);
 	const origemCardRef = useRef<{
 		cardId: string;
 		columnId: string;
@@ -268,6 +271,54 @@ export function TaskBoard({
 
 	const quadroExibido = rascunhoBoard ?? board;
 	const colunas = quadroExibido.columns;
+
+	const atualizarEstadoRolagem = useCallback(() => {
+		const el = scrollContainerRef.current;
+		if (!el) return;
+		const maxScroll = el.scrollWidth - el.clientWidth;
+		setCanScrollLeft(el.scrollLeft > 2);
+		setCanScrollRight(maxScroll - el.scrollLeft > 2);
+	}, []);
+
+	useEffect(() => {
+		atualizarEstadoRolagem();
+		const el = scrollContainerRef.current;
+		if (!el) return;
+
+		window.addEventListener("resize", atualizarEstadoRolagem);
+		const observer =
+			typeof ResizeObserver !== "undefined"
+				? new ResizeObserver(atualizarEstadoRolagem)
+				: null;
+		observer?.observe(el);
+
+		return () => {
+			window.removeEventListener("resize", atualizarEstadoRolagem);
+			observer?.disconnect();
+		};
+	}, [atualizarEstadoRolagem]);
+
+	// Reavalia quando colunas são adicionadas/removidas.
+	const totalColunas = colunas.length;
+	useEffect(() => {
+		if (totalColunas >= 0) {
+			atualizarEstadoRolagem();
+		}
+	}, [totalColunas, atualizarEstadoRolagem]);
+
+	function rolarHorizontal(delta: number) {
+		const el = scrollContainerRef.current;
+		if (!el) return;
+		el.scrollBy({ left: delta, behavior: "smooth" });
+	}
+
+	function handleWheelHorizontal(event: WheelEvent<HTMLDivElement>) {
+		if (!event.shiftKey) return;
+		if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+		const el = scrollContainerRef.current;
+		if (!el || el.scrollWidth <= el.clientWidth) return;
+		el.scrollLeft += event.deltaY;
+	}
 	const arrastando = itemAtivo !== null;
 	const temColunaConcluida = useMemo(
 		() => colunas.some((coluna) => coluna.is_done),
@@ -534,7 +585,7 @@ export function TaskBoard({
 			: null;
 
 	return (
-		<div className="flex min-h-0 flex-1 flex-col gap-2">
+		<div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
 			{falha ? (
 				<p role="alert" className="text-xs font-semibold text-brand-600">
 					{falha}
@@ -577,57 +628,85 @@ export function TaskBoard({
 					))}
 				</nav>
 
-				<div
-					className={`flex min-h-0 flex-1 items-stretch ${
-						arrastando ? "" : "snap-x snap-mandatory"
-					} scroll-px-3 gap-3 overflow-x-auto overscroll-x-contain pb-2 sm:snap-none`}
-				>
-					<SortableContext
-						items={colunas.map((coluna) => coluna.id)}
-						strategy={horizontalListSortingStrategy}
-					>
-						{colunas.map((coluna) => (
-							<TaskColumnView
-								key={coluna.id}
-								coluna={coluna}
-								colunas={colunas}
-								busca={busca}
-								criando={criandoEm === coluna.id}
-								menuAberto={menuAberto === coluna.id}
-								onAbrirCriacao={() => setCriandoEm(coluna.id)}
-								onFecharCriacao={() => setCriandoEm(null)}
-								onCriarTarefa={(titulo) => criarTarefa(coluna.id, titulo)}
-								onAlternarMenu={() =>
-									setMenuAberto(menuAberto === coluna.id ? null : coluna.id)
-								}
-								onRenomear={(nome) => renomearColuna(coluna.id, nome)}
-								onMoverColuna={(direcao) => moverColuna(coluna, direcao)}
-								onExcluir={() => pedirExclusao(coluna)}
-								arrastandoCard={itemAtivo?.tipo === "card"}
-								temColunaConcluida={temColunaConcluida}
-								onAlternarConclusao={alternarConclusaoCard}
-								onOpenTask={onOpenTask}
-							/>
-						))}
-					</SortableContext>
+				<div className="relative flex min-h-0 min-w-0 flex-1">
+					{canScrollLeft ? (
+						<button
+							type="button"
+							aria-label="Rolar listas para a esquerda"
+							onClick={() => rolarHorizontal(-300)}
+							className="hidden lg:flex absolute top-1/2 left-2 z-20 size-9 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-surface/95 text-lg font-bold text-ink-strong shadow-md backdrop-blur-xs transition-colors hover:border-accent-400 hover:text-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500"
+						>
+							‹
+						</button>
+					) : null}
 
-					<div className="w-[min(85vw,300px)] shrink-0 snap-start self-start sm:w-[280px]">
-						{novaColuna ? (
-							<NovaColunaForm
-								onCriar={criarColuna}
-								onCancelar={() => setNovaColuna(false)}
-							/>
-						) : (
-							<button
-								type="button"
-								onClick={() => setNovaColuna(true)}
-								className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-dashed border-line-strong px-3 text-[13px] font-semibold text-ink-muted transition-colors hover:border-accent-200 hover:text-accent-500"
-							>
-								<span aria-hidden>+</span>
-								<span>Nova lista de tarefas</span>
-							</button>
-						)}
+					<div
+						ref={scrollContainerRef}
+						data-testid="task-board-scroll"
+						onScroll={atualizarEstadoRolagem}
+						onWheel={handleWheelHorizontal}
+						className={`flex min-h-0 min-w-0 flex-1 items-stretch ${
+							arrastando ? "" : "snap-x snap-mandatory"
+						} scroll-px-3 gap-3 overflow-x-auto overflow-y-hidden overscroll-x-contain pb-2 sm:snap-none`}
+					>
+						<SortableContext
+							items={colunas.map((coluna) => coluna.id)}
+							strategy={horizontalListSortingStrategy}
+						>
+							{colunas.map((coluna) => (
+								<TaskColumnView
+									key={coluna.id}
+									coluna={coluna}
+									colunas={colunas}
+									busca={busca}
+									criando={criandoEm === coluna.id}
+									menuAberto={menuAberto === coluna.id}
+									onAbrirCriacao={() => setCriandoEm(coluna.id)}
+									onFecharCriacao={() => setCriandoEm(null)}
+									onCriarTarefa={(titulo) => criarTarefa(coluna.id, titulo)}
+									onAlternarMenu={() =>
+										setMenuAberto(menuAberto === coluna.id ? null : coluna.id)
+									}
+									onRenomear={(nome) => renomearColuna(coluna.id, nome)}
+									onMoverColuna={(direcao) => moverColuna(coluna, direcao)}
+									onExcluir={() => pedirExclusao(coluna)}
+									arrastandoCard={itemAtivo?.tipo === "card"}
+									temColunaConcluida={temColunaConcluida}
+									onAlternarConclusao={alternarConclusaoCard}
+									onOpenTask={onOpenTask}
+								/>
+							))}
+						</SortableContext>
+
+						<div className="w-[min(85vw,300px)] shrink-0 snap-start self-start sm:w-[280px]">
+							{novaColuna ? (
+								<NovaColunaForm
+									onCriar={criarColuna}
+									onCancelar={() => setNovaColuna(false)}
+								/>
+							) : (
+								<button
+									type="button"
+									onClick={() => setNovaColuna(true)}
+									className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-dashed border-line-strong px-3 text-[13px] font-semibold text-ink-muted transition-colors hover:border-accent-200 hover:text-accent-500"
+								>
+									<span aria-hidden>+</span>
+									<span>Nova lista de tarefas</span>
+								</button>
+							)}
+						</div>
 					</div>
+
+					{canScrollRight ? (
+						<button
+							type="button"
+							aria-label="Rolar listas para a direita"
+							onClick={() => rolarHorizontal(300)}
+							className="hidden lg:flex absolute top-1/2 right-2 z-20 size-9 -translate-y-1/2 items-center justify-center rounded-full border border-line-strong bg-surface/95 text-lg font-bold text-ink-strong shadow-md backdrop-blur-xs transition-colors hover:border-accent-400 hover:text-accent-500 focus-visible:outline-2 focus-visible:outline-accent-500"
+						>
+							›
+						</button>
+					) : null}
 				</div>
 
 				<DragOverlay dropAnimation={ANIMACAO_SOLTURA}>

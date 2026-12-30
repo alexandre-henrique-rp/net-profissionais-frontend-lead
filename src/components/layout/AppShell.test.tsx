@@ -15,11 +15,18 @@ describe("casca da aplicação", () => {
 		expect(topbar).toHaveClass("sticky", "top-0");
 		expect(sidebar).toHaveClass("lg:h-full");
 		expect(content).toHaveClass(
+			"flex",
+			"flex-col",
 			"min-h-0",
 			"overflow-y-auto",
 			"lg:pl-7",
 			"lg:pr-7",
 		);
 		expect(content).not.toHaveClass("safe-px");
+		expect(content.lastElementChild).toHaveClass(
+			"min-h-0",
+			"min-w-0",
+			"flex-1",
+		);
 	});
 });

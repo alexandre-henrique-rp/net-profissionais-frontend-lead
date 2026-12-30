@@ -98,8 +98,8 @@ function TarefasPagina() {
 		<div
 			className={
 				view === "quadro"
-					? "flex h-full min-h-0 flex-col gap-3"
-					: "flex min-h-full flex-col gap-3 lg:h-full lg:min-h-0"
+					? "flex h-full min-h-0 min-w-0 flex-col gap-3"
+					: "flex min-h-full min-w-0 flex-col gap-3 lg:h-full lg:min-h-0"
 			}
 		>
 			<PageHeader

@@ -1,5 +1,8 @@
 import type { Active, DroppableContainer } from "@dnd-kit/core";
-import { describe, expect, it } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { ToastProvider } from "#/components/ui/Toast";
 import { TASK_BOARD } from "#/test/apiMock";
 import { reordenarColunaNoBoard } from "./data";
 import {
@@ -7,6 +10,7 @@ import {
 	calcularPreviewArrastoCard,
 	detectarColisaoNoQuadro,
 	resolverDestinoColuna,
+	TaskBoard,
 } from "./TaskBoard";
 
 function retangulo(left: number, top: number, width: number, height: number) {
@@ -273,5 +277,74 @@ describe("calcularDestinoSolturaCard", () => {
 				position: 0,
 			}),
 		).toEqual({ column_id: "task-col-2", position: 0 });
+	});
+});
+
+describe("TaskBoard — rolagem lateral", () => {
+	it("mantém overflow-x-auto/overflow-y-hidden/min-w-0 e exibe botões de rolagem lateral quando há overflow", async () => {
+		const client = new QueryClient({
+			defaultOptions: { queries: { retry: false } },
+		});
+
+		render(
+			<QueryClientProvider client={client}>
+				<ToastProvider>
+					<TaskBoard pageId="task-page-1" board={TASK_BOARD} busca="" />
+				</ToastProvider>
+			</QueryClientProvider>,
+		);
+
+		const scroller = screen.getByTestId("task-board-scroll");
+		expect(scroller).toHaveClass(
+			"overflow-x-auto",
+			"overflow-y-hidden",
+			"min-w-0",
+		);
+
+		const scrollByMock = vi.fn();
+		Object.defineProperty(scroller, "scrollBy", {
+			configurable: true,
+			value: scrollByMock,
+		});
+		Object.defineProperty(scroller, "clientWidth", {
+			configurable: true,
+			value: 500,
+		});
+		Object.defineProperty(scroller, "scrollWidth", {
+			configurable: true,
+			value: 1400,
+		});
+		Object.defineProperty(scroller, "scrollLeft", {
+			configurable: true,
+			writable: true,
+			value: 100,
+		});
+
+		fireEvent.scroll(scroller);
+
+		const btnDireita = await screen.findByRole("button", {
+			name: "Rolar listas para a direita",
+		});
+		const btnEsquerda = screen.getByRole("button", {
+			name: "Rolar listas para a esquerda",
+		});
+
+		fireEvent.click(btnDireita);
+		fireEvent.click(btnEsquerda);
+
+		await waitFor(() => {
+			expect(scrollByMock).toHaveBeenCalledWith({
+				left: 300,
+				behavior: "smooth",
+			});
+			expect(scrollByMock).toHaveBeenCalledWith({
+				left: -300,
+				behavior: "smooth",
+			});
+		});
+
+		// Shift + roda do mouse também converte deltaY em rolagem horizontal.
+		fireEvent.wheel(scroller, { shiftKey: true, deltaY: 120, deltaX: 0 });
+		expect(scroller.scrollLeft).toBe(220);
 	});
 });
