@@ -37,7 +37,6 @@ export function TaskPageMembersDialog({
 	});
 	const adicionar = useAddTaskPageMembers(pageId);
 	const remover = useRemoveTaskPageMember(pageId);
-	const [selecionado, setSelecionado] = useState("");
 	const [falha, setFalha] = useState("");
 
 	const lista = membros.data ?? [];
@@ -49,12 +48,11 @@ export function TaskPageMembersDialog({
 			!idsMembros.has(pessoa.id),
 	);
 
-	function adicionarMembro() {
-		if (selecionado === "") return;
+	function adicionarMembro(userId: string) {
+		if (userId === "") return;
 
 		setFalha("");
-		adicionar.mutate([selecionado], {
-			onSuccess: () => setSelecionado(""),
+		adicionar.mutate([userId], {
 			onError: (erro: unknown) =>
 				setFalha(
 					erro instanceof ApiError
@@ -129,18 +127,23 @@ export function TaskPageMembersDialog({
 					) : null}
 				</ul>
 
-				<div className="flex items-end gap-2">
-					<label className="min-w-0 flex-1">
+				<div>
+					<label className="block">
 						<span className="mb-1.5 block text-[12px] font-bold text-ink-strong">
 							Adicionar pessoa
 						</span>
 						<select
 							aria-label="Adicionar pessoa"
-							value={selecionado}
-							onChange={(event) => setSelecionado(event.target.value)}
-							className="h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong"
+							value=""
+							disabled={adicionar.isPending || disponiveis.length === 0}
+							onChange={(event) => adicionarMembro(event.target.value)}
+							className="h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong disabled:cursor-not-allowed disabled:opacity-60"
 						>
-							<option value="">Escolha quem tem acesso…</option>
+							<option value="">
+								{disponiveis.length === 0
+									? "Todos os colaboradores já estão na página"
+									: "Escolha quem tem acesso…"}
+							</option>
 							{disponiveis.map((pessoa) => (
 								<option key={pessoa.id} value={pessoa.id}>
 									{pessoa.name} — {pessoa.email}
@@ -148,12 +151,6 @@ export function TaskPageMembersDialog({
 							))}
 						</select>
 					</label>
-					<Button
-						onClick={adicionarMembro}
-						disabled={selecionado === "" || adicionar.isPending}
-					>
-						Adicionar
-					</Button>
 				</div>
 			</div>
 		</Dialog>

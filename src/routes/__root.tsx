@@ -1,4 +1,5 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router";
+import { AppErrorBoundary } from "#/components/ui/AppErrorBoundary";
 
 import "../styles.css";
 
@@ -7,5 +8,9 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
-	return <Outlet />;
+	return (
+		<AppErrorBoundary>
+			<Outlet />
+		</AppErrorBoundary>
+	);
 }

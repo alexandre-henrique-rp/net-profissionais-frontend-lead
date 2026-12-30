@@ -16,6 +16,7 @@ import {
 	useQueryClient,
 } from "@tanstack/react-query";
 import type { CommentViewItem } from "#/components/ui/CommentViewsBar";
+import { triggerCompletionCelebration } from "#/components/ui/CompletionCelebration";
 import { apiDownload, apiFetch, saveDownloadedFile } from "#/lib/api";
 
 /** Fuso do navegador (cai em `UTC` se o ambiente não informar). */
@@ -645,7 +646,7 @@ export function useUpdateAgendaSubtask(eventId: string) {
 				method: "PATCH",
 				body,
 			}),
-		onSuccess: (updated) => {
+		onSuccess: (updated, variables) => {
 			client.setQueryData<AgendaEventDetailsData>(
 				["agenda", "details", eventId],
 				(current) =>
@@ -658,6 +659,9 @@ export function useUpdateAgendaSubtask(eventId: string) {
 							}
 						: current,
 			);
+			if (variables.completed === true && updated.completed) {
+				triggerCompletionCelebration();
+			}
 		},
 	});
 }

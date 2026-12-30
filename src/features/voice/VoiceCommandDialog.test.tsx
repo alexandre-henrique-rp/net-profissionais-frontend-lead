@@ -222,4 +222,150 @@ describe("VoiceCommandDialog", () => {
 			await screen.findByRole("button", { name: "Abrir Tarefa" }),
 		).toBeInTheDocument();
 	});
+
+	it("realiza dois agendamentos consecutivos por voz sem vazar estado anterior", async () => {
+		const instances: Array<{
+			onstart: (() => void) | null;
+			onend: (() => void) | null;
+			onerror: ((e: { error: string }) => void) | null;
+			onresult: ((e: unknown) => void) | null;
+			start: ReturnType<typeof vi.fn>;
+			stop: ReturnType<typeof vi.fn>;
+			abort: ReturnType<typeof vi.fn>;
+		}> = [];
+
+		(window as { SpeechRecognition?: unknown }).SpeechRecognition = class {
+			lang = "";
+			continuous = false;
+			interimResults = false;
+			maxAlternatives = 1;
+			onstart: (() => void) | null = null;
+			onend: (() => void) | null = null;
+			onerror: ((e: { error: string }) => void) | null = null;
+			onresult: ((e: unknown) => void) | null = null;
+			start = vi.fn(() => this.onstart?.());
+			stop = vi.fn(() => this.onend?.());
+			abort = vi.fn();
+			constructor() {
+				instances.push(this);
+			}
+		};
+
+		let count = 0;
+		const api = installApiMock({
+			"POST /voice/parse": ({ body }) => {
+				const text = (body as { transcript?: string }).transcript ?? "";
+				return envelope({
+					intent: "agenda",
+					title: text,
+					transcript: text,
+					starts_at: "2026-12-30T18:00:00.000Z",
+					ends_at: "2026-12-30T18:30:00.000Z",
+					due_at: null,
+					duration_minutes: 30,
+					agenda_kind: "EVENTO",
+					agenda_priority: "NORMAL",
+					agenda_scope: "GENERAL",
+					task_priority: "NORMAL",
+					confidence: "high",
+					warnings: [],
+				});
+			},
+			"POST /voice/command": ({ body }) => {
+				count += 1;
+				const title = (body as { title?: string }).title ?? "";
+				return envelope({
+					intent: "agenda",
+					message: `Agendamento "${title}" criado com sucesso.`,
+					parsed: {
+						intent: "agenda",
+						title,
+						transcript: title,
+						starts_at: "2026-12-30T18:00:00.000Z",
+						ends_at: "2026-12-30T18:30:00.000Z",
+						due_at: null,
+						duration_minutes: 30,
+						agenda_kind: "EVENTO",
+						agenda_priority: "NORMAL",
+						agenda_scope: "GENERAL",
+						task_priority: "NORMAL",
+						confidence: "high",
+						warnings: [],
+					},
+					event: {
+						id: `evt-voice-${count}`,
+						title,
+						scope: "GENERAL",
+						starts_at: "2026-12-30T18:00:00.000Z",
+					},
+				});
+			},
+		});
+
+		renderVoiceDialog("agenda");
+
+		// 1º agendamento
+		fireEvent.click(
+			screen.getByRole("button", { name: "Iniciar comando por voz" }),
+		);
+		instances[0].onresult?.({
+			resultIndex: 0,
+			results: {
+				length: 1,
+				0: {
+					isFinal: true,
+					length: 1,
+					0: { transcript: "Primeiro compromisso", confidence: 0.9 },
+				},
+			},
+		});
+		instances[0].onend?.();
+
+		await screen.findByTestId("voice-preview");
+		expect(screen.getByPlaceholderText("Título")).toHaveValue(
+			"Primeiro compromisso",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Criar agendamento" }));
+		await screen.findByText(/Primeiro compromisso.*criado com sucesso/i);
+
+		// Inicia 2º comando
+		fireEvent.click(screen.getByRole("button", { name: "Novo comando" }));
+		expect(screen.getByPlaceholderText(/Ex\.: Ligar para Carlos/i)).toHaveValue(
+			"",
+		);
+
+		fireEvent.click(
+			screen.getByRole("button", { name: "Iniciar comando por voz" }),
+		);
+		instances[1].onresult?.({
+			resultIndex: 0,
+			results: {
+				length: 1,
+				0: {
+					isFinal: true,
+					length: 1,
+					0: { transcript: "Segundo compromisso", confidence: 0.9 },
+				},
+			},
+		});
+		instances[1].onend?.();
+
+		await screen.findByTestId("voice-preview");
+		expect(screen.getByPlaceholderText("Título")).toHaveValue(
+			"Segundo compromisso",
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Criar agendamento" }));
+		await screen.findByText(/Segundo compromisso.*criado com sucesso/i);
+
+		const commandCalls = api.calls.filter(
+			(call) => call.method === "POST" && call.path === "/voice/command",
+		);
+		expect(commandCalls).toHaveLength(2);
+		expect((commandCalls[0].body as { title?: string }).title).toBe(
+			"Primeiro compromisso",
+		);
+		expect((commandCalls[1].body as { title?: string }).title).toBe(
+			"Segundo compromisso",
+		);
+	});
 });

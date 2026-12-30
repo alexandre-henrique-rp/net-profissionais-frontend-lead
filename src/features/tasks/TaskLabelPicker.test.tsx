@@ -144,7 +144,7 @@ describe("TaskLabelPicker", () => {
 		).toContain("lbl-novo");
 	});
 
-	it("edita e exclui marcador inline pelo botão lápis", () => {
+	it("edita cor imediatamente e nome automaticamente sem botão Salvar, e exclui marcador inline", () => {
 		const onUpdate = vi.fn(
 			(
 				_input: { id: string; name: string; color_hex: string },
@@ -174,16 +174,30 @@ describe("TaskLabelPicker", () => {
 				name: "Editar etiqueta já-pode-fazer",
 			}),
 		);
-		fireEvent.change(within(painel).getByLabelText("Editar nome do marcador"), {
-			target: { value: "Pronto para fazer" },
-		});
-		fireEvent.click(within(painel).getByRole("button", { name: "Cor Azul" }));
-		fireEvent.click(within(painel).getByRole("button", { name: "Salvar" }));
+		expect(
+			within(painel).queryByRole("button", { name: "Salvar" }),
+		).not.toBeInTheDocument();
 
-		expect(onUpdate).toHaveBeenCalledWith(
-			{ id: "lbl-1", name: "Pronto para fazer", color_hex: "#2563eb" },
-			expect.any(Object),
-		);
+		// Trocar a cor já persiste imediatamente.
+		fireEvent.click(within(painel).getByRole("button", { name: "Cor Azul" }));
+		expect(onUpdate).toHaveBeenCalledWith({
+			id: "lbl-1",
+			name: "já-pode-fazer",
+			color_hex: "#2563eb",
+		});
+
+		// Alterar o nome e sair do campo persiste automaticamente.
+		const campoNome = within(painel).getByLabelText("Editar nome do marcador");
+		fireEvent.change(campoNome, { target: { value: "Pronto para fazer" } });
+		fireEvent.blur(campoNome);
+
+		expect(onUpdate).toHaveBeenCalledWith({
+			id: "lbl-1",
+			name: "Pronto para fazer",
+			color_hex: "#2563eb",
+		});
+
+		fireEvent.click(within(painel).getByRole("button", { name: "Concluir" }));
 
 		fireEvent.click(
 			within(painel).getByRole("button", {

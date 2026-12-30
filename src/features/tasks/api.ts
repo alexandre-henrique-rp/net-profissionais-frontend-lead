@@ -16,6 +16,7 @@ import {
 	useQuery,
 	useQueryClient,
 } from "@tanstack/react-query";
+import { triggerCompletionCelebration } from "#/components/ui/CompletionCelebration";
 import { apiDownload, apiFetch, saveDownloadedFile } from "#/lib/api";
 import {
 	moverCardNoBoard,
@@ -284,6 +285,10 @@ export function useMoveTask(pageId: string) {
 		onMutate: async (input) => {
 			const cancelamento = client.cancelQueries({ queryKey: key });
 			const anterior = client.getQueryData<TaskBoard>(key);
+			const wasCompleted =
+				anterior?.columns
+					.flatMap((coluna) => coluna.tasks)
+					.find((tarefa) => tarefa.id === input.id)?.completed_at != null;
 
 			if (anterior) {
 				client.setQueryData<TaskBoard>(key, moverCardNoBoard(anterior, input));
@@ -291,7 +296,12 @@ export function useMoveTask(pageId: string) {
 
 			await cancelamento;
 
-			return { anterior };
+			return { anterior, wasCompleted };
+		},
+		onSuccess: (updated, _input, contexto) => {
+			if (contexto && !contexto.wasCompleted && Boolean(updated.completed_at)) {
+				triggerCompletionCelebration();
+			}
 		},
 		onError: (_erro, _input, contexto) => {
 			if (contexto?.anterior) {
@@ -549,6 +559,11 @@ export function useToggleTaskCompleted(pageId: string) {
 
 			return { previousBoard, previousDetail, detailKey };
 		},
+		onSuccess: (updated, input) => {
+			if (input.completed && Boolean(updated.completed_at)) {
+				triggerCompletionCelebration();
+			}
+		},
 		onError: (_erro, _input, contexto) => {
 			if (contexto?.previousBoard) {
 				client.setQueryData(boardKey, contexto.previousBoard);
@@ -564,9 +579,11 @@ export function useToggleTaskCompleted(pageId: string) {
 	});
 }
 
-/** `PATCH /tasks/:id` — salva um campo e recarrega painel e quadro. */
+/** `PATCH /tasks/:id` — salva um campo com atualização otimista e rollback. */
 export function useUpdateTask(pageId: string, taskId: string) {
 	const client = useQueryClient();
+	const detailKey = taskDetailQueryKey(taskId);
+	const boardKey = taskBoardQueryKey(pageId);
 
 	return useMutation({
 		mutationFn: (input: UpdateTaskInput) =>
@@ -574,9 +591,95 @@ export function useUpdateTask(pageId: string, taskId: string) {
 				method: "PATCH",
 				body: input,
 			}),
-		onSuccess: () => {
-			void client.invalidateQueries({ queryKey: taskDetailQueryKey(taskId) });
-			void client.invalidateQueries({ queryKey: taskBoardQueryKey(pageId) });
+		onMutate: async (input) => {
+			await Promise.all([
+				client.cancelQueries({ queryKey: detailKey }),
+				client.cancelQueries({ queryKey: boardKey }),
+			]);
+
+			const previousDetail = client.getQueryData<TaskDetail>(detailKey);
+			const previousBoard = client.getQueryData<TaskBoard>(boardKey);
+			const membros = client.getQueryData<TaskPageMember[]>(
+				taskPageMembersQueryKey(pageId),
+			);
+
+			const resolveAssignee = (): TaskPerson | null | undefined => {
+				if (input.assignee_id === undefined) return undefined;
+				if (input.assignee_id === null) return null;
+				const membro = membros?.find(
+					(item) => item.user_id === input.assignee_id,
+				);
+				if (membro) {
+					return {
+						id: membro.user_id,
+						name: membro.name,
+						avatar_url: membro.avatar_url ?? null,
+					};
+				}
+				return previousDetail?.assignee?.id === input.assignee_id
+					? previousDetail.assignee
+					: undefined;
+			};
+
+			const nextAssignee = resolveAssignee();
+
+			if (previousDetail) {
+				client.setQueryData<TaskDetail>(detailKey, {
+					...previousDetail,
+					...(input.title !== undefined ? { title: input.title } : {}),
+					...(input.description !== undefined
+						? { description: input.description }
+						: {}),
+					...(input.priority !== undefined ? { priority: input.priority } : {}),
+					...(input.due_at !== undefined ? { due_at: input.due_at } : {}),
+					...(nextAssignee !== undefined ? { assignee: nextAssignee } : {}),
+				});
+			}
+
+			if (previousBoard) {
+				client.setQueryData<TaskBoard>(boardKey, {
+					...previousBoard,
+					columns: previousBoard.columns.map((coluna) => ({
+						...coluna,
+						tasks: coluna.tasks.map((task) =>
+							task.id === taskId
+								? {
+										...task,
+										...(input.title !== undefined
+											? { title: input.title }
+											: {}),
+										...(input.description !== undefined
+											? { description: input.description }
+											: {}),
+										...(input.priority !== undefined
+											? { priority: input.priority }
+											: {}),
+										...(input.due_at !== undefined
+											? { due_at: input.due_at }
+											: {}),
+										...(nextAssignee !== undefined
+											? { assignee: nextAssignee }
+											: {}),
+									}
+								: task,
+						),
+					})),
+				});
+			}
+
+			return { previousDetail, previousBoard };
+		},
+		onError: (_erro, _input, contexto) => {
+			if (contexto?.previousDetail) {
+				client.setQueryData(detailKey, contexto.previousDetail);
+			}
+			if (contexto?.previousBoard) {
+				client.setQueryData(boardKey, contexto.previousBoard);
+			}
+		},
+		onSettled: () => {
+			void client.invalidateQueries({ queryKey: detailKey });
+			void client.invalidateQueries({ queryKey: boardKey });
 		},
 	});
 }
@@ -657,9 +760,11 @@ export function useCreateTaskSubtask(taskId: string, pageId: string) {
 	});
 }
 
-/** `PATCH /tasks/:id/subtasks/:subtaskId`. */
+/** `PATCH /tasks/:id/subtasks/:subtaskId` — com atualização otimista e celebração. */
 export function useUpdateTaskSubtask(taskId: string, pageId: string) {
 	const client = useQueryClient();
+	const detailKey = taskDetailQueryKey(taskId);
+	const boardKey = taskBoardQueryKey(pageId);
 
 	return useMutation({
 		mutationFn: (input: {
@@ -674,7 +779,74 @@ export function useUpdateTaskSubtask(taskId: string, pageId: string) {
 				body,
 			});
 		},
-		onSuccess: () => invalidateDetail(client, taskId, pageId),
+		onMutate: async (input) => {
+			await Promise.all([
+				client.cancelQueries({ queryKey: detailKey }),
+				client.cancelQueries({ queryKey: boardKey }),
+			]);
+
+			const previousDetail = client.getQueryData<TaskDetail>(detailKey);
+			const previousBoard = client.getQueryData<TaskBoard>(boardKey);
+
+			if (previousDetail) {
+				const subtasks = previousDetail.subtasks.map((item) =>
+					item.id === input.id
+						? {
+								...item,
+								...(input.title !== undefined ? { title: input.title } : {}),
+								...(input.completed !== undefined
+									? { completed: input.completed }
+									: {}),
+							}
+						: item,
+				);
+				const subtasksDone = subtasks.filter((item) => item.completed).length;
+				const subtasksTotal = subtasks.length;
+
+				client.setQueryData<TaskDetail>(detailKey, {
+					...previousDetail,
+					subtasks,
+					subtasks_done: subtasksDone,
+					subtasks_total: subtasksTotal,
+				});
+
+				if (previousBoard) {
+					client.setQueryData<TaskBoard>(boardKey, {
+						...previousBoard,
+						columns: previousBoard.columns.map((coluna) => ({
+							...coluna,
+							tasks: coluna.tasks.map((task) =>
+								task.id === taskId
+									? {
+											...task,
+											subtasks_done: subtasksDone,
+											subtasks_total: subtasksTotal,
+										}
+									: task,
+							),
+						})),
+					});
+				}
+			}
+
+			return { previousDetail, previousBoard };
+		},
+		onSuccess: (updated, input) => {
+			if (input.completed === true && updated.completed) {
+				triggerCompletionCelebration();
+			}
+		},
+		onError: (_erro, _input, contexto) => {
+			if (contexto?.previousDetail) {
+				client.setQueryData(detailKey, contexto.previousDetail);
+			}
+			if (contexto?.previousBoard) {
+				client.setQueryData(boardKey, contexto.previousBoard);
+			}
+		},
+		onSettled: () => {
+			invalidateDetail(client, taskId, pageId);
+		},
 	});
 }
 
@@ -784,9 +956,11 @@ export function useDeleteTaskPageLabel(pageId: string, taskId?: string) {
 	});
 }
 
-/** `POST /tasks/:id/labels`. */
+/** `POST /tasks/:id/labels` — vínculo otimista imediato. */
 export function useLinkTaskLabel(taskId: string, pageId: string) {
 	const client = useQueryClient();
+	const detailKey = taskDetailQueryKey(taskId);
+	const boardKey = taskBoardQueryKey(pageId);
 
 	return useMutation({
 		mutationFn: (labelId: string) =>
@@ -794,13 +968,64 @@ export function useLinkTaskLabel(taskId: string, pageId: string) {
 				method: "POST",
 				body: { label_id: labelId },
 			}),
-		onSuccess: () => invalidateDetail(client, taskId, pageId),
+		onMutate: async (labelId) => {
+			await Promise.all([
+				client.cancelQueries({ queryKey: detailKey }),
+				client.cancelQueries({ queryKey: boardKey }),
+			]);
+
+			const previousDetail = client.getQueryData<TaskDetail>(detailKey);
+			const previousBoard = client.getQueryData<TaskBoard>(boardKey);
+			const pageLabels = client.getQueryData<TaskLabelItem[]>(
+				taskPageLabelsQueryKey(pageId),
+			);
+			const label = pageLabels?.find((item) => item.id === labelId);
+
+			if (label) {
+				if (
+					previousDetail &&
+					!previousDetail.labels.some((item) => item.id === labelId)
+				) {
+					client.setQueryData<TaskDetail>(detailKey, {
+						...previousDetail,
+						labels: [...previousDetail.labels, label],
+					});
+				}
+				if (previousBoard) {
+					client.setQueryData<TaskBoard>(boardKey, {
+						...previousBoard,
+						columns: previousBoard.columns.map((coluna) => ({
+							...coluna,
+							tasks: coluna.tasks.map((task) =>
+								task.id === taskId &&
+								!task.labels.some((item) => item.id === labelId)
+									? { ...task, labels: [...task.labels, label] }
+									: task,
+							),
+						})),
+					});
+				}
+			}
+
+			return { previousDetail, previousBoard };
+		},
+		onError: (_erro, _labelId, contexto) => {
+			if (contexto?.previousDetail) {
+				client.setQueryData(detailKey, contexto.previousDetail);
+			}
+			if (contexto?.previousBoard) {
+				client.setQueryData(boardKey, contexto.previousBoard);
+			}
+		},
+		onSettled: () => invalidateDetail(client, taskId, pageId),
 	});
 }
 
-/** `DELETE /tasks/:id/labels/:labelId`. */
+/** `DELETE /tasks/:id/labels/:labelId` — desvínculo otimista imediato. */
 export function useUnlinkTaskLabel(taskId: string, pageId: string) {
 	const client = useQueryClient();
+	const detailKey = taskDetailQueryKey(taskId);
+	const boardKey = taskBoardQueryKey(pageId);
 
 	return useMutation({
 		mutationFn: (labelId: string) =>
@@ -808,7 +1033,49 @@ export function useUnlinkTaskLabel(taskId: string, pageId: string) {
 				`/tasks/${taskId}/labels/${labelId}`,
 				{ method: "DELETE" },
 			),
-		onSuccess: () => invalidateDetail(client, taskId, pageId),
+		onMutate: async (labelId) => {
+			await Promise.all([
+				client.cancelQueries({ queryKey: detailKey }),
+				client.cancelQueries({ queryKey: boardKey }),
+			]);
+
+			const previousDetail = client.getQueryData<TaskDetail>(detailKey);
+			const previousBoard = client.getQueryData<TaskBoard>(boardKey);
+
+			if (previousDetail) {
+				client.setQueryData<TaskDetail>(detailKey, {
+					...previousDetail,
+					labels: previousDetail.labels.filter((item) => item.id !== labelId),
+				});
+			}
+			if (previousBoard) {
+				client.setQueryData<TaskBoard>(boardKey, {
+					...previousBoard,
+					columns: previousBoard.columns.map((coluna) => ({
+						...coluna,
+						tasks: coluna.tasks.map((task) =>
+							task.id === taskId
+								? {
+										...task,
+										labels: task.labels.filter((item) => item.id !== labelId),
+									}
+								: task,
+						),
+					})),
+				});
+			}
+
+			return { previousDetail, previousBoard };
+		},
+		onError: (_erro, _labelId, contexto) => {
+			if (contexto?.previousDetail) {
+				client.setQueryData(detailKey, contexto.previousDetail);
+			}
+			if (contexto?.previousBoard) {
+				client.setQueryData(boardKey, contexto.previousBoard);
+			}
+		},
+		onSettled: () => invalidateDetail(client, taskId, pageId),
 	});
 }
 

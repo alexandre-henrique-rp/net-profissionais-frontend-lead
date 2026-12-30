@@ -762,20 +762,31 @@ function TaskColumnView({
 			};
 	const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
 	const [renomeando, setRenomeando] = useState<string | null>(null);
+	const cancelouRenomeacaoRef = useRef(false);
 
 	const visiveis = tarefasVisiveis(coluna, busca, mostrarConcluidas);
 	const concluidas = totalConcluidas(coluna);
 	const ids = useMemo(() => visiveis.map((tarefa) => tarefa.id), [visiveis]);
 	const indice = colunas.findIndex((item) => item.id === coluna.id);
 
-	function confirmarRenomeacao(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
+	function salvarRenomeacaoColuna() {
+		if (cancelouRenomeacaoRef.current) {
+			cancelouRenomeacaoRef.current = false;
+			setRenomeando(null);
+			return;
+		}
+		if (renomeando === null) return;
 
-		const nome = (renomeando ?? "").trim();
+		const nome = renomeando.trim();
 
 		if (nome !== "" && nome !== coluna.name) onRenomear(nome);
 
 		setRenomeando(null);
+	}
+
+	function confirmarRenomeacao(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		salvarRenomeacaoColuna();
 	}
 
 	return (
@@ -809,8 +820,12 @@ function TaskColumnView({
 							autoFocus
 							value={renomeando}
 							onChange={(event) => setRenomeando(event.target.value)}
+							onBlur={salvarRenomeacaoColuna}
 							onKeyDown={(event) => {
-								if (event.key === "Escape") setRenomeando(null);
+								if (event.key === "Escape") {
+									cancelouRenomeacaoRef.current = true;
+									setRenomeando(null);
+								}
 							}}
 							aria-label={`Novo nome da coluna ${coluna.name}`}
 							maxLength={60}
@@ -849,6 +864,7 @@ function TaskColumnView({
 					<button
 						type="button"
 						onClick={() => {
+							cancelouRenomeacaoRef.current = false;
 							setRenomeando(coluna.name);
 							onAlternarMenu();
 						}}

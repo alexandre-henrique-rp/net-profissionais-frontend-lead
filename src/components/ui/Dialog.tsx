@@ -211,13 +211,16 @@ export function Dialog({
 			backdrop?.removeEventListener("click", onBackdropClick);
 			document.removeEventListener("keydown", onKeyDown);
 			document.removeEventListener("focusin", onFocusIn);
-			document.body.style.overflow = previousOverflow;
 			// Sai da pilha **antes** de devolver o foco: assim o diálogo de
 			// baixo reconhece o foco como sendo dentro dele.
 			if (panel) {
 				const indice = pilhaDeDialogos.indexOf(panel);
 				if (indice >= 0) pilhaDeDialogos.splice(indice, 1);
 			}
+			// Restaura o scroll do body apenas quando o último diálogo fecha,
+			// evitando travar a tela após abrir/fechar diálogos em sequência.
+			document.body.style.overflow =
+				pilhaDeDialogos.length === 0 ? "" : previousOverflow;
 			previouslyFocused?.focus();
 		};
 	}, [open]);

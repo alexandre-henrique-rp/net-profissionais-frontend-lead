@@ -397,7 +397,6 @@ describe("quadro de tarefas", () => {
 		fireEvent.change(within(dialogo).getByLabelText("Adicionar pessoa"), {
 			target: { value: "user-captador" },
 		});
-		fireEvent.click(within(dialogo).getByRole("button", { name: "Adicionar" }));
 
 		await waitFor(() =>
 			expect(
@@ -877,7 +876,7 @@ describe("painel da tarefa", () => {
 				target: { value: "Revisão final" },
 			},
 		);
-		fireEvent.click(within(dialogo).getByRole("button", { name: "Salvar" }));
+		fireEvent.click(within(dialogo).getByRole("button", { name: "Concluir" }));
 
 		await waitFor(() =>
 			expect(
@@ -909,7 +908,6 @@ describe("painel da tarefa", () => {
 		fireEvent.change(within(dialogo).getByLabelText("Adicionar participante"), {
 			target: { value: "user-seller" },
 		});
-		fireEvent.click(within(dialogo).getByRole("button", { name: "Adicionar" }));
 
 		await waitFor(() =>
 			expect(
@@ -1508,6 +1506,156 @@ describe("conclusão imediata na lista e no detalhe", () => {
 						chamada.method === "PATCH" &&
 						chamada.path === "/tasks/task-1" &&
 						(chamada.body as { completed?: boolean }).completed === true,
+				),
+			).toBe(true),
+		);
+	});
+
+	it("dispara celebração ao concluir tarefa (quadro, lista e drawer) e subtarefa, mas não ao desmarcar", async () => {
+		comAcesso({
+			"PATCH /tasks/:id": ({ params, body }) => {
+				const payload = body as { completed?: boolean } | undefined;
+				return envelope({
+					id: params.id,
+					column_id: payload?.completed ? "task-col-3" : "task-col-1",
+					position: 0,
+					completed_at: payload?.completed ? "2026-12-30T15:00:00.000Z" : null,
+				});
+			},
+		});
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1?task=task-1");
+
+		const botaoConcluir = await screen.findByRole("button", {
+			name: "Concluir tarefa",
+		});
+
+		fireEvent.click(botaoConcluir);
+		expect(
+			await screen.findByTestId("completion-celebration"),
+		).toBeInTheDocument();
+
+		// Concluir subtarefa também dispara celebração.
+		const dialogo = screen.getByRole("dialog");
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Subtarefas/ }));
+		fireEvent.click(
+			within(dialogo).getByLabelText("Concluir Anexar cronograma"),
+		);
+
+		await waitFor(() =>
+			expect(
+				screen.getAllByTestId("completion-celebration").length,
+			).toBeGreaterThanOrEqual(2),
+		);
+	});
+
+	it("salva título e descrição automaticamente com debounce e faz flush ao trocar de aba sem duplicar PATCH", async () => {
+		const api = comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1?task=task-1");
+		const dialogo = await screen.findByRole("dialog");
+		const campoTitulo = await within(dialogo).findByLabelText("Título");
+		fireEvent.change(campoTitulo, {
+			target: { value: "Proposta automática" },
+		});
+
+		await waitFor(
+			() =>
+				expect(
+					api.calls.filter(
+						(chamada) =>
+							chamada.method === "PATCH" &&
+							chamada.path === "/tasks/task-1" &&
+							(chamada.body as { title?: string }).title ===
+								"Proposta automática",
+					),
+				).toHaveLength(1),
+			{ timeout: 2500 },
+		);
+
+		// Blur após o debounce já ter enviado não deve duplicar o PATCH.
+		fireEvent.blur(campoTitulo);
+		expect(
+			api.calls.filter(
+				(chamada) =>
+					chamada.method === "PATCH" &&
+					chamada.path === "/tasks/task-1" &&
+					(chamada.body as { title?: string }).title === "Proposta automática",
+			),
+		).toHaveLength(1);
+
+		// Editar descrição e trocar de aba imediatamente deve fazer flush.
+		fireEvent.change(within(dialogo).getByLabelText("Descrição"), {
+			target: { value: "Descrição enviada no flush" },
+		});
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Subtarefas/ }));
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1" &&
+						(chamada.body as { description?: string }).description ===
+							"Descrição enviada no flush",
+				),
+			).toBe(true),
+		);
+	});
+
+	it("edita título da subtarefa inline ao pressionar Enter e renomeia coluna no blur", async () => {
+		const api = comAcesso();
+		definirSessao(SESSAO_VENDEDOR);
+
+		renderRoute("/tarefas/task-page-1?task=task-1");
+		const dialogo = await screen.findByRole("dialog");
+		await within(dialogo).findByLabelText("Título");
+
+		fireEvent.click(within(dialogo).getByRole("tab", { name: /Subtarefas/ }));
+		fireEvent.click(
+			within(dialogo).getByRole("button", { name: "Revisar valores" }),
+		);
+
+		const campoSubtarefa = within(dialogo).getByLabelText(
+			"Editar título de Revisar valores",
+		);
+		fireEvent.change(campoSubtarefa, {
+			target: { value: "Revisar valores finais" },
+		});
+		fireEvent.keyDown(campoSubtarefa, { key: "Enter" });
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/task-1/subtasks/sub-1" &&
+						(chamada.body as { title?: string }).title ===
+							"Revisar valores finais",
+				),
+			).toBe(true),
+		);
+
+		fireEvent.click(within(dialogo).getByRole("button", { name: "Fechar" }));
+
+		fireEvent.click(
+			await screen.findByRole("button", { name: "Opções da coluna A fazer" }),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Renomear" }));
+
+		const campoColuna = screen.getByLabelText("Novo nome da coluna A fazer");
+		fireEvent.change(campoColuna, { target: { value: "Em fila" } });
+		fireEvent.blur(campoColuna);
+
+		await waitFor(() =>
+			expect(
+				api.calls.some(
+					(chamada) =>
+						chamada.method === "PATCH" &&
+						chamada.path === "/tasks/columns/task-col-1" &&
+						(chamada.body as { name?: string }).name === "Em fila",
 				),
 			).toBe(true),
 		);

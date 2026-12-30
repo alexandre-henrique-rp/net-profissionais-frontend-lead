@@ -86,8 +86,14 @@ function pararAlternativo(): void {
 }
 
 function conectar(): void {
-	if (typeof EventSource === "undefined") return;
+	if (!iniciado || typeof EventSource === "undefined") return;
 
+	if (timerReconexao) {
+		clearTimeout(timerReconexao);
+		timerReconexao = undefined;
+	}
+
+	fonte?.close();
 	fonte = new EventSource(`${API_BASE_URL}/events`, { withCredentials: true });
 
 	fonte.onopen = () => {
@@ -102,13 +108,19 @@ function conectar(): void {
 		fonte?.close();
 		fonte = undefined;
 
+		if (!iniciado) return;
+
 		definirStatus("alternativo");
 		iniciarAlternativo();
 
+		if (timerReconexao) {
+			clearTimeout(timerReconexao);
+		}
 		const espera = Math.min(1000 * 2 ** tentativas, ESPERA_MAXIMA);
 		tentativas += 1;
 
 		timerReconexao = setTimeout(() => {
+			timerReconexao = undefined;
 			conectar();
 		}, espera);
 	};
@@ -126,6 +138,37 @@ function conectar(): void {
 	}
 }
 
+function aoVoltarParaPrimeiroPlano(): void {
+	if (!iniciado || typeof document === "undefined") return;
+	if (document.visibilityState !== "visible") return;
+
+	const fechada =
+		!fonte ||
+		(typeof EventSource !== "undefined" &&
+			fonte.readyState === EventSource.CLOSED);
+
+	if (fechada) {
+		tentativas = 0;
+		conectar();
+	}
+
+	// Revalida agenda e tarefas ao retornar de assistentes (Siri/Ok Google/Cortana).
+	void queryClient.invalidateQueries({ queryKey: ["agenda"] });
+	void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+}
+
+function aoVoltarRede(): void {
+	if (!iniciado) return;
+	const fechada =
+		!fonte ||
+		(typeof EventSource !== "undefined" &&
+			fonte.readyState === EventSource.CLOSED);
+	if (fechada) {
+		tentativas = 0;
+		conectar();
+	}
+}
+
 /**
  * Liga o tempo real.
  *
@@ -136,11 +179,18 @@ export function startRealtime(): void {
 
 	iniciado = true;
 	conectar();
+	document.addEventListener("visibilitychange", aoVoltarParaPrimeiroPlano);
+	window.addEventListener("online", aoVoltarRede);
 }
 
 /** Desliga o tempo real (ao sair da aplicação). */
 export function stopRealtime(): void {
 	iniciado = false;
+
+	if (typeof window !== "undefined") {
+		document.removeEventListener("visibilitychange", aoVoltarParaPrimeiroPlano);
+		window.removeEventListener("online", aoVoltarRede);
+	}
 
 	if (timerReconexao) {
 		clearTimeout(timerReconexao);

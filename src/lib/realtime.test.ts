@@ -109,4 +109,22 @@ describe("cliente de tempo real", () => {
 
 		expect(invalida).toHaveBeenCalled();
 	});
+
+	it("reconecta o SSE e revalida agenda e tarefas ao voltar para primeiro plano", () => {
+		const invalida = vi.spyOn(queryClient, "invalidateQueries");
+		startRealtime();
+
+		const primeira = FakeEventSource.instancias[0];
+		primeira.onerror?.();
+
+		Object.defineProperty(document, "visibilityState", {
+			configurable: true,
+			value: "visible",
+		});
+		document.dispatchEvent(new Event("visibilitychange"));
+
+		expect(FakeEventSource.instancias.length).toBeGreaterThanOrEqual(2);
+		expect(invalida).toHaveBeenCalledWith({ queryKey: ["agenda"] });
+		expect(invalida).toHaveBeenCalledWith({ queryKey: ["tasks"] });
+	});
 });

@@ -176,7 +176,17 @@ function TarefasPagina() {
 			<TaskDrawer
 				taskId={tarefaAberta}
 				pageId={pageId}
-				onClose={() => setTarefaAberta(null)}
+				onClose={() => {
+					setTarefaAberta(null);
+					if (task) {
+						void navigate({
+							to: "/tarefas/$pageId",
+							params: { pageId },
+							search: { view },
+							replace: true,
+						});
+					}
+				}}
 			/>
 
 			<TaskPageMembersDialog

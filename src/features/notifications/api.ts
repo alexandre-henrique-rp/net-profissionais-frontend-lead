@@ -7,6 +7,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { triggerCompletionCelebration } from "#/components/ui/CompletionCelebration";
 import { apiFetch } from "#/lib/api";
 import type { PushDevice } from "#/lib/push";
 
@@ -142,7 +143,10 @@ export function useCompleteLeadTask(leadId: string | null | undefined) {
 			apiFetch<LeadTask>(`/leads/${leadId}/tasks/${taskId}`, {
 				method: "PATCH",
 			}),
-		onSuccess: () => {
+		onSuccess: (updated) => {
+			if (updated?.done_at) {
+				triggerCompletionCelebration();
+			}
 			void client.invalidateQueries({
 				queryKey: leadTasksQueryKey(leadId ?? ""),
 			});

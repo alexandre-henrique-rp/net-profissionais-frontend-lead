@@ -8,6 +8,9 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
+  "launch_handler": {
+    "client_mode": ["focus-existing", "auto"]
+  },
   "orientation": "portrait-primary",
   "background_color": "#f8fafc",
   "theme_color": "#f8fafc",

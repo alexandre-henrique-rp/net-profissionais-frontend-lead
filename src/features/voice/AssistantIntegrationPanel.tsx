@@ -376,7 +376,8 @@ Content-Type: application/json
 							{parseMutation.data.title}
 						</strong>
 						{parseMutation.data.intent === "agenda" &&
-						parseMutation.data.starts_at ? (
+						parseMutation.data.starts_at &&
+						!Number.isNaN(new Date(parseMutation.data.starts_at).getTime()) ? (
 							<span className="text-ink-muted">
 								·{" "}
 								{new Intl.DateTimeFormat("pt-BR", {

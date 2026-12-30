@@ -83,7 +83,7 @@ function CelebrationOverlay({ instanceKey }: { instanceKey: number }) {
 					preserveAspectRatio="none"
 					className="absolute inset-0 size-full"
 				>
-					<title>Celebração de agendamento concluído</title>
+					<title>Celebração de conclusão</title>
 					<defs>
 						<linearGradient id={gradId} x1="0%" y1="100%" x2="100%" y2="0%">
 							<stop offset="0%" stopColor="#10b981" />

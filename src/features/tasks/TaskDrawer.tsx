@@ -118,16 +118,41 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	const [titulo, setTitulo] = useState("");
 	const [descricao, setDescricao] = useState("");
 	const [novaSubtarefa, setNovaSubtarefa] = useState("");
-	const [novoParticipante, setNovoParticipante] = useState("");
+	const [editandoSubtarefaId, setEditandoSubtarefaId] = useState<string | null>(
+		null,
+	);
+	const [tituloSubtarefaEdit, setTituloSubtarefaEdit] = useState("");
 	const [novoLembrete, setNovoLembrete] = useState("");
 	const [falha, setFalha] = useState("");
 	const [confirmandoExclusao, setConfirmandoExclusao] = useState(false);
+	const [statusSalvamento, setStatusSalvamento] = useState<
+		"idle" | "salvando" | "salvo"
+	>("idle");
+
+	const tarefaIdRef = useRef<string | null>(null);
+	const tituloRef = useRef("");
+	const descricaoRef = useRef("");
+	const tituloDirtyRef = useRef(false);
+	const descricaoDirtyRef = useRef(false);
+	const ultimoTituloEnviadoRef = useRef("");
+	const ultimaDescricaoEnviadaRef = useRef("");
+	const tituloTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const descricaoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const salvoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const cancelouEdicaoSubtarefaRef = useRef(false);
+
+	tituloRef.current = titulo;
+	descricaoRef.current = descricao;
 
 	const tarefa = detalhe.data;
 
 	// Abrir o painel registra a visualização uma vez por abertura.
 	useEffect(() => {
-		if (!taskId || visualizadoRef.current === taskId) return;
+		if (!taskId) {
+			visualizadoRef.current = null;
+			return;
+		}
+		if (visualizadoRef.current === taskId) return;
 
 		visualizadoRef.current = taskId;
 		registrarRef.current();
@@ -136,18 +161,180 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 	useEffect(() => {
 		if (!tarefa) return;
 
-		setTitulo(tarefa.title);
-		setDescricao(tarefa.description ?? "");
-		setNovoLembrete("");
-		setFalha("");
+		const mudouTarefa = tarefaIdRef.current !== tarefa.id;
+		tarefaIdRef.current = tarefa.id;
+
+		if (mudouTarefa) {
+			if (tituloTimerRef.current) clearTimeout(tituloTimerRef.current);
+			if (descricaoTimerRef.current) clearTimeout(descricaoTimerRef.current);
+			tituloTimerRef.current = null;
+			descricaoTimerRef.current = null;
+			tituloDirtyRef.current = false;
+			descricaoDirtyRef.current = false;
+			ultimoTituloEnviadoRef.current = tarefa.title;
+			ultimaDescricaoEnviadaRef.current = tarefa.description ?? "";
+			setTitulo(tarefa.title);
+			setDescricao(tarefa.description ?? "");
+			setEditandoSubtarefaId(null);
+			setNovoLembrete("");
+			setFalha("");
+			setStatusSalvamento("idle");
+			return;
+		}
+
+		// Evita sobrescrever o que a pessoa está digitando durante refetches/SSE.
+		if (!tituloDirtyRef.current) {
+			ultimoTituloEnviadoRef.current = tarefa.title;
+			setTitulo(tarefa.title);
+		}
+		if (!descricaoDirtyRef.current) {
+			ultimaDescricaoEnviadaRef.current = tarefa.description ?? "";
+			setDescricao(tarefa.description ?? "");
+		}
 	}, [tarefa]);
+
+	useEffect(() => {
+		return () => {
+			if (tituloTimerRef.current) clearTimeout(tituloTimerRef.current);
+			if (descricaoTimerRef.current) clearTimeout(descricaoTimerRef.current);
+			if (salvoTimerRef.current) clearTimeout(salvoTimerRef.current);
+		};
+	}, []);
+
+	function marcarSalvo() {
+		setStatusSalvamento("salvo");
+		if (salvoTimerRef.current) clearTimeout(salvoTimerRef.current);
+		salvoTimerRef.current = setTimeout(() => {
+			setStatusSalvamento("idle");
+			salvoTimerRef.current = null;
+		}, 2000);
+	}
 
 	function salvar(campos: Parameters<typeof atualizar.mutate>[0]) {
 		setFalha("");
+		setStatusSalvamento("salvando");
 		atualizar.mutate(campos, {
-			onError: (erro: unknown) =>
-				setFalha(mensagemDeErro(erro, "Não foi possível salvar a alteração.")),
+			onSuccess: () => {
+				if (
+					campos.title !== undefined &&
+					tituloRef.current.trim() === campos.title
+				) {
+					tituloDirtyRef.current = false;
+				}
+				if (
+					campos.description !== undefined &&
+					descricaoRef.current === (campos.description ?? "")
+				) {
+					descricaoDirtyRef.current = false;
+				}
+				marcarSalvo();
+			},
+			onError: (erro: unknown) => {
+				setStatusSalvamento("idle");
+				setFalha(mensagemDeErro(erro, "Não foi possível salvar a alteração."));
+			},
 		});
+	}
+
+	function flushTextFields() {
+		if (tituloTimerRef.current) {
+			clearTimeout(tituloTimerRef.current);
+			tituloTimerRef.current = null;
+		}
+		if (descricaoTimerRef.current) {
+			clearTimeout(descricaoTimerRef.current);
+			descricaoTimerRef.current = null;
+		}
+		if (!tarefa) return;
+
+		const tituloLimpo = tituloRef.current.trim();
+		if (
+			tituloDirtyRef.current &&
+			tituloLimpo !== "" &&
+			tituloLimpo !== ultimoTituloEnviadoRef.current
+		) {
+			ultimoTituloEnviadoRef.current = tituloLimpo;
+			salvar({ title: tituloLimpo });
+		}
+
+		const descAtual = descricaoRef.current;
+		if (
+			descricaoDirtyRef.current &&
+			descAtual !== ultimaDescricaoEnviadaRef.current
+		) {
+			ultimaDescricaoEnviadaRef.current = descAtual;
+			salvar({ description: descAtual });
+		}
+	}
+
+	function agendarTitulo(valor: string) {
+		setTitulo(valor);
+		tituloRef.current = valor;
+		tituloDirtyRef.current = true;
+		if (tituloTimerRef.current) clearTimeout(tituloTimerRef.current);
+		const limpo = valor.trim();
+		if (limpo === "" || limpo === ultimoTituloEnviadoRef.current) {
+			tituloTimerRef.current = null;
+			return;
+		}
+		tituloTimerRef.current = setTimeout(() => {
+			tituloTimerRef.current = null;
+			const atual = tituloRef.current.trim();
+			if (atual !== "" && atual !== ultimoTituloEnviadoRef.current) {
+				ultimoTituloEnviadoRef.current = atual;
+				salvar({ title: atual });
+			}
+		}, 600);
+	}
+
+	function agendarDescricao(valor: string) {
+		setDescricao(valor);
+		descricaoRef.current = valor;
+		descricaoDirtyRef.current = true;
+		if (descricaoTimerRef.current) clearTimeout(descricaoTimerRef.current);
+		if (valor === ultimaDescricaoEnviadaRef.current) {
+			descricaoTimerRef.current = null;
+			return;
+		}
+		descricaoTimerRef.current = setTimeout(() => {
+			descricaoTimerRef.current = null;
+			const atual = descricaoRef.current;
+			if (atual !== ultimaDescricaoEnviadaRef.current) {
+				ultimaDescricaoEnviadaRef.current = atual;
+				salvar({ description: atual });
+			}
+		}, 600);
+	}
+
+	function handleClose() {
+		flushTextFields();
+		onClose();
+	}
+
+	function confirmarEdicaoSubtarefa(subtarefaId: string, original: string) {
+		if (cancelouEdicaoSubtarefaRef.current) {
+			cancelouEdicaoSubtarefaRef.current = false;
+			setEditandoSubtarefaId(null);
+			return;
+		}
+		const limpo = tituloSubtarefaEdit.trim();
+		setEditandoSubtarefaId(null);
+		if (limpo === "" || limpo === original) return;
+
+		setFalha("");
+		setStatusSalvamento("salvando");
+		atualizarSubtarefa.mutate(
+			{ id: subtarefaId, title: limpo },
+			{
+				onSuccess: () => marcarSalvo(),
+				onError: (erro: unknown) => {
+					setStatusSalvamento("idle");
+					setFalha(
+						mensagemDeErro(erro, "Não foi possível atualizar a subtarefa."),
+					);
+				},
+			},
+		);
 	}
 
 	function adicionarSubtarefa(event: FormEvent<HTMLFormElement>) {
@@ -294,7 +481,7 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 						</Button>
 					) : undefined
 				}
-				onClose={onClose}
+				onClose={handleClose}
 			>
 				{detalhe.isPending ? (
 					<p className="text-sm text-ink-muted">Carregando a tarefa…</p>
@@ -312,6 +499,15 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 							<p role="alert" className="text-xs font-semibold text-brand-600">
 								{falha}
 							</p>
+						) : statusSalvamento !== "idle" ? (
+							<output
+								aria-live="polite"
+								className="text-[11px] font-semibold text-ink-muted"
+							>
+								{statusSalvamento === "salvando"
+									? "Salvando alterações…"
+									: "Salvo automaticamente"}
+							</output>
 						) : null}
 
 						<section
@@ -364,7 +560,10 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 								},
 							]}
 							value={aba}
-							onChange={setAba}
+							onChange={(proximaAba) => {
+								flushTextFields();
+								setAba(proximaAba);
+							}}
 						/>
 
 						{aba === "propriedades" ? (
@@ -372,14 +571,8 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 								<Field label="Título">
 									<TextInput
 										value={titulo}
-										onChange={(event) => setTitulo(event.target.value)}
-										onBlur={() => {
-											const limpo = titulo.trim();
-
-											if (limpo !== "" && limpo !== tarefa.title) {
-												salvar({ title: limpo });
-											}
-										}}
+										onChange={(event) => agendarTitulo(event.target.value)}
+										onBlur={flushTextFields}
 										maxLength={200}
 									/>
 								</Field>
@@ -390,12 +583,8 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 									</span>
 									<textarea
 										value={descricao}
-										onChange={(event) => setDescricao(event.target.value)}
-										onBlur={() => {
-											if (descricao !== (tarefa.description ?? "")) {
-												salvar({ description: descricao });
-											}
-										}}
+										onChange={(event) => agendarDescricao(event.target.value)}
+										onBlur={flushTextFields}
 										rows={4}
 										maxLength={2000}
 										className="w-full rounded-md border border-line-strong bg-canvas px-4 py-2 text-[13px] font-semibold text-ink-strong outline-none transition-colors focus:border-accent-500"
@@ -509,18 +698,41 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 										</p>
 									)}
 
-									<div className="flex items-end gap-2">
-										<label className="min-w-0 flex-1">
+									<div>
+										<label className="block">
 											<span className="sr-only">Adicionar participante</span>
 											<select
 												aria-label="Adicionar participante"
-												value={novoParticipante}
-												onChange={(event) =>
-													setNovoParticipante(event.target.value)
+												value=""
+												disabled={
+													adicionarParticipante.isPending ||
+													disponiveis.length === 0
 												}
-												className="h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong"
+												onChange={(event) => {
+													const userId = event.target.value;
+													if (!userId) return;
+													setFalha("");
+													setStatusSalvamento("salvando");
+													adicionarParticipante.mutate(userId, {
+														onSuccess: () => marcarSalvo(),
+														onError: (erro: unknown) => {
+															setStatusSalvamento("idle");
+															setFalha(
+																mensagemDeErro(
+																	erro,
+																	"Não foi possível adicionar o participante.",
+																),
+															);
+														},
+													});
+												}}
+												className="h-11 w-full rounded-md border border-line-strong bg-canvas px-3 text-[13px] font-semibold text-ink-strong disabled:cursor-not-allowed disabled:opacity-60"
 											>
-												<option value="">Adicionar participante…</option>
+												<option value="">
+													{disponiveis.length === 0
+														? "Todos os membros já estão nesta tarefa"
+														: "Adicionar participante…"}
+												</option>
 												{disponiveis.map((membro) => (
 													<option key={membro.user_id} value={membro.user_id}>
 														{membro.name}
@@ -528,24 +740,6 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 												))}
 											</select>
 										</label>
-										<Button
-											disabled={novoParticipante === ""}
-											onClick={() => {
-												setFalha("");
-												adicionarParticipante.mutate(novoParticipante, {
-													onSuccess: () => setNovoParticipante(""),
-													onError: (erro: unknown) =>
-														setFalha(
-															mensagemDeErro(
-																erro,
-																"Não foi possível adicionar o participante.",
-															),
-														),
-												});
-											}}
-										>
-											Adicionar
-										</Button>
 									</div>
 								</section>
 
@@ -756,15 +950,51 @@ export function TaskDrawer({ taskId, pageId, onClose }: TaskDrawerProps) {
 													);
 												}}
 											/>
-											<span
-												className={`min-w-0 flex-1 truncate text-[13px] ${
-													subtarefa.completed
-														? "text-ink-muted line-through"
-														: "font-semibold text-ink-strong"
-												}`}
-											>
-												{subtarefa.title}
-											</span>
+											{editandoSubtarefaId === subtarefa.id ? (
+												<input
+													type="text"
+													autoFocus
+													aria-label={`Editar título de ${subtarefa.title}`}
+													value={tituloSubtarefaEdit}
+													maxLength={200}
+													onChange={(event) =>
+														setTituloSubtarefaEdit(event.target.value)
+													}
+													onKeyDown={(event) => {
+														if (event.key === "Enter") {
+															event.preventDefault();
+															event.currentTarget.blur();
+														} else if (event.key === "Escape") {
+															event.stopPropagation();
+															cancelouEdicaoSubtarefaRef.current = true;
+															setEditandoSubtarefaId(null);
+														}
+													}}
+													onBlur={() =>
+														confirmarEdicaoSubtarefa(
+															subtarefa.id,
+															subtarefa.title,
+														)
+													}
+													className="min-w-0 flex-1 rounded border border-accent-500 bg-surface px-2 py-0.5 text-[13px] font-semibold text-ink-strong outline-none"
+												/>
+											) : (
+												<button
+													type="button"
+													onClick={() => {
+														cancelouEdicaoSubtarefaRef.current = false;
+														setEditandoSubtarefaId(subtarefa.id);
+														setTituloSubtarefaEdit(subtarefa.title);
+													}}
+													className={`min-w-0 flex-1 truncate text-left text-[13px] hover:underline ${
+														subtarefa.completed
+															? "text-ink-muted line-through"
+															: "font-semibold text-ink-strong"
+													}`}
+												>
+													{subtarefa.title}
+												</button>
+											)}
 											<button
 												type="button"
 												aria-label={`Subir ${subtarefa.title}`}

@@ -33,6 +33,8 @@ import {
 export interface VoiceCommandDialogProps {
 	open: boolean;
 	initialMode?: VoiceMode;
+	/** Contador incrementado a cada reabertura via atalho/Launch Handler para resetar o rascunho mesmo se o diálogo já estiver aberto. */
+	launchNonce?: number;
 	onClose: () => void;
 }
 
@@ -73,6 +75,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 export function VoiceCommandDialog({
 	open,
 	initialMode = "auto",
+	launchNonce = 0,
 	onClose,
 }: VoiceCommandDialogProps) {
 	const navigate = useNavigate();
@@ -95,6 +98,9 @@ export function VoiceCommandDialog({
 	const speechSupported = isSpeechRecognitionSupported();
 	const speechRef = useRef<SpeechSession | null>(null);
 	const latestTranscriptRef = useRef("");
+	const openRef = useRef(open);
+	const modeRef = useRef<VoiceMode>(initialMode);
+	const speechSeqRef = useRef(0);
 
 	const [mode, setMode] = useState<VoiceMode>(initialMode);
 	const [transcript, setTranscript] = useState("");
@@ -120,25 +126,49 @@ export function VoiceCommandDialog({
 	const [createdResult, setCreatedResult] =
 		useState<VoiceCommandExecutionResult | null>(null);
 
+	openRef.current = open;
+	modeRef.current = mode;
+
 	const voiceEndpointUrl = `${API_BASE_URL.replace(/\/+$/, "")}/voice/command`;
 
-	useEffect(() => {
-		if (!open) {
-			speechRef.current?.abort();
-			speechRef.current = null;
-			setListening(false);
-			return;
-		}
-		setMode(initialMode);
+	function abortSpeechSession() {
+		speechSeqRef.current += 1;
+		speechRef.current?.abort();
+		speechRef.current = null;
+		setListening(false);
+	}
+
+	function resetCommandState(nextMode: VoiceMode) {
+		abortSpeechSession();
+		setMode(nextMode);
+		modeRef.current = nextMode;
 		setTranscript("");
 		latestTranscriptRef.current = "";
 		setSpeechError("");
 		setParsed(null);
+		setIntent(nextMode === "agenda" ? "agenda" : "task");
+		setTitle("");
+		setStartsAtLocal("");
+		setDueAtLocal("");
+		setDurationMinutes(30);
+		setAgendaKind("EVENTO");
+		setAgendaPriority("NORMAL");
+		setAgendaScope(isFinanceiro ? "PERSONAL" : "GENERAL");
+		setTaskPriority("NORMAL");
 		setCreatedResult(null);
 		setCopiedUrl(false);
 		resetParse();
 		resetExecute();
-	}, [open, initialMode, resetParse, resetExecute]);
+	}
+
+	// biome-ignore lint/correctness/useExhaustiveDependencies: resetCommandState é intencionalmente disparado apenas ao abrir/fechar ou receber novo atalho PWA.
+	useEffect(() => {
+		if (!open) {
+			abortSpeechSession();
+			return;
+		}
+		resetCommandState(initialMode);
+	}, [open, initialMode, launchNonce, isFinanceiro, resetParse, resetExecute]);
 
 	useEffect(() => {
 		if (!pageId && activePages.length > 0) {
@@ -148,6 +178,7 @@ export function VoiceCommandDialog({
 
 	useEffect(() => {
 		return () => {
+			speechSeqRef.current += 1;
 			speechRef.current?.abort();
 			speechRef.current = null;
 		};
@@ -190,24 +221,37 @@ export function VoiceCommandDialog({
 			return;
 		}
 
+		// Garante limpeza completa antes de abrir uma 2ª gravação consecutiva.
+		speechRef.current?.abort();
+		speechRef.current = null;
+		const seq = ++speechSeqRef.current;
+
 		setSpeechError("");
 		setCreatedResult(null);
 		latestTranscriptRef.current = "";
 
 		const sessionSpeech = createSpeechSession({
-			onStart: () => setListening(true),
+			onStart: () => {
+				if (seq !== speechSeqRef.current || !openRef.current) return;
+				setListening(true);
+			},
 			onEnd: () => {
+				if (seq !== speechSeqRef.current || !openRef.current) return;
+				speechRef.current = null;
 				setListening(false);
 				const captured = latestTranscriptRef.current.trim();
 				if (captured.length >= 2) {
-					interpretarTexto(captured, mode);
+					interpretarTexto(captured, modeRef.current);
 				}
 			},
 			onTranscript: (text) => {
+				if (seq !== speechSeqRef.current || !openRef.current) return;
 				latestTranscriptRef.current = text;
 				setTranscript(text);
 			},
 			onError: (message, code) => {
+				if (seq !== speechSeqRef.current || !openRef.current) return;
+				speechRef.current = null;
 				setListening(false);
 				if (code !== "aborted") {
 					setSpeechError(message);
@@ -226,10 +270,13 @@ export function VoiceCommandDialog({
 		try {
 			sessionSpeech.start();
 		} catch {
-			setListening(false);
-			setSpeechError(
-				"Não foi possível iniciar o microfone agora. Tente novamente ou use o microfone do teclado.",
-			);
+			if (seq === speechSeqRef.current) {
+				speechRef.current = null;
+				setListening(false);
+				setSpeechError(
+					"Não foi possível iniciar o microfone agora. Tente novamente ou use o microfone do teclado.",
+				);
+			}
 		}
 	}
 
@@ -237,12 +284,16 @@ export function VoiceCommandDialog({
 		const cleanTitle = title.trim();
 		if (!cleanTitle) return;
 
+		const safeDuration =
+			Number.isFinite(durationMinutes) && durationMinutes >= 5
+				? Math.min(durationMinutes, 720)
+				: 30;
 		const startsIso =
 			intent === "agenda" ? fromLocalDatetimeInput(startsAtLocal) : null;
 		const endsIso =
-			startsIso && durationMinutes > 0
+			startsIso && safeDuration > 0
 				? new Date(
-						new Date(startsIso).getTime() + durationMinutes * 60_000,
+						new Date(startsIso).getTime() + safeDuration * 60_000,
 					).toISOString()
 				: null;
 		const dueIso =
@@ -257,7 +308,7 @@ export function VoiceCommandDialog({
 				starts_at: startsIso,
 				ends_at: endsIso,
 				due_at: dueIso,
-				duration_minutes: durationMinutes,
+				duration_minutes: safeDuration,
 				agenda_kind: agendaKind,
 				agenda_priority: agendaPriority,
 				agenda_scope: isFinanceiro ? "PERSONAL" : agendaScope,
@@ -276,12 +327,16 @@ export function VoiceCommandDialog({
 		if (!createdResult) return;
 		onClose();
 		if (createdResult.intent === "agenda") {
+			const parsedStart = new Date(createdResult.event.starts_at);
+			const targetDate = Number.isNaN(parsedStart.getTime())
+				? dayKey(new Date().toISOString())
+				: dayKey(createdResult.event.starts_at);
 			if (createdResult.event.scope === "PERSONAL") {
 				void navigate({
 					to: "/agenda-pessoal",
 					search: {
 						view: "semana",
-						date: dayKey(createdResult.event.starts_at),
+						date: targetDate,
 					},
 				});
 			} else {
@@ -289,7 +344,7 @@ export function VoiceCommandDialog({
 					to: "/agenda",
 					search: {
 						view: "semana",
-						date: dayKey(createdResult.event.starts_at),
+						date: targetDate,
 					},
 				});
 			}
@@ -674,11 +729,7 @@ export function VoiceCommandDialog({
 							<Button
 								type="button"
 								variant="secondary"
-								onClick={() => {
-									setCreatedResult(null);
-									setParsed(null);
-									setTranscript("");
-								}}
+								onClick={() => resetCommandState(mode)}
 							>
 								Novo comando
 							</Button>

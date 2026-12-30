@@ -123,4 +123,40 @@ describe("speech", () => {
 		session?.stop();
 		expect(onEnd).toHaveBeenCalledTimes(1);
 	});
+
+	it("aborta a primeira sessão ao criar uma segunda e ignora onEnd tardio após abort", () => {
+		const instances: FakeSpeechRecognition[] = [];
+		(window as { SpeechRecognition?: unknown }).SpeechRecognition =
+			class extends FakeSpeechRecognition {
+				constructor() {
+					super();
+					instances.push(this);
+				}
+			};
+
+		const onEnd1 = vi.fn();
+		const onEnd2 = vi.fn();
+
+		const session1 = createSpeechSession({
+			onEnd: onEnd1,
+			onTranscript: vi.fn(),
+			onError: vi.fn(),
+		});
+		session1?.start();
+
+		const session2 = createSpeechSession({
+			onEnd: onEnd2,
+			onTranscript: vi.fn(),
+			onError: vi.fn(),
+		});
+		expect(instances[0].abort).toHaveBeenCalledTimes(1);
+		// Um `onend` tardio vindo da 1ª sessão não deve acionar callback.
+		instances[0].onend?.();
+		expect(onEnd1).not.toHaveBeenCalled();
+
+		session2?.start();
+		session2?.abort();
+		session2?.abort();
+		expect(onEnd2).not.toHaveBeenCalled();
+	});
 });

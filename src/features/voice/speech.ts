@@ -94,6 +94,15 @@ export function translateSpeechError(code: string): string {
 	}
 }
 
+let activeSessionAbort: (() => void) | null = null;
+
+/** Encerra e limpa qualquer sessão de reconhecimento de voz ainda ativa no módulo. */
+export function abortActiveSpeechSession(): void {
+	const abortFn = activeSessionAbort;
+	activeSessionAbort = null;
+	abortFn?.();
+}
+
 /** Cria uma sessão controlada de reconhecimento de voz em `pt-BR`. */
 export function createSpeechSession(
 	callbacks: SpeechSessionCallbacks,
@@ -101,26 +110,71 @@ export function createSpeechSession(
 	const Constructor = getSpeechConstructor();
 	if (!Constructor) return null;
 
+	// Garante instância única: impede vazamento e colisão entre 1º e 2º comando.
+	abortActiveSpeechSession();
+
 	const recognition = new Constructor();
 	recognition.lang = "pt-BR";
 	recognition.continuous = false;
 	recognition.interimResults = true;
 	recognition.maxAlternatives = 1;
 
+	let disposed = false;
+	let aborted = false;
+	let ended = false;
+	let started = false;
+
+	const cleanup = () => {
+		if (disposed) return;
+		disposed = true;
+		recognition.onstart = null;
+		recognition.onend = null;
+		recognition.onerror = null;
+		recognition.onresult = null;
+		if (activeSessionAbort === abort) {
+			activeSessionAbort = null;
+		}
+	};
+
+	const abort = () => {
+		if (aborted && disposed) return;
+		aborted = true;
+		// Limpa listeners ANTES de chamar recognition.abort(): no Chrome/Android
+		// um `onend` tardio após abort não pode disparar interpretação antiga.
+		cleanup();
+		try {
+			recognition.abort();
+		} catch {
+			// Ignora InvalidStateError caso a sessão já tenha sido encerrada.
+		}
+	};
+
 	recognition.onstart = () => {
+		if (disposed || aborted) return;
+		started = true;
 		callbacks.onStart?.();
 	};
 
 	recognition.onend = () => {
+		if (disposed || aborted || ended) return;
+		ended = true;
+		cleanup();
 		callbacks.onEnd?.();
 	};
 
 	recognition.onerror = (event) => {
+		if (disposed || aborted) return;
 		const code = event.error || "unknown";
+		if (code === "aborted") {
+			aborted = true;
+			cleanup();
+			return;
+		}
 		callbacks.onError(translateSpeechError(code), code);
 	};
 
 	recognition.onresult = (event) => {
+		if (disposed || aborted) return;
 		let finalText = "";
 		let interimText = "";
 
@@ -142,9 +196,35 @@ export function createSpeechSession(
 		}
 	};
 
+	activeSessionAbort = abort;
+
 	return {
-		start: () => recognition.start(),
-		stop: () => recognition.stop(),
-		abort: () => recognition.abort(),
+		start: () => {
+			if (disposed || aborted) return;
+			if (activeSessionAbort && activeSessionAbort !== abort) {
+				abortActiveSpeechSession();
+				activeSessionAbort = abort;
+			}
+			try {
+				recognition.start();
+			} catch (error) {
+				cleanup();
+				callbacks.onError(translateSpeechError("unknown"), "start-failed");
+				throw error;
+			}
+		},
+		stop: () => {
+			if (disposed || aborted || ended) return;
+			if (!started) {
+				abort();
+				return;
+			}
+			try {
+				recognition.stop();
+			} catch {
+				cleanup();
+			}
+		},
+		abort,
 	};
 }

@@ -7,6 +7,7 @@ import {
 	within,
 } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { CompletionCelebrationHost } from "#/components/ui/CompletionCelebration";
 import { ToastProvider } from "#/components/ui/Toast";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import { AgendaEventExtras } from "#/features/agenda/AgendaEventExtras";
@@ -471,5 +472,53 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 		expect(
 			api.calls.filter((call) => call.path === "/agenda/people"),
 		).toHaveLength(1);
+	});
+
+	it("dispara celebração ao marcar subtarefa da agenda como concluída e não dispara ao desmarcar", async () => {
+		installApiMock({
+			"GET /agenda/:id/details": () =>
+				envelope({
+					subtasks: [
+						{
+							id: "sub-cel-1",
+							title: "Confirmar sala",
+							completed: false,
+							position: 0,
+							created_at: "2026-12-10T10:00:00.000Z",
+						},
+					],
+					comments: [],
+					attachments: [],
+				}),
+			"PATCH /agenda/:id/subtasks/:subtaskId": ({ body }) =>
+				envelope({
+					id: "sub-cel-1",
+					title: "Confirmar sala",
+					completed: Boolean((body as { completed?: boolean }).completed),
+					position: 0,
+					created_at: "2026-12-10T10:00:00.000Z",
+				}),
+		});
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<CompletionCelebrationHost />
+				<AgendaEventExtras event={EVENTO_FUTURO} open />
+			</QueryClientProvider>,
+		);
+
+		const checkbox = await screen.findByRole("checkbox", {
+			name: "Confirmar sala",
+		});
+		fireEvent.click(checkbox);
+
+		expect(
+			await screen.findByTestId("completion-celebration"),
+		).toBeInTheDocument();
+
+		// Desmarcar não cria uma segunda animação.
+		fireEvent.click(checkbox);
+		await waitFor(() => expect(checkbox).not.toBeChecked());
+		expect(screen.getAllByTestId("completion-celebration")).toHaveLength(1);
 	});
 });

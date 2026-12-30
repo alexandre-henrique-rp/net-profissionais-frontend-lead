@@ -69,6 +69,19 @@ export function TaskLabelPicker({
 	const [editandoId, setEditandoId] = useState<string | null>(null);
 	const [editNome, setEditNome] = useState("");
 	const [editCor, setEditCor] = useState<string>(PALETA_MARCADORES[0].hex);
+	const editNomeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const ultimoNomeSalvoRef = useRef("");
+	const editCorRef = useRef<string>(PALETA_MARCADORES[0].hex);
+	const editNomeRef = useRef("");
+
+	editNomeRef.current = editNome;
+	editCorRef.current = editCor;
+
+	useEffect(() => {
+		return () => {
+			if (editNomeTimerRef.current) clearTimeout(editNomeTimerRef.current);
+		};
+	}, []);
 
 	useEffect(() => {
 		setRecentIds(lerMarcadoresRecentes(userId, pageId));
@@ -178,27 +191,76 @@ export function TaskLabelPicker({
 	}
 
 	function iniciarEdicao(etiqueta: TaskLabelItem) {
+		if (editNomeTimerRef.current) {
+			clearTimeout(editNomeTimerRef.current);
+			editNomeTimerRef.current = null;
+		}
 		setCriandoNovo(false);
 		setEditandoId(etiqueta.id);
 		setEditNome(etiqueta.name);
+		editNomeRef.current = etiqueta.name;
+		ultimoNomeSalvoRef.current = etiqueta.name;
 		setEditCor(etiqueta.color_hex);
+		editCorRef.current = etiqueta.color_hex;
 	}
 
-	function submeterEdicao(event: FormEvent<HTMLFormElement>, id: string) {
+	function flushEdicaoNome(etiqueta: TaskLabelItem) {
+		if (editNomeTimerRef.current) {
+			clearTimeout(editNomeTimerRef.current);
+			editNomeTimerRef.current = null;
+		}
+		const limpo = editNomeRef.current.trim();
+		if (limpo === "" || limpo === ultimoNomeSalvoRef.current) return;
+		ultimoNomeSalvoRef.current = limpo;
+		onUpdate({ id: etiqueta.id, name: limpo, color_hex: editCorRef.current });
+	}
+
+	function agendarEdicaoNome(etiqueta: TaskLabelItem, valor: string) {
+		setEditNome(valor);
+		editNomeRef.current = valor;
+		if (editNomeTimerRef.current) clearTimeout(editNomeTimerRef.current);
+		const limpo = valor.trim();
+		if (limpo === "" || limpo === ultimoNomeSalvoRef.current) {
+			editNomeTimerRef.current = null;
+			return;
+		}
+		editNomeTimerRef.current = setTimeout(() => {
+			editNomeTimerRef.current = null;
+			const atual = editNomeRef.current.trim();
+			if (atual !== "" && atual !== ultimoNomeSalvoRef.current) {
+				ultimoNomeSalvoRef.current = atual;
+				onUpdate({
+					id: etiqueta.id,
+					name: atual,
+					color_hex: editCorRef.current,
+				});
+			}
+		}, 500);
+	}
+
+	function trocarCorEdicao(etiqueta: TaskLabelItem, hex: string) {
+		setEditCor(hex);
+		editCorRef.current = hex;
+		if (editNomeTimerRef.current) {
+			clearTimeout(editNomeTimerRef.current);
+			editNomeTimerRef.current = null;
+		}
+		const nomeAtual = editNomeRef.current.trim() || etiqueta.name;
+		ultimoNomeSalvoRef.current = nomeAtual;
+		onUpdate({ id: etiqueta.id, name: nomeAtual, color_hex: hex });
+	}
+
+	function concluirEdicao(etiqueta: TaskLabelItem) {
+		flushEdicaoNome(etiqueta);
+		setEditandoId(null);
+	}
+
+	function submeterEdicao(
+		event: FormEvent<HTMLFormElement>,
+		etiqueta: TaskLabelItem,
+	) {
 		event.preventDefault();
-
-		const limpo = editNome.trim();
-
-		if (limpo === "") return;
-
-		onUpdate(
-			{ id, name: limpo, color_hex: editCor },
-			{
-				onSuccess: () => {
-					setEditandoId(null);
-				},
-			},
-		);
+		concluirEdicao(etiqueta);
 	}
 
 	return (
@@ -379,15 +441,16 @@ export function TaskLabelPicker({
 												>
 													<form
 														onSubmit={(event) =>
-															submeterEdicao(event, etiqueta.id)
+															submeterEdicao(event, etiqueta)
 														}
 														className="flex flex-col gap-2"
 													>
 														<TextInput
 															value={editNome}
 															onChange={(event) =>
-																setEditNome(event.target.value)
+																agendarEdicaoNome(etiqueta, event.target.value)
 															}
+															onBlur={() => flushEdicaoNome(etiqueta)}
 															aria-label="Editar nome do marcador"
 															placeholder="Nome do marcador"
 															maxLength={40}
@@ -399,7 +462,9 @@ export function TaskLabelPicker({
 																	type="button"
 																	aria-label={`Cor ${cor.nome}`}
 																	aria-pressed={editCor === cor.hex}
-																	onClick={() => setEditCor(cor.hex)}
+																	onClick={() =>
+																		trocarCorEdicao(etiqueta, cor.hex)
+																	}
 																	className={`size-5 rounded-full transition-transform ${
 																		editCor === cor.hex
 																			? "scale-110 ring-2 ring-ink-strong ring-offset-1 ring-offset-canvas"
@@ -422,22 +487,15 @@ export function TaskLabelPicker({
 															>
 																Excluir
 															</button>
-															<div className="flex items-center gap-1.5">
-																<Button
-																	size="sm"
-																	variant="outline"
-																	onClick={() => setEditandoId(null)}
-																>
-																	Cancelar
-																</Button>
-																<Button
-																	type="submit"
-																	size="sm"
-																	disabled={updating || editNome.trim() === ""}
-																>
-																	Salvar
-																</Button>
-															</div>
+															<Button
+																type="button"
+																size="sm"
+																variant="outline"
+																disabled={updating}
+																onClick={() => concluirEdicao(etiqueta)}
+															>
+																Concluir
+															</Button>
 														</div>
 													</form>
 												</li>
