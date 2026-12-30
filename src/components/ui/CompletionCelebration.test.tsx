@@ -27,8 +27,15 @@ describe("CompletionCelebrationHost", () => {
 		expect(overlay).toBeInTheDocument();
 		expect(overlay).toHaveAttribute("aria-hidden", "true");
 		expect(overlay).toHaveClass("pointer-events-none");
-		expect(screen.getByTestId("high-five-hand-left")).toBeInTheDocument();
-		expect(screen.getByTestId("high-five-hand-right")).toBeInTheDocument();
+		expect(screen.getByTestId("high-five-backdrop")).toBeInTheDocument();
+		expect(screen.getByTestId("high-five-hand-left")).toHaveAttribute(
+			"src",
+			"/celebration/hand-left.webp",
+		);
+		expect(screen.getByTestId("high-five-hand-right")).toHaveAttribute(
+			"src",
+			"/celebration/hand-right.webp",
+		);
 		expect(screen.getByTestId("high-five-badge")).toBeInTheDocument();
 
 		act(() => {
