@@ -136,12 +136,129 @@ function buildFiltersPayload(
 	raw: CnpjCaptureFiltersInput,
 ): CnpjCaptureFiltersInput {
 	const cleaned: CnpjCaptureFiltersInput = {};
+	const target = cleaned as Record<string, string | number | boolean>;
 	for (const [key, value] of Object.entries(raw)) {
-		if (typeof value === "string" && value.trim().length > 0) {
-			cleaned[key as keyof CnpjCaptureFiltersInput] = value.trim();
+		if (typeof value === "string") {
+			const trimmed = value.trim();
+			if (trimmed.length > 0) target[key] = trimmed;
+		} else if (typeof value === "number" && Number.isFinite(value)) {
+			target[key] = value;
+		} else if (value === true) {
+			target[key] = true;
 		}
 	}
 	return cleaned;
+}
+
+function ToggleSwitch({
+	id,
+	label,
+	checked,
+	onToggle,
+}: {
+	id: string;
+	label: string;
+	checked: boolean;
+	onToggle: (next: boolean) => void;
+}) {
+	return (
+		<div className="flex items-center gap-2.5">
+			<button
+				id={id}
+				type="button"
+				role="switch"
+				aria-checked={checked}
+				onClick={() => onToggle(!checked)}
+				className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
+					checked
+						? "border-primary-500 bg-primary-500"
+						: "border-line-strong bg-canvas"
+				}`}
+			>
+				<span
+					className={`inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform ${
+						checked ? "translate-x-4" : "translate-x-0.5"
+					}`}
+				/>
+			</button>
+			<label
+				htmlFor={id}
+				className="cursor-pointer select-none text-xs font-semibold text-ink-strong"
+			>
+				{label}
+			</label>
+		</div>
+	);
+}
+
+function TagListField({
+	label,
+	ariaLabel,
+	placeholder,
+	hint,
+	value,
+	items,
+	maxLength,
+	inputMode,
+	onValueChange,
+	onAdd,
+	onRemove,
+}: {
+	label: string;
+	ariaLabel: string;
+	placeholder: string;
+	hint: string;
+	value: string;
+	items: string[];
+	maxLength?: number;
+	inputMode?: "text" | "numeric";
+	onValueChange: (next: string) => void;
+	onAdd: (raw: string) => void;
+	onRemove: (item: string) => void;
+}) {
+	function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+		if (event.key === "Enter") {
+			event.preventDefault();
+			onAdd(value);
+		}
+	}
+
+	return (
+		<div className="flex flex-col gap-1">
+			<Field label={label}>
+				<TextInput
+					aria-label={ariaLabel}
+					placeholder={placeholder}
+					value={value}
+					maxLength={maxLength}
+					inputMode={inputMode}
+					onChange={(e) => onValueChange(e.target.value)}
+					onKeyDown={handleKeyDown}
+				/>
+			</Field>
+			<p className="text-[11px] text-ink-muted">{hint}</p>
+			{items.length > 0 ? (
+				<div className="mt-0.5 flex flex-wrap gap-1.5">
+					{items.map((item) => (
+						<span
+							key={item}
+							className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
+						>
+							{item}
+							<button
+								type="button"
+								aria-label={`Remover ${label.toLowerCase()} ${item}`}
+								onClick={() => onRemove(item)}
+								className="ml-0.5 font-bold hover:text-brand-600"
+							>
+								×
+							</button>
+						</span>
+					))}
+				</div>
+			) : null}
+		</div>
+	);
 }
 
 function CandidateCard({
@@ -205,6 +322,11 @@ function CandidateCard({
 							}
 						>
 							{item.situacaoCadastral}
+						</Badge>
+					) : null}
+					{item.establishmentType ? (
+						<Badge tone="neutral">
+							{item.establishmentType === "MATRIZ" ? "Matriz" : "Filial"}
 						</Badge>
 					) : null}
 					{item.cached304 ? <Badge tone="info">Cache 304</Badge> : null}
@@ -298,11 +420,31 @@ export function CnpjCapturePage() {
 		atividade_secundaria_id: "",
 		atividade_id: "",
 		cep: "",
+		bairro: "",
+		ddd: "",
 		cidade_id: "",
 		natureza_juridica_id: "",
+		somente_mei: false,
+		excluir_mei: false,
+		somente_simples: false,
+		excluir_simples: false,
+		somente_matriz: false,
+		somente_filial: false,
+		com_telefone: false,
+		somente_fixo: false,
+		somente_celular: false,
+		com_email: false,
 	});
 	const [termInput, setTermInput] = useState("");
 	const [selectedTerms, setSelectedTerms] = useState<string[]>([]);
+	const [bairroInput, setBairroInput] = useState("");
+	const [selectedBairros, setSelectedBairros] = useState<string[]>([]);
+	const [cepInput, setCepInput] = useState("");
+	const [selectedCeps, setSelectedCeps] = useState<string[]>([]);
+	const [dddInput, setDddInput] = useState("");
+	const [selectedDdds, setSelectedDdds] = useState<string[]>([]);
+	const [capitalMinInput, setCapitalMinInput] = useState("");
+	const [capitalMaxInput, setCapitalMaxInput] = useState("");
 	const [selectedLegalNature, setSelectedLegalNature] =
 		useState<CnpjLegalNatureOption | null>(null);
 	const [selectedPrimaryCnaes, setSelectedPrimaryCnaes] = useState<
@@ -460,11 +602,105 @@ export function CnpjCapturePage() {
 		});
 	}
 
-	function handleTermKeyDown(event: KeyboardEvent<HTMLInputElement>) {
-		if (event.key === "Enter") {
-			event.preventDefault();
-			addTerm(termInput);
+	function addBairro(rawBairro: string) {
+		const cleaned = rawBairro.trim().toUpperCase();
+		if (!cleaned) return;
+		setErrorMsg("");
+		setSelectedBairros((prev) => {
+			if (prev.includes(cleaned)) return prev;
+			const next = [...prev, cleaned];
+			setFilters((f) => ({ ...f, bairro: next.join(",") }));
+			return next;
+		});
+		setBairroInput("");
+	}
+
+	function removeBairro(bairroToRemove: string) {
+		setSelectedBairros((prev) => {
+			const next = prev.filter((b) => b !== bairroToRemove);
+			setFilters((f) => ({ ...f, bairro: next.join(",") }));
+			return next;
+		});
+	}
+
+	function addCep(rawCep: string) {
+		const digits = onlyDigits(rawCep);
+		if (!digits) return;
+		if (digits.length < 7 || digits.length > 8) {
+			setErrorMsg("Informe um CEP válido com 7 ou 8 dígitos.");
+			return;
 		}
+		setErrorMsg("");
+		setSelectedCeps((prev) => {
+			if (prev.includes(digits) || prev.length >= 10) return prev;
+			const next = [...prev, digits];
+			setFilters((f) => ({ ...f, cep: next.join(",") }));
+			return next;
+		});
+		setCepInput("");
+	}
+
+	function removeCep(cepToRemove: string) {
+		setSelectedCeps((prev) => {
+			const next = prev.filter((c) => c !== cepToRemove);
+			setFilters((f) => ({ ...f, cep: next.join(",") }));
+			return next;
+		});
+	}
+
+	function addDdd(rawDdd: string) {
+		const digits = onlyDigits(rawDdd);
+		if (!digits) return;
+		if (digits.length !== 2) {
+			setErrorMsg("Informe um DDD válido com 2 dígitos.");
+			return;
+		}
+		setErrorMsg("");
+		setSelectedDdds((prev) => {
+			if (prev.includes(digits) || prev.length >= 20) return prev;
+			const next = [...prev, digits];
+			setFilters((f) => ({ ...f, ddd: next.join(",") }));
+			return next;
+		});
+		setDddInput("");
+	}
+
+	function removeDdd(dddToRemove: string) {
+		setSelectedDdds((prev) => {
+			const next = prev.filter((d) => d !== dddToRemove);
+			setFilters((f) => ({ ...f, ddd: next.join(",") }));
+			return next;
+		});
+	}
+
+	function setToggle(
+		key:
+			| "somente_mei"
+			| "excluir_mei"
+			| "somente_simples"
+			| "excluir_simples"
+			| "somente_matriz"
+			| "somente_filial"
+			| "com_telefone"
+			| "somente_fixo"
+			| "somente_celular"
+			| "com_email",
+		value: boolean,
+		exclusiveKey?:
+			| "somente_mei"
+			| "excluir_mei"
+			| "somente_simples"
+			| "excluir_simples"
+			| "somente_matriz"
+			| "somente_filial"
+			| "somente_fixo"
+			| "somente_celular",
+	) {
+		setFilters((prev) => ({
+			...prev,
+			[key]: value,
+			...(value && exclusiveKey ? { [exclusiveKey]: false } : {}),
+		}));
 	}
 
 	function handleLegalNatureChange(next: CnpjLegalNatureOption | null) {
@@ -484,9 +720,44 @@ export function CnpjCapturePage() {
 		) {
 			mergedTerms.push(pendingTerm);
 		}
+
+		const pendingBairro = bairroInput.trim().toUpperCase();
+		const mergedBairros = [...selectedBairros];
+		if (pendingBairro.length > 0 && !mergedBairros.includes(pendingBairro)) {
+			mergedBairros.push(pendingBairro);
+		}
+
+		const pendingCep = onlyDigits(cepInput);
+		const mergedCeps = [...selectedCeps];
+		if (pendingCep.length > 0 && !mergedCeps.includes(pendingCep)) {
+			mergedCeps.push(pendingCep);
+		}
+
+		const pendingDdd = onlyDigits(dddInput);
+		const mergedDdds = [...selectedDdds];
+		if (pendingDdd.length > 0 && !mergedDdds.includes(pendingDdd)) {
+			mergedDdds.push(pendingDdd);
+		}
+
+		const minParsed =
+			capitalMinInput.trim().length > 0 ? Number(capitalMinInput) : undefined;
+		const maxParsed =
+			capitalMaxInput.trim().length > 0 ? Number(capitalMaxInput) : undefined;
+
 		return buildFiltersPayload({
 			...filters,
 			termo: mergedTerms.join(","),
+			bairro: mergedBairros.join(","),
+			cep: mergedCeps.join(","),
+			ddd: mergedDdds.join(","),
+			capital_social_min:
+				minParsed !== undefined && Number.isFinite(minParsed)
+					? minParsed
+					: undefined,
+			capital_social_max:
+				maxParsed !== undefined && Number.isFinite(maxParsed)
+					? maxParsed
+					: undefined,
 		});
 	}
 
@@ -501,11 +772,31 @@ export function CnpjCapturePage() {
 			atividade_secundaria_id: "",
 			atividade_id: "",
 			cep: "",
+			bairro: "",
+			ddd: "",
 			cidade_id: "",
 			natureza_juridica_id: "",
+			somente_mei: false,
+			excluir_mei: false,
+			somente_simples: false,
+			excluir_simples: false,
+			somente_matriz: false,
+			somente_filial: false,
+			com_telefone: false,
+			somente_fixo: false,
+			somente_celular: false,
+			com_email: false,
 		});
 		setTermInput("");
 		setSelectedTerms([]);
+		setBairroInput("");
+		setSelectedBairros([]);
+		setCepInput("");
+		setSelectedCeps([]);
+		setDddInput("");
+		setSelectedDdds([]);
+		setCapitalMinInput("");
+		setCapitalMaxInput("");
 		setSelectedLegalNature(null);
 		setSelectedPrimaryCnaes([]);
 		setSelectedSecondaryCnaes([]);
@@ -824,7 +1115,12 @@ export function CnpjCapturePage() {
 												placeholder="Digite o termo e pressione Enter"
 												value={termInput}
 												onChange={(e) => setTermInput(e.target.value)}
-												onKeyDown={handleTermKeyDown}
+												onKeyDown={(e) => {
+													if (e.key === "Enter") {
+														e.preventDefault();
+														addTerm(termInput);
+													}
+												}}
 											/>
 										</Field>
 										<p className="text-[11px] text-ink-muted">
@@ -886,7 +1182,7 @@ export function CnpjCapturePage() {
 								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
 									Localização e situação
 								</h2>
-								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
 									<Field label="Situação Cadastral">
 										<select
 											aria-label="Situação cadastral"
@@ -917,106 +1213,125 @@ export function CnpjCapturePage() {
 											))}
 										</select>
 									</Field>
-									<Field label="CEP">
-										<TextInput
-											placeholder="Somente 8 dígitos"
-											value={filters.cep ?? ""}
-											onChange={(e) => updateFilter("cep", e.target.value)}
-										/>
-									</Field>
-									<Field label="Por página">
-										<select
-											aria-label="Resultados por página"
-											value={limite}
-											onChange={(e) => setLimite(Number(e.target.value))}
-											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-										>
-											{LIMIT_OPTIONS.map((val) => (
-												<option key={val} value={val}>
-													{val} empresas
-												</option>
-											))}
-										</select>
-									</Field>
+									<div className="flex flex-col gap-1">
+										<Field label="Município">
+											<select
+												aria-label="Cidade"
+												value=""
+												disabled={
+													!apiEnabled ||
+													citiesQuery.isLoading ||
+													selectedCities.length >= 50
+												}
+												onChange={(e) => {
+													const cityId = e.target.value;
+													if (!cityId) return;
+													const city = cityOptions.find((c) => c.id === cityId);
+													if (city) addCity(city);
+												}}
+												className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+											>
+												{citiesQuery.isLoading ? (
+													<option value="">Carregando cidades…</option>
+												) : (
+													<option value="">
+														{filters.estado_id
+															? `Selecione uma cidade de ${filters.estado_id}`
+															: "Selecione uma cidade (todas do Brasil)"}
+													</option>
+												)}
+												{cityOptions.map((city) => (
+													<option
+														key={city.id}
+														value={city.id}
+														disabled={selectedCities.some(
+															(c) => c.id === city.id,
+														)}
+													>
+														{city.nome} ({city.id})
+													</option>
+												))}
+											</select>
+										</Field>
+										{citiesQuery.isError ? (
+											<p className="text-[11px] font-semibold text-brand-600">
+												Não foi possível carregar a lista de cidades da API.
+											</p>
+										) : !citiesQuery.isLoading && cityOptions.length > 0 ? (
+											<p className="text-[11px] text-ink-muted">
+												{NUMBER_FMT.format(cityOptions.length)} cidades
+												disponíveis
+											</p>
+										) : null}
+									</div>
 								</div>
 
-								<div className="flex flex-col gap-1">
-									<Field label="Município (até 50, catálogo sem cota)">
-										<select
-											aria-label="Cidade"
-											value=""
-											disabled={
-												!apiEnabled ||
-												citiesQuery.isLoading ||
-												selectedCities.length >= 50
-											}
-											onChange={(e) => {
-												const cityId = e.target.value;
-												if (!cityId) return;
-												const city = cityOptions.find((c) => c.id === cityId);
-												if (city) addCity(city);
-											}}
-											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-										>
-											{citiesQuery.isLoading ? (
-												<option value="">Carregando cidades…</option>
-											) : (
-												<option value="">
-													{filters.estado_id
-														? `Selecione uma cidade de ${filters.estado_id}`
-														: "Selecione uma cidade (todas do Brasil)"}
-												</option>
-											)}
-											{cityOptions.map((city) => (
-												<option
-													key={city.id}
-													value={city.id}
-													disabled={selectedCities.some(
-														(c) => c.id === city.id,
-													)}
+								{selectedCities.length > 0 ? (
+									<div className="flex flex-wrap gap-1.5">
+										{selectedCities.map((city) => (
+											<span
+												key={city.id}
+												className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
+											>
+												{city.nome} ({city.id})
+												<button
+													type="button"
+													aria-label={`Remover cidade ${city.nome}`}
+													onClick={() => removeCity(city.id)}
+													className="ml-0.5 font-bold hover:text-brand-600"
 												>
-													{city.nome} ({city.id})
-												</option>
-											))}
-										</select>
-									</Field>
-									{citiesQuery.isError ? (
-										<p className="text-[11px] font-semibold text-brand-600">
-											Não foi possível carregar a lista de cidades da API.
-										</p>
-									) : !citiesQuery.isLoading && cityOptions.length > 0 ? (
-										<p className="text-[11px] text-ink-muted">
-											{NUMBER_FMT.format(cityOptions.length)} cidades
-											disponíveis
-										</p>
-									) : null}
-									{selectedCities.length > 0 ? (
-										<div className="mt-1 flex flex-wrap gap-1.5">
-											{selectedCities.map((city) => (
-												<span
-													key={city.id}
-													className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
-												>
-													{city.nome} ({city.id})
-													<button
-														type="button"
-														aria-label={`Remover cidade ${city.nome}`}
-														onClick={() => removeCity(city.id)}
-														className="ml-0.5 font-bold hover:text-brand-600"
-													>
-														×
-													</button>
-												</span>
-											))}
-										</div>
-									) : null}
+													×
+												</button>
+											</span>
+										))}
+									</div>
+								) : null}
+
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+									<TagListField
+										label="Bairro"
+										ariaLabel="Bairro"
+										placeholder="Digite o nome do bairro"
+										hint="Pressione Enter para adicionar."
+										value={bairroInput}
+										items={selectedBairros}
+										onValueChange={setBairroInput}
+										onAdd={addBairro}
+										onRemove={removeBairro}
+									/>
+									<TagListField
+										label="CEP"
+										ariaLabel="CEP"
+										placeholder="Somente 8 dígitos"
+										hint="Pressione Enter para adicionar."
+										value={cepInput}
+										items={selectedCeps}
+										maxLength={9}
+										inputMode="numeric"
+										onValueChange={setCepInput}
+										onAdd={addCep}
+										onRemove={removeCep}
+									/>
+									<TagListField
+										label="DDD"
+										ariaLabel="DDD"
+										placeholder="2 dígitos"
+										hint="Pressione Enter para adicionar."
+										value={dddInput}
+										items={selectedDdds}
+										maxLength={2}
+										inputMode="numeric"
+										onValueChange={setDddInput}
+										onAdd={addDdd}
+										onRemove={removeDdd}
+									/>
 								</div>
 							</section>
 
-							{/* Seção 3: Data de abertura */}
+							{/* Seção 3: Data de abertura e capital social */}
 							<section className="flex flex-col gap-3 border-t border-line pt-4">
 								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
-									Data de abertura
+									Data de abertura e capital social
 								</h2>
 								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
 									<Field label="Data de abertura — a partir de">
@@ -1040,6 +1355,119 @@ export function CnpjCapturePage() {
 											}
 										/>
 									</Field>
+									<Field label="Capital social mínimo (R$)">
+										<TextInput
+											aria-label="Capital social mínimo (R$)"
+											type="number"
+											min={0}
+											step="0.01"
+											placeholder="A partir de"
+											value={capitalMinInput}
+											onChange={(e) => setCapitalMinInput(e.target.value)}
+										/>
+									</Field>
+									<Field label="Capital social máximo (R$)">
+										<TextInput
+											aria-label="Capital social máximo (R$)"
+											type="number"
+											min={0}
+											step="0.01"
+											placeholder="Até"
+											value={capitalMaxInput}
+											onChange={(e) => setCapitalMaxInput(e.target.value)}
+										/>
+									</Field>
+								</div>
+							</section>
+
+							{/* Seção 4: Filtros adicionais */}
+							<section className="flex flex-col gap-3 border-t border-line pt-4">
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
+										Filtros adicionais
+									</h2>
+									<span className="text-[11px] text-ink-muted">
+										Aplicados após a busca na API sobre os dados completos de
+										cada empresa.
+									</span>
+								</div>
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+									<ToggleSwitch
+										id="cnpj-filter-somente-mei"
+										label="Somente MEI"
+										checked={Boolean(filters.somente_mei)}
+										onToggle={(next) =>
+											setToggle("somente_mei", next, "excluir_mei")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-excluir-mei"
+										label="Excluir MEI"
+										checked={Boolean(filters.excluir_mei)}
+										onToggle={(next) =>
+											setToggle("excluir_mei", next, "somente_mei")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-somente-simples"
+										label="Somente Simples Nacional"
+										checked={Boolean(filters.somente_simples)}
+										onToggle={(next) =>
+											setToggle("somente_simples", next, "excluir_simples")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-excluir-simples"
+										label="Excluir Simples Nacional"
+										checked={Boolean(filters.excluir_simples)}
+										onToggle={(next) =>
+											setToggle("excluir_simples", next, "somente_simples")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-somente-matriz"
+										label="Somente matriz"
+										checked={Boolean(filters.somente_matriz)}
+										onToggle={(next) =>
+											setToggle("somente_matriz", next, "somente_filial")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-somente-filial"
+										label="Somente filial"
+										checked={Boolean(filters.somente_filial)}
+										onToggle={(next) =>
+											setToggle("somente_filial", next, "somente_matriz")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-com-telefone"
+										label="Com contato de telefone"
+										checked={Boolean(filters.com_telefone)}
+										onToggle={(next) => setToggle("com_telefone", next)}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-somente-fixo"
+										label="Somente telefone fixo"
+										checked={Boolean(filters.somente_fixo)}
+										onToggle={(next) =>
+											setToggle("somente_fixo", next, "somente_celular")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-somente-celular"
+										label="Somente celular"
+										checked={Boolean(filters.somente_celular)}
+										onToggle={(next) =>
+											setToggle("somente_celular", next, "somente_fixo")
+										}
+									/>
+									<ToggleSwitch
+										id="cnpj-filter-com-email"
+										label="Com e-mail"
+										checked={Boolean(filters.com_email)}
+										onToggle={(next) => setToggle("com_email", next)}
+									/>
 								</div>
 							</section>
 
@@ -1058,6 +1486,20 @@ export function CnpjCapturePage() {
 
 							<div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
 								<div className="flex flex-wrap items-end gap-2">
+									<Field label="Por página">
+										<select
+											aria-label="Resultados por página"
+											value={limite}
+											onChange={(e) => setLimite(Number(e.target.value))}
+											className="h-10 rounded-md border border-line-strong bg-surface px-3 text-sm"
+										>
+											{LIMIT_OPTIONS.map((val) => (
+												<option key={val} value={val}>
+													{val} empresas
+												</option>
+											))}
+										</select>
+									</Field>
 									<Field label="Capturar em lote (qtd)">
 										<TextInput
 											type="number"

@@ -312,6 +312,47 @@ describe("CnpjCapturePage", () => {
 		).toBeInTheDocument();
 		expect(screen.getByTestId("multicity-cnae-warning")).toBeInTheDocument();
 
+		// Preenche bairro, CEP, DDD, capital social e toggles adicionais
+		const bairroInput = screen.getByLabelText("Bairro");
+		fireEvent.change(bairroInput, { target: { value: "centro" } });
+		fireEvent.keyDown(bairroInput, { key: "Enter" });
+		expect(
+			screen.getByRole("button", { name: "Remover bairro CENTRO" }),
+		).toBeInTheDocument();
+
+		const cepInput = screen.getByLabelText("CEP");
+		fireEvent.change(cepInput, { target: { value: "01001-000" } });
+		fireEvent.keyDown(cepInput, { key: "Enter" });
+		expect(
+			screen.getByRole("button", { name: "Remover cep 01001000" }),
+		).toBeInTheDocument();
+
+		const dddInput = screen.getByLabelText("DDD");
+		fireEvent.change(dddInput, { target: { value: "11" } });
+		fireEvent.keyDown(dddInput, { key: "Enter" });
+		expect(
+			screen.getByRole("button", { name: "Remover ddd 11" }),
+		).toBeInTheDocument();
+
+		fireEvent.change(screen.getByLabelText("Capital social mínimo (R$)"), {
+			target: { value: "50000" },
+		});
+		fireEvent.change(screen.getByLabelText("Capital social máximo (R$)"), {
+			target: { value: "500000" },
+		});
+
+		const excluirMei = screen.getByRole("switch", { name: "Excluir MEI" });
+		const somenteMei = screen.getByRole("switch", { name: "Somente MEI" });
+		fireEvent.click(excluirMei);
+		expect(excluirMei).toHaveAttribute("aria-checked", "true");
+		// Exclusividade mútua
+		fireEvent.click(somenteMei);
+		expect(somenteMei).toHaveAttribute("aria-checked", "true");
+		expect(excluirMei).toHaveAttribute("aria-checked", "false");
+
+		fireEvent.click(screen.getByRole("switch", { name: "Somente matriz" }));
+		fireEvent.click(screen.getByRole("switch", { name: "Com e-mail" }));
+
 		fireEvent.click(screen.getByRole("button", { name: "Buscar empresas" }));
 
 		expect(await screen.findByText("Empresa Já No Pool")).toBeInTheDocument();
@@ -324,6 +365,17 @@ describe("CnpjCapturePage", () => {
 					(call.body as { natureza_juridica_id?: string })
 						?.natureza_juridica_id === "2062" &&
 					(call.body as { cidade_id?: string })?.cidade_id === "7107,6001" &&
+					(call.body as { bairro?: string })?.bairro === "CENTRO" &&
+					(call.body as { cep?: string })?.cep === "01001000" &&
+					(call.body as { ddd?: string })?.ddd === "11" &&
+					(call.body as { capital_social_min?: number })?.capital_social_min ===
+						50000 &&
+					(call.body as { capital_social_max?: number })?.capital_social_max ===
+						500000 &&
+					(call.body as { somente_mei?: boolean })?.somente_mei === true &&
+					(call.body as { somente_matriz?: boolean })?.somente_matriz ===
+						true &&
+					(call.body as { com_email?: boolean })?.com_email === true &&
 					(call.body as { atividade_principal_id?: string })
 						?.atividade_principal_id === "6201501,6203100" &&
 					(call.body as { atividade_secundaria_id?: string })
@@ -495,6 +547,11 @@ describe("CnpjCapturePage", () => {
 		fireEvent.focus(primaryInput);
 		fireEvent.click(await screen.findByRole("option", { name: /6201501/ }));
 
+		const bairroInput = screen.getByLabelText("Bairro");
+		fireEvent.change(bairroInput, { target: { value: "centro" } });
+		fireEvent.keyDown(bairroInput, { key: "Enter" });
+		fireEvent.click(screen.getByRole("switch", { name: "Somente MEI" }));
+
 		expect(
 			screen.getByRole("button", { name: "Remover termo SOLAR" }),
 		).toBeInTheDocument();
@@ -507,6 +564,13 @@ describe("CnpjCapturePage", () => {
 		expect(
 			screen.getByRole("button", { name: "Remover CNAE 6201501" }),
 		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Remover bairro CENTRO" }),
+		).toBeInTheDocument();
+		expect(screen.getByRole("switch", { name: "Somente MEI" })).toHaveAttribute(
+			"aria-checked",
+			"true",
+		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
 
@@ -522,5 +586,12 @@ describe("CnpjCapturePage", () => {
 		expect(
 			screen.queryByRole("button", { name: "Remover CNAE 6201501" }),
 		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Remover bairro CENTRO" }),
+		).not.toBeInTheDocument();
+		expect(screen.getByRole("switch", { name: "Somente MEI" })).toHaveAttribute(
+			"aria-checked",
+			"false",
+		);
 	});
 });

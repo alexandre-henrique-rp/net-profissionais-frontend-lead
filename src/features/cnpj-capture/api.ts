@@ -35,6 +35,7 @@ export interface CnpjCaptureCandidate {
 	tradeName: string | null;
 	situacaoCadastral: string | null;
 	openingDate: string | null;
+	establishmentType?: "MATRIZ" | "FILIAL" | null;
 	primaryCnae: string | null;
 	cnaeDescription: string | null;
 	capitalSocial: number | null;
@@ -125,6 +126,20 @@ export interface CnpjCaptureFiltersInput {
 	estado_id?: string;
 	cidade_id?: string;
 	cep?: string;
+	bairro?: string;
+	ddd?: string;
+	capital_social_min?: number;
+	capital_social_max?: number;
+	somente_mei?: boolean;
+	excluir_mei?: boolean;
+	somente_simples?: boolean;
+	excluir_simples?: boolean;
+	somente_matriz?: boolean;
+	somente_filial?: boolean;
+	com_telefone?: boolean;
+	somente_fixo?: boolean;
+	somente_celular?: boolean;
+	com_email?: boolean;
 	situacao_cadastral?: string;
 	data_situacao_cadastral_de?: string;
 	data_situacao_cadastral_ate?: string;
