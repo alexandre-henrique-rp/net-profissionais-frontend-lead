@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, type KeyboardEvent, useMemo, useState } from "react";
 import { PageHeader } from "#/components/layout/PageHeader";
 import { Badge } from "#/components/ui/Badge";
 import { Button } from "#/components/ui/Button";
@@ -14,6 +14,7 @@ import {
 	type CnpjCaptureTemperature,
 	type CnpjCityOption,
 	type CnpjCnaeOption,
+	type CnpjLegalNatureOption,
 	hasHeavyMultiCityCnaeWarning,
 	useCnpjCaptureImport,
 	useCnpjCaptureImportBatch,
@@ -21,26 +22,21 @@ import {
 	useCnpjCaptureSearch,
 	useCnpjCaptureStatus,
 	useCnpjCities,
+	useCnpjSituations,
 	useCnpjStates,
 } from "./api";
 import { CnaeMultiSelect } from "./CnaeMultiSelect";
+import { LegalNatureSelect } from "./LegalNatureSelect";
 
 type CaptureTab = "search" | "single";
 
-const SITUACAO_OPTIONS = [
+const SITUACAO_FALLBACK_OPTIONS = [
 	{ value: "", label: "Todas" },
 	{ value: "01", label: "01 · Nula" },
 	{ value: "02", label: "02 · Ativa" },
 	{ value: "03", label: "03 · Suspensa" },
 	{ value: "04", label: "04 · Inapta" },
 	{ value: "08", label: "08 · Baixada" },
-];
-
-const PORTE_OPTIONS = [
-	{ value: "", label: "Todos" },
-	{ value: "01", label: "Microempresa (ME)" },
-	{ value: "03", label: "Pequeno Porte (EPP)" },
-	{ value: "05", label: "Demais" },
 ];
 
 const LIMIT_OPTIONS = [10, 20, 50, 100];
@@ -293,24 +289,22 @@ export function CnpjCapturePage() {
 
 	// Filtros da busca
 	const [filters, setFilters] = useState<CnpjCaptureFiltersInput>({
+		termo: "",
 		situacao_cadastral: "02",
 		data_inicio_atividade_de: "2020-01-01",
+		data_inicio_atividade_ate: "",
 		estado_id: "",
 		atividade_principal_id: "",
 		atividade_secundaria_id: "",
 		atividade_id: "",
-		porte_id: "",
-		razao_social: "",
-		nome_fantasia: "",
 		cep: "",
 		cidade_id: "",
 		natureza_juridica_id: "",
-		socio_nome: "",
-		socio_cpf_cnpj: "",
-		data_inicio_atividade_ate: "",
-		data_situacao_cadastral_de: "",
-		data_situacao_cadastral_ate: "",
 	});
+	const [termInput, setTermInput] = useState("");
+	const [selectedTerms, setSelectedTerms] = useState<string[]>([]);
+	const [selectedLegalNature, setSelectedLegalNature] =
+		useState<CnpjLegalNatureOption | null>(null);
 	const [selectedPrimaryCnaes, setSelectedPrimaryCnaes] = useState<
 		CnpjCnaeOption[]
 	>([]);
@@ -321,6 +315,7 @@ export function CnpjCapturePage() {
 
 	const apiEnabled = statusQuery.data?.enabled === true;
 	const statesQuery = useCnpjStates(apiEnabled);
+	const situationsQuery = useCnpjSituations(apiEnabled);
 	const citiesQuery = useCnpjCities(filters.estado_id ?? "", apiEnabled);
 
 	const cityOptions = useMemo(() => {
@@ -363,6 +358,17 @@ export function CnpjCapturePage() {
 					value: opt.value === "all" ? "" : opt.value,
 					label: opt.label,
 				}));
+
+	const situationOptions =
+		situationsQuery.data && situationsQuery.data.length > 0
+			? [
+					{ value: "", label: "Todas" },
+					...situationsQuery.data.map((s) => ({
+						value: s.id,
+						label: `${s.id} · ${s.descricao}`,
+					})),
+				]
+			: SITUACAO_FALLBACK_OPTIONS;
 
 	function setErrorFromUnknown(error: unknown, fallback: string) {
 		const info = extractErrorDetails(error);
@@ -425,26 +431,82 @@ export function CnpjCapturePage() {
 		}));
 	}
 
+	function addTerm(rawTerm: string) {
+		const cleaned = rawTerm.trim();
+		if (cleaned.length === 0) return;
+		if (cleaned.length < 3) {
+			setErrorMsg(
+				"Cada termo de razão social ou nome fantasia deve ter pelo menos 3 caracteres.",
+			);
+			return;
+		}
+		setErrorMsg("");
+		setSelectedTerms((prev) => {
+			if (prev.some((t) => t.toLowerCase() === cleaned.toLowerCase())) {
+				return prev;
+			}
+			const next = [...prev, cleaned];
+			setFilters((f) => ({ ...f, termo: next.join(",") }));
+			return next;
+		});
+		setTermInput("");
+	}
+
+	function removeTerm(termToRemove: string) {
+		setSelectedTerms((prev) => {
+			const next = prev.filter((t) => t !== termToRemove);
+			setFilters((f) => ({ ...f, termo: next.join(",") }));
+			return next;
+		});
+	}
+
+	function handleTermKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+		if (event.key === "Enter") {
+			event.preventDefault();
+			addTerm(termInput);
+		}
+	}
+
+	function handleLegalNatureChange(next: CnpjLegalNatureOption | null) {
+		setSelectedLegalNature(next);
+		setFilters((prev) => ({
+			...prev,
+			natureza_juridica_id: next?.id ?? "",
+		}));
+	}
+
+	function buildEffectiveFilters(): CnpjCaptureFiltersInput {
+		const pendingTerm = termInput.trim();
+		const mergedTerms = [...selectedTerms];
+		if (
+			pendingTerm.length > 0 &&
+			!mergedTerms.some((t) => t.toLowerCase() === pendingTerm.toLowerCase())
+		) {
+			mergedTerms.push(pendingTerm);
+		}
+		return buildFiltersPayload({
+			...filters,
+			termo: mergedTerms.join(","),
+		});
+	}
+
 	function handleResetFilters() {
 		setFilters({
+			termo: "",
 			situacao_cadastral: "",
 			data_inicio_atividade_de: "",
+			data_inicio_atividade_ate: "",
 			estado_id: "",
 			atividade_principal_id: "",
 			atividade_secundaria_id: "",
 			atividade_id: "",
-			porte_id: "",
-			razao_social: "",
-			nome_fantasia: "",
 			cep: "",
 			cidade_id: "",
 			natureza_juridica_id: "",
-			socio_nome: "",
-			socio_cpf_cnpj: "",
-			data_inicio_atividade_ate: "",
-			data_situacao_cadastral_de: "",
-			data_situacao_cadastral_ate: "",
 		});
+		setTermInput("");
+		setSelectedTerms([]);
+		setSelectedLegalNature(null);
 		setSelectedPrimaryCnaes([]);
 		setSelectedSecondaryCnaes([]);
 		setSelectedCities([]);
@@ -460,7 +522,7 @@ export function CnpjCapturePage() {
 		setErrorMsg("");
 		setErrorUpgradeUrl(null);
 		setFeedback("");
-		const cleaned = buildFiltersPayload(filters);
+		const cleaned = buildEffectiveFilters();
 
 		searchMutation.mutate(
 			{
@@ -580,7 +642,7 @@ export function CnpjCapturePage() {
 	function handleBatchCapture() {
 		setErrorMsg("");
 		setFeedback("");
-		const cleaned = buildFiltersPayload(filters);
+		const cleaned = buildEffectiveFilters();
 
 		importBatchMutation.mutate(
 			{
@@ -754,48 +816,47 @@ export function CnpjCapturePage() {
 								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
 									Busca e atividade
 								</h2>
-								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-									<Field label="Razão social">
-										<TextInput
-											placeholder="Ex.: SOLAR"
-											value={filters.razao_social ?? ""}
-											onChange={(e) =>
-												updateFilter("razao_social", e.target.value)
-											}
-										/>
-									</Field>
-									<Field label="Nome fantasia">
-										<TextInput
-											placeholder="Ex.: VILLA"
-											value={filters.nome_fantasia ?? ""}
-											onChange={(e) =>
-												updateFilter("nome_fantasia", e.target.value)
-											}
-										/>
-									</Field>
-									<Field label="Natureza jurídica (código)">
-										<TextInput
-											placeholder="Ex.: 2062"
-											value={filters.natureza_juridica_id ?? ""}
-											onChange={(e) =>
-												updateFilter("natureza_juridica_id", e.target.value)
-											}
-										/>
-									</Field>
-									<Field label="Porte">
-										<select
-											aria-label="Porte"
-											value={filters.porte_id ?? ""}
-											onChange={(e) => updateFilter("porte_id", e.target.value)}
-											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-										>
-											{PORTE_OPTIONS.map((opt) => (
-												<option key={opt.value} value={opt.value}>
-													{opt.label}
-												</option>
-											))}
-										</select>
-									</Field>
+								<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+									<div className="flex flex-col gap-1">
+										<Field label="Razão Social ou Nome Fantasia">
+											<TextInput
+												aria-label="Razão Social ou Nome Fantasia"
+												placeholder="Digite o termo e pressione Enter"
+												value={termInput}
+												onChange={(e) => setTermInput(e.target.value)}
+												onKeyDown={handleTermKeyDown}
+											/>
+										</Field>
+										<p className="text-[11px] text-ink-muted">
+											Adicione um ou mais termos de busca (mín. 3 letras).
+											Pressione Enter para adicionar.
+										</p>
+										{selectedTerms.length > 0 ? (
+											<div className="mt-0.5 flex flex-wrap gap-1.5">
+												{selectedTerms.map((term) => (
+													<span
+														key={term}
+														className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
+													>
+														{term}
+														<button
+															type="button"
+															aria-label={`Remover termo ${term}`}
+															onClick={() => removeTerm(term)}
+															className="ml-0.5 font-bold hover:text-brand-600"
+														>
+															×
+														</button>
+													</span>
+												))}
+											</div>
+										) : null}
+									</div>
+									<LegalNatureSelect
+										selected={selectedLegalNature}
+										onChange={handleLegalNatureChange}
+										enabled={apiEnabled}
+									/>
 								</div>
 
 								<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -826,7 +887,7 @@ export function CnpjCapturePage() {
 									Localização e situação
 								</h2>
 								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-									<Field label="Situação cadastral">
+									<Field label="Situação Cadastral">
 										<select
 											aria-label="Situação cadastral"
 											value={filters.situacao_cadastral ?? ""}
@@ -835,14 +896,14 @@ export function CnpjCapturePage() {
 											}
 											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
 										>
-											{SITUACAO_OPTIONS.map((opt) => (
+											{situationOptions.map((opt) => (
 												<option key={opt.value} value={opt.value}>
 													{opt.label}
 												</option>
 											))}
 										</select>
 									</Field>
-									<Field label="UF (estado_id)">
+									<Field label="Estado (UF)">
 										<select
 											aria-label="UF"
 											value={filters.estado_id ?? ""}
@@ -858,7 +919,7 @@ export function CnpjCapturePage() {
 									</Field>
 									<Field label="CEP">
 										<TextInput
-											placeholder="Somente dígitos"
+											placeholder="Somente 8 dígitos"
 											value={filters.cep ?? ""}
 											onChange={(e) => updateFilter("cep", e.target.value)}
 										/>
@@ -880,7 +941,7 @@ export function CnpjCapturePage() {
 								</div>
 
 								<div className="flex flex-col gap-1">
-									<Field label="Cidades (até 50, catálogo sem cota)">
+									<Field label="Município (até 50, catálogo sem cota)">
 										<select
 											aria-label="Cidade"
 											value=""
@@ -952,13 +1013,13 @@ export function CnpjCapturePage() {
 								</div>
 							</section>
 
-							{/* Seção 3: Data de abertura e filtros avançados */}
+							{/* Seção 3: Data de abertura */}
 							<section className="flex flex-col gap-3 border-t border-line pt-4">
 								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
-									Data de abertura e filtros avançados
+									Data de abertura
 								</h2>
 								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-									<Field label="Abertura de">
+									<Field label="Data de abertura — a partir de">
 										<TextInput
 											type="date"
 											value={filters.data_inicio_atividade_de ?? ""}
@@ -967,7 +1028,7 @@ export function CnpjCapturePage() {
 											}
 										/>
 									</Field>
-									<Field label="Abertura até">
+									<Field label="Data de abertura — até">
 										<TextInput
 											type="date"
 											value={filters.data_inicio_atividade_ate ?? ""}
@@ -980,64 +1041,6 @@ export function CnpjCapturePage() {
 										/>
 									</Field>
 								</div>
-
-								<details className="rounded-lg border border-line bg-canvas px-3 py-2">
-									<summary className="cursor-pointer text-xs font-bold text-ink-strong">
-										Filtros avançados
-									</summary>
-									<div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-										<Field label="Código cidade_id (manual / vírgula)">
-											<TextInput
-												placeholder="Ex.: 7107,6001"
-												value={filters.cidade_id ?? ""}
-												onChange={(e) =>
-													updateFilter("cidade_id", e.target.value)
-												}
-											/>
-										</Field>
-										<Field label="Nome do sócio">
-											<TextInput
-												placeholder="Ex.: SILVA"
-												value={filters.socio_nome ?? ""}
-												onChange={(e) =>
-													updateFilter("socio_nome", e.target.value)
-												}
-											/>
-										</Field>
-										<Field label="CPF/CNPJ do sócio">
-											<TextInput
-												value={filters.socio_cpf_cnpj ?? ""}
-												onChange={(e) =>
-													updateFilter("socio_cpf_cnpj", e.target.value)
-												}
-											/>
-										</Field>
-										<Field label="Situação cadastral de">
-											<TextInput
-												type="date"
-												value={filters.data_situacao_cadastral_de ?? ""}
-												onChange={(e) =>
-													updateFilter(
-														"data_situacao_cadastral_de",
-														e.target.value,
-													)
-												}
-											/>
-										</Field>
-										<Field label="Situação cadastral até">
-											<TextInput
-												type="date"
-												value={filters.data_situacao_cadastral_ate ?? ""}
-												onChange={(e) =>
-													updateFilter(
-														"data_situacao_cadastral_ate",
-														e.target.value,
-													)
-												}
-											/>
-										</Field>
-									</div>
-								</details>
 							</section>
 
 							{multiCityCnaeWarning ? (

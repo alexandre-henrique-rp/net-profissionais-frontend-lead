@@ -106,6 +106,19 @@ describe("CnpjCapturePage", () => {
 					{ id: "MG", nome: "Minas Gerais" },
 					{ id: "SP", nome: "São Paulo" },
 				]),
+			"GET /integrations/cnpj-capture/situations": () =>
+				envelope([
+					{ id: "01", descricao: "Nula" },
+					{ id: "02", descricao: "Ativa" },
+					{ id: "03", descricao: "Suspensa" },
+					{ id: "04", descricao: "Inapta" },
+					{ id: "08", descricao: "Baixada" },
+				]),
+			"GET /integrations/cnpj-capture/legal-natures": () =>
+				envelope([
+					{ id: "2062", descricao: "Sociedade Empresaria Limitada" },
+					{ id: "2135", descricao: "Empresario (Individual)" },
+				]),
 			"GET /integrations/cnpj-capture/cities": ({ url }) => {
 				const uf = url.searchParams.get("estado_id");
 				if (uf === "SP") {
@@ -213,6 +226,24 @@ describe("CnpjCapturePage", () => {
 		expect(await screen.findByText("API Conectada")).toBeInTheDocument();
 		expect(screen.getByText(/Base 2026-12/i)).toBeInTheDocument();
 		expect(screen.getByText(/999\.500/)).toBeInTheDocument();
+		// Bloco antigo "Filtros avançados" foi removido
+		expect(screen.queryByText("Filtros avançados")).not.toBeInTheDocument();
+
+		// Adiciona termo em Razão Social ou Nome Fantasia
+		const termInput = screen.getByLabelText("Razão Social ou Nome Fantasia");
+		fireEvent.change(termInput, { target: { value: "SOLAR" } });
+		fireEvent.keyDown(termInput, { key: "Enter" });
+		expect(
+			screen.getByRole("button", { name: "Remover termo SOLAR" }),
+		).toBeInTheDocument();
+
+		// Seleciona Natureza Jurídica via catálogo
+		const legalNatureInput = screen.getByLabelText("Natureza Jurídica");
+		fireEvent.focus(legalNatureInput);
+		fireEvent.click(await screen.findByRole("option", { name: /2062/ }));
+		expect(
+			screen.getByRole("button", { name: "Remover natureza jurídica" }),
+		).toBeInTheDocument();
 
 		// Carrega todas as cidades inicialmente (sem estado_id)
 		const citySelect = screen.getByLabelText("Cidade");
@@ -289,6 +320,9 @@ describe("CnpjCapturePage", () => {
 				(call) =>
 					call.method === "POST" &&
 					call.path === "/integrations/cnpj-capture/search" &&
+					(call.body as { termo?: string })?.termo === "SOLAR" &&
+					(call.body as { natureza_juridica_id?: string })
+						?.natureza_juridica_id === "2062" &&
 					(call.body as { cidade_id?: string })?.cidade_id === "7107,6001" &&
 					(call.body as { atividade_principal_id?: string })
 						?.atividade_principal_id === "6201501,6203100" &&
@@ -439,9 +473,19 @@ describe("CnpjCapturePage", () => {
 				envelope([
 					{ codigo: "6201501", descricao: "Desenvolvimento de software" },
 				]),
+			"GET /integrations/cnpj-capture/legal-natures": () =>
+				envelope([{ id: "2062", descricao: "Sociedade Empresaria Limitada" }]),
 		});
 
 		renderPage();
+
+		const termInput = screen.getByLabelText("Razão Social ou Nome Fantasia");
+		fireEvent.change(termInput, { target: { value: "SOLAR" } });
+		fireEvent.keyDown(termInput, { key: "Enter" });
+
+		const legalNatureInput = screen.getByLabelText("Natureza Jurídica");
+		fireEvent.focus(legalNatureInput);
+		fireEvent.click(await screen.findByRole("option", { name: /2062/ }));
 
 		const citySelect = screen.getByLabelText("Cidade");
 		await screen.findByRole("option", { name: "SAO PAULO (7107)" });
@@ -452,6 +496,12 @@ describe("CnpjCapturePage", () => {
 		fireEvent.click(await screen.findByRole("option", { name: /6201501/ }));
 
 		expect(
+			screen.getByRole("button", { name: "Remover termo SOLAR" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Remover natureza jurídica" }),
+		).toBeInTheDocument();
+		expect(
 			screen.getByRole("button", { name: "Remover cidade SAO PAULO" }),
 		).toBeInTheDocument();
 		expect(
@@ -460,6 +510,12 @@ describe("CnpjCapturePage", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
 
+		expect(
+			screen.queryByRole("button", { name: "Remover termo SOLAR" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Remover natureza jurídica" }),
+		).not.toBeInTheDocument();
 		expect(
 			screen.queryByRole("button", { name: "Remover cidade SAO PAULO" }),
 		).not.toBeInTheDocument();

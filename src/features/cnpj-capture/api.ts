@@ -91,6 +91,16 @@ export interface CnpjCnaeOption {
 	classe?: string;
 }
 
+export interface CnpjLegalNatureOption {
+	id: string;
+	descricao: string;
+}
+
+export interface CnpjSituationOption {
+	id: string;
+	descricao: string;
+}
+
 export interface CnpjCaptureStatus {
 	enabled: boolean;
 	baseUrl: string;
@@ -104,6 +114,7 @@ export interface CnpjCaptureLookupResponse {
 }
 
 export interface CnpjCaptureFiltersInput {
+	termo?: string;
 	atividade_principal_id?: string;
 	atividade_secundaria_id?: string;
 	atividade_id?: string;
@@ -222,6 +233,40 @@ export function useCnpjCnaes(query: string, enabled = true) {
 			}),
 		enabled,
 		staleTime: 5 * 60 * 1000,
+		retry: false,
+	});
+}
+
+export function useCnpjLegalNatures(query: string, enabled = true) {
+	const cleaned = query.trim();
+
+	return useQuery({
+		queryKey: [
+			"integrations",
+			"cnpj-capture",
+			"legal-natures",
+			cleaned || "ALL",
+		],
+		queryFn: () =>
+			apiFetch<CnpjLegalNatureOption[]>(
+				"/integrations/cnpj-capture/legal-natures",
+				{
+					query: cleaned ? { q: cleaned } : undefined,
+				},
+			),
+		enabled,
+		staleTime: 10 * 60 * 1000,
+		retry: false,
+	});
+}
+
+export function useCnpjSituations(enabled = true) {
+	return useQuery({
+		queryKey: ["integrations", "cnpj-capture", "situations"],
+		queryFn: () =>
+			apiFetch<CnpjSituationOption[]>("/integrations/cnpj-capture/situations"),
+		enabled,
+		staleTime: Number.POSITIVE_INFINITY,
 		retry: false,
 	});
 }
