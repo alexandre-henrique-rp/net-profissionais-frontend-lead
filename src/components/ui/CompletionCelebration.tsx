@@ -1,8 +1,8 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-/** Duração total da animação de celebração em milissegundos. */
-export const CELEBRATION_DURATION_MS = 1450;
+/** Duração total da animação de celebração High Five em milissegundos. */
+export const CELEBRATION_DURATION_MS = 2400;
 
 type CelebrationListener = () => void;
 
@@ -18,7 +18,7 @@ export function subscribeCompletionCelebration(
 	};
 }
 
-/** Dispara a animação global de celebração (Foguete NP + rastro da marca). */
+/** Dispara a animação global de celebração (High Five flutuante sem moldura). */
 export function triggerCompletionCelebration(): void {
 	for (const listener of listeners) {
 		listener();
@@ -29,21 +29,17 @@ interface ActiveCelebration {
 	id: number;
 }
 
-const SPARKLES = [
-	{ x: 140, y: 500, size: 16, color: "#10b981", delay: "120ms" },
-	{ x: 220, y: 455, size: 12, color: "#facc15", delay: "180ms" },
-	{ x: 315, y: 410, size: 18, color: "#2563eb", delay: "260ms" },
-	{ x: 390, y: 345, size: 13, color: "#eb3a42", delay: "330ms" },
-	{ x: 475, y: 320, size: 20, color: "#4f46e5", delay: "390ms" },
-	{ x: 545, y: 245, size: 14, color: "#10b981", delay: "460ms" },
-	{ x: 635, y: 225, size: 18, color: "#facc15", delay: "530ms" },
-	{ x: 715, y: 155, size: 15, color: "#eb3a42", delay: "600ms" },
-	{ x: 805, y: 128, size: 19, color: "#2563eb", delay: "670ms" },
-	{ x: 890, y: 78, size: 14, color: "#10b981", delay: "740ms" },
+const IMPACT_SPARKS = [
+	{ cx: 198, cy: 132, size: 11, color: "#facc15", tx: "-48px", ty: "-56px" },
+	{ cx: 214, cy: 126, size: 9, color: "#10b981", tx: "42px", ty: "-64px" },
+	{ cx: 170, cy: 162, size: 8, color: "#eb3a42", tx: "-74px", ty: "-22px" },
+	{ cx: 234, cy: 158, size: 10, color: "#6366f1", tx: "72px", ty: "-24px" },
+	{ cx: 178, cy: 214, size: 8, color: "#facc15", tx: "-62px", ty: "34px" },
+	{ cx: 226, cy: 212, size: 9, color: "#10b981", tx: "60px", ty: "32px" },
 ] as const;
 
 function starPoints(cx: number, cy: number, outer: number): string {
-	const inner = outer * 0.36;
+	const inner = outer * 0.34;
 	const pts: string[] = [];
 	for (let i = 0; i < 8; i += 1) {
 		const angle = (Math.PI / 4) * i - Math.PI / 2;
@@ -57,8 +53,13 @@ function starPoints(cx: number, cy: number, outer: number): string {
 
 function CelebrationOverlay({ instanceKey }: { instanceKey: number }) {
 	const rawId = useId();
-	const gradId = `np-trail-${rawId.replace(/:/g, "")}-${instanceKey}`;
-	const softGradId = `np-trail-soft-${rawId.replace(/:/g, "")}-${instanceKey}`;
+	const suffix = `${rawId.replace(/:/g, "")}-${instanceKey}`;
+	const leftPalmGradId = `np-hf-left-${suffix}`;
+	const rightPalmGradId = `np-hf-right-${suffix}`;
+	const haloGradId = `np-hf-halo-${suffix}`;
+	const badgeGradId = `np-hf-badge-${suffix}`;
+	const checkLeftGradId = `np-hf-chk-l-${suffix}`;
+	const checkRightGradId = `np-hf-chk-r-${suffix}`;
 
 	return (
 		<div
@@ -67,137 +68,277 @@ function CelebrationOverlay({ instanceKey }: { instanceKey: number }) {
 			className="pointer-events-none fixed inset-0 z-[120] overflow-hidden"
 		>
 			{/* Movimento completo (desativado automaticamente em prefers-reduced-motion) */}
-			<div className="np-celebration-motion absolute inset-0">
-				{/* Brilho sutil de conquista */}
-				<div
-					className="np-celebration-flash absolute inset-x-0 top-0 h-24"
-					style={{
-						background:
-							"linear-gradient(180deg, rgba(16,185,129,0.2) 0%, rgba(79,70,229,0.12) 45%, rgba(37,99,235,0) 100%)",
-					}}
-				/>
-
-				{/* Rastro curvo em degradê com as cores da NetProfissionais + partículas */}
+			<div className="np-celebration-motion absolute inset-0 flex items-center justify-center">
 				<svg
-					viewBox="0 0 1000 600"
-					preserveAspectRatio="none"
-					className="absolute inset-0 size-full"
+					viewBox="0 0 400 400"
+					className="aspect-square w-[min(86vw,390px)] overflow-visible drop-shadow-[0_14px_30px_rgba(15,23,42,0.18)]"
 				>
 					<title>Celebração de conclusão</title>
 					<defs>
-						<linearGradient id={gradId} x1="0%" y1="100%" x2="100%" y2="0%">
-							<stop offset="0%" stopColor="#10b981" />
-							<stop offset="28%" stopColor="#2563eb" />
-							<stop offset="52%" stopColor="#4f46e5" />
-							<stop offset="76%" stopColor="#eb3a42" />
-							<stop offset="100%" stopColor="#facc15" />
+						<linearGradient
+							id={leftPalmGradId}
+							x1="0%"
+							y1="0%"
+							x2="100%"
+							y2="100%"
+						>
+							<stop offset="0%" stopColor="#ff4d6d" />
+							<stop offset="55%" stopColor="#eb3a42" />
+							<stop offset="100%" stopColor="#d60037" />
 						</linearGradient>
-						<linearGradient id={softGradId} x1="0%" y1="100%" x2="100%" y2="0%">
-							<stop offset="0%" stopColor="#10b981" stopOpacity="0.35" />
-							<stop offset="50%" stopColor="#4f46e5" stopOpacity="0.28" />
-							<stop offset="100%" stopColor="#facc15" stopOpacity="0.35" />
+
+						<linearGradient
+							id={rightPalmGradId}
+							x1="100%"
+							y1="0%"
+							x2="0%"
+							y2="100%"
+						>
+							<stop offset="0%" stopColor="#e879f9" stopOpacity="0.95" />
+							<stop offset="55%" stopColor="#a855f7" stopOpacity="0.95" />
+							<stop offset="100%" stopColor="#6366f1" stopOpacity="0.95" />
+						</linearGradient>
+
+						<radialGradient id={haloGradId} cx="50%" cy="50%" r="50%">
+							<stop offset="0%" stopColor="#fef08a" stopOpacity="0.45" />
+							<stop offset="55%" stopColor="#f59e0b" stopOpacity="0.22" />
+							<stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+						</radialGradient>
+
+						<radialGradient id={badgeGradId} cx="50%" cy="40%" r="60%">
+							<stop offset="0%" stopColor="#ffffff" stopOpacity="0.96" />
+							<stop offset="70%" stopColor="#f8fafc" stopOpacity="0.92" />
+							<stop offset="100%" stopColor="#e2e8f0" stopOpacity="0.88" />
+						</radialGradient>
+
+						<linearGradient
+							id={checkLeftGradId}
+							x1="0%"
+							y1="0%"
+							x2="100%"
+							y2="100%"
+						>
+							<stop offset="0%" stopColor="#ff4d6d" />
+							<stop offset="100%" stopColor="#eb3a42" />
+						</linearGradient>
+
+						<linearGradient
+							id={checkRightGradId}
+							x1="0%"
+							y1="100%"
+							x2="100%"
+							y2="0%"
+						>
+							<stop offset="0%" stopColor="#059669" />
+							<stop offset="100%" stopColor="#10b981" />
 						</linearGradient>
 					</defs>
 
-					<path
-						d="M -60 590 C 210 470, 520 300, 1080 -50"
-						fill="none"
-						stroke={`url(#${softGradId})`}
-						strokeWidth="34"
-						strokeLinecap="round"
-						className="np-celebration-trail"
-					/>
-					<path
-						d="M -60 590 C 210 470, 520 300, 1080 -50"
-						fill="none"
-						stroke={`url(#${gradId})`}
-						strokeWidth="14"
-						strokeLinecap="round"
-						className="np-celebration-trail"
-					/>
-
-					{SPARKLES.map((sparkle) => (
-						<polygon
-							key={`${sparkle.x}-${sparkle.y}`}
-							points={starPoints(sparkle.x, sparkle.y, sparkle.size)}
-							fill={sparkle.color}
-							className="np-celebration-sparkle"
-							style={{ animationDelay: sparkle.delay }}
+					{/* Camada 1: Halos/ondas concêntricas luminosas disparadas no impacto */}
+					<g className="np-hf-rings">
+						<ellipse
+							cx="200"
+							cy="178"
+							rx="66"
+							ry="88"
+							fill={`url(#${haloGradId})`}
+							className="np-hf-ring np-hf-ring-1"
 						/>
-					))}
-				</svg>
-
-				{/* Foguete NetProfissionais (NP + selo verde de concluído + chama em camadas) */}
-				<div className="np-celebration-rocket absolute left-0 top-0 -ml-14 -mt-14 size-28 drop-shadow-xl sm:-ml-16 sm:-mt-16 sm:size-32">
-					<svg viewBox="0 0 120 120" className="size-full">
-						<title>Foguete NetProfissionais</title>
-						{/* Chama animada em camadas */}
-						<g className="np-celebration-flame">
-							<path
-								d="M47 84 C47 100, 54 112, 60 118 C66 112, 73 100, 73 84 Z"
-								fill="#eb3a42"
-							/>
-							<path
-								d="M52 84 C52 96, 56 105, 60 110 C64 105, 68 96, 68 84 Z"
-								fill="#facc15"
-							/>
-							<path
-								d="M56 84 C56 91, 58 96, 60 99 C62 96, 64 91, 64 84 Z"
-								fill="#10b981"
-							/>
-						</g>
-
-						{/* Aletas laterais no vermelho da marca */}
-						<path d="M36 62 L20 82 L41 78 Z" fill="#d60037" />
-						<path d="M84 62 L100 82 L79 78 Z" fill="#d60037" />
-
-						{/* Fuselagem clara com contorno índigo sutil */}
-						<path
-							d="M60 12 C42 28, 36 52, 38 78 L82 78 C84 52, 78 28, 60 12 Z"
-							fill="#f8fafc"
-							stroke="#4f46e5"
-							strokeWidth="3"
-							strokeLinejoin="round"
+						<ellipse
+							cx="200"
+							cy="178"
+							rx="76"
+							ry="98"
+							fill="none"
+							stroke="#facc15"
+							strokeWidth="12"
+							strokeOpacity="0.48"
+							className="np-hf-ring np-hf-ring-2"
 						/>
-
-						{/* Bico da marca */}
-						<path
-							d="M60 12 C51 20, 45 30, 43 38 L77 38 C75 30, 69 20, 60 12 Z"
-							fill="#eb3a42"
-						/>
-
-						{/* Base do propulsor */}
-						<rect x="44" y="76" width="32" height="9" rx="3" fill="#0f172a" />
-
-						{/* Janela índigo com check verde de conclusão */}
-						<circle
-							cx="60"
-							cy="56"
-							r="13"
-							fill="#4f46e5"
-							stroke="#c7d2fe"
-							strokeWidth="3"
-						/>
-						<path
-							d="M54 56.5 L58.2 60.5 L66.5 52"
+						<ellipse
+							cx="200"
+							cy="178"
+							rx="96"
+							ry="120"
 							fill="none"
 							stroke="#10b981"
+							strokeWidth="7"
+							strokeOpacity="0.34"
+							className="np-hf-ring np-hf-ring-3"
+						/>
+					</g>
+
+					{/* Camada 2: Faíscas sutis irradiando do ponto de impacto */}
+					<g>
+						{IMPACT_SPARKS.map((spark) => (
+							<polygon
+								key={`${spark.cx}-${spark.cy}`}
+								points={starPoints(spark.cx, spark.cy, spark.size)}
+								fill={spark.color}
+								className="np-hf-spark"
+								style={
+									{
+										"--tx": spark.tx,
+										"--ty": spark.ty,
+									} as CSSProperties
+								}
+							/>
+						))}
+					</g>
+
+					{/* Camada 3: Selo central revelado quando as mãos se abrem */}
+					<g data-testid="high-five-badge" className="np-hf-badge">
+						<circle
+							cx="200"
+							cy="192"
+							r="58"
+							fill={`url(#${badgeGradId})`}
+							stroke="#e2e8f0"
+							strokeWidth="2"
+						/>
+						{/* Check geométrico bicolor (remete ao "V" estilizado da referência) */}
+						<path
+							d="M 171 191 L 194 218"
+							fill="none"
+							stroke={`url(#${checkLeftGradId})`}
+							strokeWidth="14"
+							strokeLinecap="round"
+							opacity="0.92"
+						/>
+						<path
+							d="M 194 218 L 233 166"
+							fill="none"
+							stroke={`url(#${checkRightGradId})`}
+							strokeWidth="14"
+							strokeLinecap="round"
+						/>
+					</g>
+
+					{/* Camada 4: Mão direita (atrás — tom índigo/violeta com pulseira dourada) */}
+					<g data-testid="high-five-hand-right" className="np-hf-hand-right">
+						{/* Manga traseira */}
+						<path
+							d="M 222 252 L 266 238 L 318 350 L 268 370 Z"
+							fill="#4f46e5"
+							opacity="0.92"
+						/>
+						{/* Dobra clara do punho */}
+						<path
+							d="M 218 248 L 268 232 L 274 246 L 224 262 Z"
+							fill="#e0e7ff"
+						/>
+						{/* Antebraço / pulso */}
+						<path
+							d="M 210 226 L 252 212 L 266 242 L 222 256 Z"
+							fill={`url(#${rightPalmGradId})`}
+						/>
+						{/* Pulseira dourada fina */}
+						<ellipse
+							cx="236"
+							cy="238"
+							rx="24"
+							ry="9"
+							transform="rotate(-17 236 238)"
+							fill="none"
+							stroke="#facc15"
+							strokeWidth="3.2"
+						/>
+						{/* Palma + 5 dedos estilizados */}
+						<path
+							d="M 194 222
+								C 188 206, 186 190, 186 176
+								L 172 166
+								C 164 160, 166 150, 174 150
+								C 180 150, 186 156, 190 162
+								L 190 108
+								C 190 100, 200 100, 200 108
+								L 200 148
+								L 204 94
+								C 204 86, 215 86, 215 94
+								L 213 146
+								L 221 99
+								C 222 91, 233 93, 231 101
+								L 224 151
+								L 237 118
+								C 240 110, 250 114, 246 122
+								L 234 166
+								C 241 184, 244 202, 238 222
+								C 230 232, 206 234, 194 222 Z"
+							fill={`url(#${rightPalmGradId})`}
+						/>
+						{/* Linha sutil de palma */}
+						<path
+							d="M 204 176 C 214 182, 224 192, 228 206"
+							fill="none"
+							stroke="#ffffff"
+							strokeWidth="2.2"
+							strokeLinecap="round"
+							opacity="0.35"
+						/>
+					</g>
+
+					{/* Camada 5: Mão esquerda (frente — coral/vermelho vibrante com munhequeira índigo) */}
+					<g data-testid="high-five-hand-left" className="np-hf-hand-left">
+						{/* Manga escura */}
+						<path d="M 134 242 L 180 256 L 136 370 L 86 350 Z" fill="#312e81" />
+						{/* Munhequeira índigo limpa (sem logo de terceiros) */}
+						<path
+							d="M 142 222 L 188 236 L 178 264 L 132 250 Z"
+							fill="#4f46e5"
+						/>
+						{/* Detalhe geométrico limpo da munhequeira */}
+						<path
+							d="M 148 242 L 160 248 L 176 236"
+							fill="none"
+							stroke="#f8fafc"
 							strokeWidth="3.2"
 							strokeLinecap="round"
 							strokeLinejoin="round"
+							opacity="0.92"
 						/>
-
-						{/* Brilho lateral da fuselagem */}
+						{/* Palma + 5 dedos estilizados */}
 						<path
-							d="M46 46 C45 55, 45 63, 46 70"
+							d="M 144 224
+								C 138 204, 141 186, 148 168
+								L 136 124
+								C 132 116, 142 112, 145 120
+								L 158 152
+								L 151 103
+								C 150 95, 161 93, 162 101
+								L 169 148
+								L 167 96
+								C 167 88, 178 88, 178 96
+								L 182 150
+								L 186 110
+								C 186 102, 196 102, 196 110
+								L 196 164
+								C 200 158, 206 152, 212 152
+								C 220 152, 222 162, 214 168
+								L 200 178
+								C 200 192, 198 208, 190 226
+								C 178 236, 154 234, 144 224 Z"
+							fill={`url(#${leftPalmGradId})`}
+						/>
+						{/* Sombra orgânica interna da mão */}
+						<path
+							d="M 156 174 C 166 180, 176 192, 180 208"
+							fill="none"
+							stroke="#991b1b"
+							strokeWidth="2.4"
+							strokeLinecap="round"
+							opacity="0.28"
+						/>
+						{/* Highlight lateral suave */}
+						<path
+							d="M 154 156 C 151 174, 151 190, 155 204"
 							fill="none"
 							stroke="#ffffff"
-							strokeWidth="3"
+							strokeWidth="2.6"
 							strokeLinecap="round"
-							opacity="0.85"
+							opacity="0.32"
 						/>
-					</svg>
-				</div>
+					</g>
+				</svg>
 			</div>
 
 			{/* Alternativa discreta quando prefers-reduced-motion está ativo */}
@@ -223,7 +364,7 @@ function CelebrationOverlay({ instanceKey }: { instanceKey: number }) {
  * Host global da celebração de conclusão.
  *
  * Renderiza via portal em `document.body` para continuar rodando com fluidez
- * mesmo se o modal do agendamento for fechado logo após concluir.
+ * mesmo se o modal do agendamento ou painel da tarefa fechar logo após concluir.
  */
 export function CompletionCelebrationHost() {
 	const [items, setItems] = useState<ActiveCelebration[]>([]);
@@ -260,11 +401,9 @@ export function CompletionCelebrationHost() {
 	}
 
 	return createPortal(
-		<>
-			{items.map((item) => (
-				<CelebrationOverlay key={item.id} instanceKey={item.id} />
-			))}
-		</>,
+		items.map((item) => (
+			<CelebrationOverlay key={item.id} instanceKey={item.id} />
+		)),
 		document.body,
 	);
 }

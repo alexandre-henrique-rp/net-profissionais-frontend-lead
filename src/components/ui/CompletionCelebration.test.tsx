@@ -27,6 +27,9 @@ describe("CompletionCelebrationHost", () => {
 		expect(overlay).toBeInTheDocument();
 		expect(overlay).toHaveAttribute("aria-hidden", "true");
 		expect(overlay).toHaveClass("pointer-events-none");
+		expect(screen.getByTestId("high-five-hand-left")).toBeInTheDocument();
+		expect(screen.getByTestId("high-five-hand-right")).toBeInTheDocument();
+		expect(screen.getByTestId("high-five-badge")).toBeInTheDocument();
 
 		act(() => {
 			vi.advanceTimersByTime(CELEBRATION_DURATION_MS - 1);
