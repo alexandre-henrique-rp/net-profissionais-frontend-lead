@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { TextInput } from "#/components/ui/Field";
 import { type CnpjCnaeOption, useCnpjCnaes } from "./api";
+import { COMPACT_INPUT_OVERRIDE } from "./styles";
 
 export interface CnaeMultiSelectProps {
 	label: string;
@@ -130,6 +131,7 @@ export function CnaeMultiSelect({
 					aria-expanded={isOpen}
 					aria-controls={listboxId}
 					aria-autocomplete="list"
+					className={COMPACT_INPUT_OVERRIDE}
 					placeholder={
 						limitReached ? `Limite de ${maxItems} CNAEs atingido` : placeholder
 					}
@@ -158,7 +160,7 @@ export function CnaeMultiSelect({
 						id={listboxId}
 						role="listbox"
 						aria-label={`Sugestões de ${label}`}
-						className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-auto rounded-md border border-line bg-surface shadow-md"
+						className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-auto rounded-md border border-grid bg-surface shadow-lg"
 					>
 						{cnaesQuery.isLoading ? (
 							<p className="px-3 py-2 text-xs text-ink-muted">
@@ -188,7 +190,7 @@ export function CnaeMultiSelect({
 												disabled={alreadySelected}
 												onMouseDown={(e) => e.preventDefault()}
 												onClick={() => addCnae(cnae)}
-												className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-55"
+												className="flex w-full items-start justify-between gap-2 border-b border-line/60 px-3 py-2 text-left text-xs transition-colors last:border-b-0 hover:bg-ink-soft disabled:cursor-not-allowed disabled:opacity-55"
 											>
 												<span className="min-w-0">
 													<strong className="font-mono text-ink-strong">
@@ -211,7 +213,9 @@ export function CnaeMultiSelect({
 				) : null}
 			</div>
 
-			{hint ? <p className="text-[11px] text-ink-muted">{hint}</p> : null}
+			{hint ? (
+				<p className="text-[11px] leading-snug text-ink">{hint}</p>
+			) : null}
 
 			{selected.length > 0 ? (
 				<div className="mt-0.5 flex flex-wrap gap-1.5">

@@ -27,6 +27,7 @@ import {
 } from "./api";
 import { CnaeMultiSelect } from "./CnaeMultiSelect";
 import { LegalNatureSelect } from "./LegalNatureSelect";
+import { COMPACT_INPUT_OVERRIDE, COMPACT_SELECT_CLASS } from "./styles";
 
 type CaptureTab = "search" | "single";
 
@@ -162,7 +163,13 @@ function ToggleSwitch({
 	onToggle: (next: boolean) => void;
 }) {
 	return (
-		<div className="flex items-center gap-2.5">
+		<div
+			className={`flex items-center gap-2 rounded-lg border px-2.5 py-1.5 transition-colors ${
+				checked
+					? "border-primary-500/50 bg-info-50"
+					: "border-line-strong bg-canvas hover:border-grid"
+			}`}
+		>
 			<button
 				id={id}
 				type="button"
@@ -172,18 +179,18 @@ function ToggleSwitch({
 				className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
 					checked
 						? "border-primary-500 bg-primary-500"
-						: "border-line-strong bg-canvas"
+						: "border-ink-subtle bg-grid"
 				}`}
 			>
 				<span
-					className={`inline-block size-3.5 rounded-full bg-white shadow-xs transition-transform ${
+					className={`inline-block size-3.5 rounded-full bg-white shadow-sm transition-transform ${
 						checked ? "translate-x-4" : "translate-x-0.5"
 					}`}
 				/>
 			</button>
 			<label
 				htmlFor={id}
-				className="cursor-pointer select-none text-xs font-semibold text-ink-strong"
+				className="cursor-pointer select-none text-[12px] leading-tight font-semibold text-ink-strong"
 			>
 				{label}
 			</label>
@@ -232,11 +239,12 @@ function TagListField({
 					value={value}
 					maxLength={maxLength}
 					inputMode={inputMode}
+					className={COMPACT_INPUT_OVERRIDE}
 					onChange={(e) => onValueChange(e.target.value)}
 					onKeyDown={handleKeyDown}
 				/>
 			</Field>
-			<p className="text-[11px] text-ink-muted">{hint}</p>
+			<p className="text-[11px] leading-snug text-ink">{hint}</p>
 			{items.length > 0 ? (
 				<div className="mt-0.5 flex flex-wrap gap-1.5">
 					{items.map((item) => (
@@ -284,7 +292,7 @@ function CandidateCard({
 	return (
 		<article
 			data-testid={`cnpj-candidate-${item.cnpj}`}
-			className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 shadow-xs transition-colors hover:border-line-strong"
+			className="flex flex-col gap-2.5 rounded-xl border border-line-strong bg-surface p-3.5 shadow-xs transition-colors hover:border-grid"
 		>
 			<div className="flex flex-wrap items-start justify-between gap-2">
 				<div className="flex min-w-0 flex-1 items-start gap-3">
@@ -1040,684 +1048,700 @@ export function CnpjCapturePage() {
 			) : null}
 
 			{/* Seletor de abas */}
-			<div
-				role="tablist"
-				aria-label="Modos de captura por CNPJ"
-				className="mb-4 inline-flex rounded-lg border border-line bg-surface p-1"
-			>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === "search"}
-					onClick={() => setTab("search")}
-					className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
-						tab === "search"
-							? "bg-primary-500 text-white"
-							: "text-ink-muted hover:text-ink-strong"
-					}`}
-				>
-					Busca por filtros (Paginada)
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={tab === "single"}
-					onClick={() => setTab("single")}
-					className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
-						tab === "single"
-							? "bg-primary-500 text-white"
-							: "text-ink-muted hover:text-ink-strong"
-					}`}
-				>
-					Consultar CNPJ único
-				</button>
-			</div>
-
-			{errorMsg ? (
+			<div className="max-w-6xl">
 				<div
-					role="alert"
-					className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-500 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-600"
+					role="tablist"
+					aria-label="Modos de captura por CNPJ"
+					className="mb-3 inline-flex rounded-lg border border-grid bg-ink-soft p-1"
 				>
-					<span>{errorMsg}</span>
-					{errorUpgradeUrl ? (
-						<a
-							href={errorUpgradeUrl}
-							target="_blank"
-							rel="noopener noreferrer"
-							className="underline"
-						>
-							Ver planos
-						</a>
-					) : null}
+					<button
+						type="button"
+						role="tab"
+						aria-selected={tab === "search"}
+						onClick={() => setTab("search")}
+						className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+							tab === "search"
+								? "bg-primary-500 text-white shadow-xs"
+								: "text-ink hover:text-ink-strong"
+						}`}
+					>
+						Busca por filtros (Paginada)
+					</button>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={tab === "single"}
+						onClick={() => setTab("single")}
+						className={`rounded-md px-3 py-1.5 text-xs font-bold transition-colors ${
+							tab === "single"
+								? "bg-primary-500 text-white shadow-xs"
+								: "text-ink hover:text-ink-strong"
+						}`}
+					>
+						Consultar CNPJ único
+					</button>
 				</div>
-			) : null}
 
-			{feedback ? (
-				<output className="mb-4 block rounded-lg border border-success-500 bg-success-50 px-4 py-3 text-sm font-semibold text-success-600">
-					{feedback}
-				</output>
-			) : null}
+				{errorMsg ? (
+					<div
+						role="alert"
+						className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-brand-500 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-600"
+					>
+						<span>{errorMsg}</span>
+						{errorUpgradeUrl ? (
+							<a
+								href={errorUpgradeUrl}
+								target="_blank"
+								rel="noopener noreferrer"
+								className="underline"
+							>
+								Ver planos
+							</a>
+						) : null}
+					</div>
+				) : null}
 
-			{tab === "search" ? (
-				<div className="flex flex-col gap-4">
-					<Card className="p-4 sm:p-5">
-						<form onSubmit={handleSearchSubmit} className="flex flex-col gap-5">
-							{/* Seção 1: Busca e atividade */}
-							<section className="flex flex-col gap-3">
-								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
-									Busca e atividade
-								</h2>
-								<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-									<div className="flex flex-col gap-1">
-										<Field label="Razão Social ou Nome Fantasia">
-											<TextInput
-												aria-label="Razão Social ou Nome Fantasia"
-												placeholder="Digite o termo e pressione Enter"
-												value={termInput}
-												onChange={(e) => setTermInput(e.target.value)}
-												onKeyDown={(e) => {
-													if (e.key === "Enter") {
-														e.preventDefault();
-														addTerm(termInput);
-													}
-												}}
-											/>
-										</Field>
-										<p className="text-[11px] text-ink-muted">
-											Adicione um ou mais termos de busca (mín. 3 letras).
-											Pressione Enter para adicionar.
-										</p>
-										{selectedTerms.length > 0 ? (
-											<div className="mt-0.5 flex flex-wrap gap-1.5">
-												{selectedTerms.map((term) => (
-													<span
-														key={term}
-														className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
-													>
-														{term}
-														<button
-															type="button"
-															aria-label={`Remover termo ${term}`}
-															onClick={() => removeTerm(term)}
-															className="ml-0.5 font-bold hover:text-brand-600"
+				{feedback ? (
+					<output className="mb-4 block rounded-lg border border-success-500 bg-success-50 px-4 py-3 text-sm font-semibold text-success-600">
+						{feedback}
+					</output>
+				) : null}
+
+				{tab === "search" ? (
+					<div className="flex flex-col gap-3">
+						<Card className="border-line-strong p-3.5 shadow-xs sm:p-4">
+							<form
+								onSubmit={handleSearchSubmit}
+								className="flex flex-col gap-3.5"
+							>
+								{/* Seção 1: Busca e atividade */}
+								<section className="flex flex-col gap-2.5">
+									<h2 className="text-[11px] font-bold uppercase tracking-wider text-ink-strong">
+										Busca e atividade
+									</h2>
+									<div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-4">
+										<div className="flex flex-col gap-1">
+											<Field label="Razão Social ou Nome Fantasia">
+												<TextInput
+													aria-label="Razão Social ou Nome Fantasia"
+													placeholder="Termo + Enter"
+													value={termInput}
+													className={COMPACT_INPUT_OVERRIDE}
+													onChange={(e) => setTermInput(e.target.value)}
+													onKeyDown={(e) => {
+														if (e.key === "Enter") {
+															e.preventDefault();
+															addTerm(termInput);
+														}
+													}}
+												/>
+											</Field>
+											<p className="text-[11px] leading-snug text-ink">
+												Mín. 3 letras. Enter para adicionar.
+											</p>
+											{selectedTerms.length > 0 ? (
+												<div className="mt-0.5 flex flex-wrap gap-1.5">
+													{selectedTerms.map((term) => (
+														<span
+															key={term}
+															className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
 														>
-															×
-														</button>
-													</span>
-												))}
-											</div>
-										) : null}
+															{term}
+															<button
+																type="button"
+																aria-label={`Remover termo ${term}`}
+																onClick={() => removeTerm(term)}
+																className="ml-0.5 font-bold hover:text-brand-600"
+															>
+																×
+															</button>
+														</span>
+													))}
+												</div>
+											) : null}
+										</div>
+										<CnaeMultiSelect
+											label="CNAE Principal"
+											ariaLabel="Buscar CNAE principal"
+											placeholder="Área ou código (ex.: TI, 6203)"
+											hint="Busca dinâmica. Vários CNAEs."
+											selected={selectedPrimaryCnaes}
+											onChange={handlePrimaryCnaesChange}
+											enabled={apiEnabled}
+										/>
+										<CnaeMultiSelect
+											label="CNAE Secundário (Sub-CNAE)"
+											ariaLabel="Buscar CNAE secundário"
+											placeholder="Área ou código secundário"
+											hint="Sub-CNAEs da empresa."
+											selected={selectedSecondaryCnaes}
+											onChange={handleSecondaryCnaesChange}
+											enabled={apiEnabled}
+										/>
+										<LegalNatureSelect
+											selected={selectedLegalNature}
+											onChange={handleLegalNatureChange}
+											enabled={apiEnabled}
+										/>
 									</div>
-									<LegalNatureSelect
-										selected={selectedLegalNature}
-										onChange={handleLegalNatureChange}
-										enabled={apiEnabled}
-									/>
-								</div>
+								</section>
 
-								<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-									<CnaeMultiSelect
-										label="CNAE Principal"
-										ariaLabel="Buscar CNAE principal"
-										placeholder="Digite área ou código (ex.: TI, software, 6203)..."
-										hint="Busca dinâmica por código ou proximidade terminológica. Adicione vários CNAEs."
-										selected={selectedPrimaryCnaes}
-										onChange={handlePrimaryCnaesChange}
-										enabled={apiEnabled}
-									/>
-									<CnaeMultiSelect
-										label="CNAE Secundário (Sub-CNAE)"
-										ariaLabel="Buscar CNAE secundário"
-										placeholder="Digite área ou código secundário (ex.: TI, consultoria)..."
-										hint="Filtra empresas que possuem qualquer um destes sub-CNAEs."
-										selected={selectedSecondaryCnaes}
-										onChange={handleSecondaryCnaesChange}
-										enabled={apiEnabled}
-									/>
-								</div>
-							</section>
-
-							{/* Seção 2: Localização e situação */}
-							<section className="flex flex-col gap-3 border-t border-line pt-4">
-								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
-									Localização e situação
-								</h2>
-								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-									<Field label="Situação Cadastral">
-										<select
-											aria-label="Situação cadastral"
-											value={filters.situacao_cadastral ?? ""}
-											onChange={(e) =>
-												updateFilter("situacao_cadastral", e.target.value)
-											}
-											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-										>
-											{situationOptions.map((opt) => (
-												<option key={opt.value} value={opt.value}>
-													{opt.label}
-												</option>
-											))}
-										</select>
-									</Field>
-									<Field label="Estado (UF)">
-										<select
-											aria-label="UF"
-											value={filters.estado_id ?? ""}
-											onChange={(e) => handleStateChange(e.target.value)}
-											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-										>
-											{stateOptions.map((opt) => (
-												<option key={opt.value} value={opt.value}>
-													{opt.label}
-												</option>
-											))}
-										</select>
-									</Field>
-									<div className="flex flex-col gap-1">
-										<Field label="Município">
+								{/* Seção 2: Localização e situação */}
+								<section className="flex flex-col gap-2.5 border-t border-line-strong pt-3.5">
+									<h2 className="text-[11px] font-bold uppercase tracking-wider text-ink-strong">
+										Localização e situação
+									</h2>
+									<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+										<Field label="Situação Cadastral">
 											<select
-												aria-label="Cidade"
-												value=""
-												disabled={
-													!apiEnabled ||
-													citiesQuery.isLoading ||
-													selectedCities.length >= 50
+												aria-label="Situação cadastral"
+												value={filters.situacao_cadastral ?? ""}
+												onChange={(e) =>
+													updateFilter("situacao_cadastral", e.target.value)
 												}
-												onChange={(e) => {
-													const cityId = e.target.value;
-													if (!cityId) return;
-													const city = cityOptions.find((c) => c.id === cityId);
-													if (city) addCity(city);
-												}}
-												className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+												className={COMPACT_SELECT_CLASS}
 											>
-												{citiesQuery.isLoading ? (
-													<option value="">Carregando cidades…</option>
-												) : (
-													<option value="">
-														{filters.estado_id
-															? `Selecione uma cidade de ${filters.estado_id}`
-															: "Selecione uma cidade (todas do Brasil)"}
-													</option>
-												)}
-												{cityOptions.map((city) => (
-													<option
-														key={city.id}
-														value={city.id}
-														disabled={selectedCities.some(
-															(c) => c.id === city.id,
-														)}
-													>
-														{city.nome} ({city.id})
+												{situationOptions.map((opt) => (
+													<option key={opt.value} value={opt.value}>
+														{opt.label}
 													</option>
 												))}
 											</select>
 										</Field>
-										{citiesQuery.isError ? (
-											<p className="text-[11px] font-semibold text-brand-600">
-												Não foi possível carregar a lista de cidades da API.
-											</p>
-										) : !citiesQuery.isLoading && cityOptions.length > 0 ? (
-											<p className="text-[11px] text-ink-muted">
-												{NUMBER_FMT.format(cityOptions.length)} cidades
-												disponíveis
-											</p>
-										) : null}
+										<Field label="Estado (UF)">
+											<select
+												aria-label="UF"
+												value={filters.estado_id ?? ""}
+												onChange={(e) => handleStateChange(e.target.value)}
+												className={COMPACT_SELECT_CLASS}
+											>
+												{stateOptions.map((opt) => (
+													<option key={opt.value} value={opt.value}>
+														{opt.label}
+													</option>
+												))}
+											</select>
+										</Field>
+										<div className="flex flex-col gap-1">
+											<Field label="Município">
+												<select
+													aria-label="Cidade"
+													value=""
+													disabled={
+														!apiEnabled ||
+														citiesQuery.isLoading ||
+														selectedCities.length >= 50
+													}
+													onChange={(e) => {
+														const cityId = e.target.value;
+														if (!cityId) return;
+														const city = cityOptions.find(
+															(c) => c.id === cityId,
+														);
+														if (city) addCity(city);
+													}}
+													className={COMPACT_SELECT_CLASS}
+												>
+													{citiesQuery.isLoading ? (
+														<option value="">Carregando cidades…</option>
+													) : (
+														<option value="">
+															{filters.estado_id
+																? `Selecione uma cidade de ${filters.estado_id}`
+																: "Selecione uma cidade (todas do Brasil)"}
+														</option>
+													)}
+													{cityOptions.map((city) => (
+														<option
+															key={city.id}
+															value={city.id}
+															disabled={selectedCities.some(
+																(c) => c.id === city.id,
+															)}
+														>
+															{city.nome} ({city.id})
+														</option>
+													))}
+												</select>
+											</Field>
+											{citiesQuery.isError ? (
+												<p className="text-[11px] font-semibold text-brand-600">
+													Não foi possível carregar a lista de cidades da API.
+												</p>
+											) : !citiesQuery.isLoading && cityOptions.length > 0 ? (
+												<p className="text-[11px] text-ink">
+													{NUMBER_FMT.format(cityOptions.length)} cidades
+													disponíveis
+												</p>
+											) : null}
+										</div>
+									</div>
+
+									{selectedCities.length > 0 ? (
+										<div className="flex flex-wrap gap-1.5">
+											{selectedCities.map((city) => (
+												<span
+													key={city.id}
+													className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
+												>
+													{city.nome} ({city.id})
+													<button
+														type="button"
+														aria-label={`Remover cidade ${city.nome}`}
+														onClick={() => removeCity(city.id)}
+														className="ml-0.5 font-bold hover:text-brand-600"
+													>
+														×
+													</button>
+												</span>
+											))}
+										</div>
+									) : null}
+
+									<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+										<TagListField
+											label="Bairro"
+											ariaLabel="Bairro"
+											placeholder="Digite o nome do bairro"
+											hint="Enter para adicionar."
+											value={bairroInput}
+											items={selectedBairros}
+											onValueChange={setBairroInput}
+											onAdd={addBairro}
+											onRemove={removeBairro}
+										/>
+										<TagListField
+											label="CEP"
+											ariaLabel="CEP"
+											placeholder="Somente 8 dígitos"
+											hint="Enter para adicionar."
+											value={cepInput}
+											items={selectedCeps}
+											maxLength={9}
+											inputMode="numeric"
+											onValueChange={setCepInput}
+											onAdd={addCep}
+											onRemove={removeCep}
+										/>
+										<TagListField
+											label="DDD"
+											ariaLabel="DDD"
+											placeholder="2 dígitos"
+											hint="Enter para adicionar."
+											value={dddInput}
+											items={selectedDdds}
+											maxLength={2}
+											inputMode="numeric"
+											onValueChange={setDddInput}
+											onAdd={addDdd}
+											onRemove={removeDdd}
+										/>
+									</div>
+								</section>
+
+								{/* Seção 3: Data de abertura e capital social */}
+								<section className="flex flex-col gap-2.5 border-t border-line-strong pt-3.5">
+									<h2 className="text-[11px] font-bold uppercase tracking-wider text-ink-strong">
+										Data de abertura e capital social
+									</h2>
+									<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+										<Field label="Data de abertura — a partir de">
+											<TextInput
+												type="date"
+												value={filters.data_inicio_atividade_de ?? ""}
+												className={COMPACT_INPUT_OVERRIDE}
+												onChange={(e) =>
+													updateFilter(
+														"data_inicio_atividade_de",
+														e.target.value,
+													)
+												}
+											/>
+										</Field>
+										<Field label="Data de abertura — até">
+											<TextInput
+												type="date"
+												value={filters.data_inicio_atividade_ate ?? ""}
+												className={COMPACT_INPUT_OVERRIDE}
+												onChange={(e) =>
+													updateFilter(
+														"data_inicio_atividade_ate",
+														e.target.value,
+													)
+												}
+											/>
+										</Field>
+										<Field label="Capital social mínimo (R$)">
+											<TextInput
+												aria-label="Capital social mínimo (R$)"
+												type="number"
+												min={0}
+												step="0.01"
+												placeholder="A partir de"
+												value={capitalMinInput}
+												className={COMPACT_INPUT_OVERRIDE}
+												onChange={(e) => setCapitalMinInput(e.target.value)}
+											/>
+										</Field>
+										<Field label="Capital social máximo (R$)">
+											<TextInput
+												aria-label="Capital social máximo (R$)"
+												type="number"
+												min={0}
+												step="0.01"
+												placeholder="Até"
+												value={capitalMaxInput}
+												className={COMPACT_INPUT_OVERRIDE}
+												onChange={(e) => setCapitalMaxInput(e.target.value)}
+											/>
+										</Field>
+									</div>
+								</section>
+
+								{/* Seção 4: Filtros adicionais */}
+								<section className="flex flex-col gap-2.5 border-t border-line-strong pt-3.5">
+									<div className="flex flex-wrap items-center justify-between gap-2">
+										<h2 className="text-[11px] font-bold uppercase tracking-wider text-ink-strong">
+											Filtros adicionais
+										</h2>
+										<span className="text-[11px] text-ink">
+											Aplicados após a busca na API sobre os dados completos de
+											cada empresa.
+										</span>
+									</div>
+									<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
+										<ToggleSwitch
+											id="cnpj-filter-somente-mei"
+											label="Somente MEI"
+											checked={Boolean(filters.somente_mei)}
+											onToggle={(next) =>
+												setToggle("somente_mei", next, "excluir_mei")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-excluir-mei"
+											label="Excluir MEI"
+											checked={Boolean(filters.excluir_mei)}
+											onToggle={(next) =>
+												setToggle("excluir_mei", next, "somente_mei")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-somente-simples"
+											label="Somente Simples Nacional"
+											checked={Boolean(filters.somente_simples)}
+											onToggle={(next) =>
+												setToggle("somente_simples", next, "excluir_simples")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-excluir-simples"
+											label="Excluir Simples Nacional"
+											checked={Boolean(filters.excluir_simples)}
+											onToggle={(next) =>
+												setToggle("excluir_simples", next, "somente_simples")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-somente-matriz"
+											label="Somente matriz"
+											checked={Boolean(filters.somente_matriz)}
+											onToggle={(next) =>
+												setToggle("somente_matriz", next, "somente_filial")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-somente-filial"
+											label="Somente filial"
+											checked={Boolean(filters.somente_filial)}
+											onToggle={(next) =>
+												setToggle("somente_filial", next, "somente_matriz")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-com-telefone"
+											label="Com contato de telefone"
+											checked={Boolean(filters.com_telefone)}
+											onToggle={(next) => setToggle("com_telefone", next)}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-somente-fixo"
+											label="Somente telefone fixo"
+											checked={Boolean(filters.somente_fixo)}
+											onToggle={(next) =>
+												setToggle("somente_fixo", next, "somente_celular")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-somente-celular"
+											label="Somente celular"
+											checked={Boolean(filters.somente_celular)}
+											onToggle={(next) =>
+												setToggle("somente_celular", next, "somente_fixo")
+											}
+										/>
+										<ToggleSwitch
+											id="cnpj-filter-com-email"
+											label="Com e-mail"
+											checked={Boolean(filters.com_email)}
+											onToggle={(next) => setToggle("com_email", next)}
+										/>
+									</div>
+								</section>
+
+								{multiCityCnaeWarning ? (
+									<output
+										data-testid="multicity-cnae-warning"
+										className="block rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-ink-strong"
+									>
+										<strong>Atenção:</strong> combinar{" "}
+										<strong>várias cidades</strong> com <strong>CNAE</strong>{" "}
+										pode passar do tempo limite de 8 segundos (erro 503). Se
+										falhar, pesquise uma cidade por vez ou use o estado (UF) com
+										CNAE principal.
+									</output>
+								) : null}
+
+								<div className="flex flex-wrap items-end justify-between gap-3 border-t border-line-strong pt-3">
+									<div className="flex flex-wrap items-end gap-2">
+										<Field label="Por página">
+											<select
+												aria-label="Resultados por página"
+												value={limite}
+												onChange={(e) => setLimite(Number(e.target.value))}
+												className="h-9 rounded-md border border-grid bg-ink-soft px-3 text-[13px] font-semibold text-ink-strong outline-none transition-colors hover:border-ink-muted focus:border-primary-500 focus:bg-surface focus:ring-2 focus:ring-primary-500/20"
+											>
+												{LIMIT_OPTIONS.map((val) => (
+													<option key={val} value={val}>
+														{val} empresas
+													</option>
+												))}
+											</select>
+										</Field>
+										<Field label="Capturar em lote (qtd)">
+											<TextInput
+												type="number"
+												min={1}
+												max={100}
+												value={maxBatchLeads}
+												onChange={(e) =>
+													setMaxBatchLeads(
+														Math.min(
+															100,
+															Math.max(1, Number(e.target.value) || 1),
+														),
+													)
+												}
+												className={`w-24 ${COMPACT_INPUT_OVERRIDE}`}
+											/>
+										</Field>
+										<Button
+											type="button"
+											variant="outline"
+											disabled={busy}
+											onClick={handleBatchCapture}
+										>
+											{importBatchMutation.isPending
+												? "Capturando…"
+												: "Capturar em lote"}
+										</Button>
+									</div>
+									<div className="flex flex-wrap items-center gap-2">
+										<Button
+											type="button"
+											variant="outline"
+											disabled={busy}
+											onClick={handleResetFilters}
+										>
+											Limpar filtros
+										</Button>
+										<Button type="submit" variant="primary" disabled={busy}>
+											{searchMutation.isPending
+												? "Buscando…"
+												: "Buscar empresas"}
+										</Button>
 									</div>
 								</div>
+							</form>
+						</Card>
 
-								{selectedCities.length > 0 ? (
-									<div className="flex flex-wrap gap-1.5">
-										{selectedCities.map((city) => (
-											<span
-												key={city.id}
-												className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
-											>
-												{city.nome} ({city.id})
-												<button
-													type="button"
-													aria-label={`Remover cidade ${city.nome}`}
-													onClick={() => removeCity(city.id)}
-													className="ml-0.5 font-bold hover:text-brand-600"
-												>
-													×
-												</button>
-											</span>
+						{searchResult ? (
+							<Card className="flex flex-col gap-3.5 border-line-strong p-3.5 shadow-xs sm:p-4">
+								{searchResult.warnings.length > 0 ? (
+									<div className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-ink-strong">
+										{searchResult.warnings.map((w) => (
+											<p key={w}>{w}</p>
 										))}
 									</div>
 								) : null}
 
-								<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-									<TagListField
-										label="Bairro"
-										ariaLabel="Bairro"
-										placeholder="Digite o nome do bairro"
-										hint="Pressione Enter para adicionar."
-										value={bairroInput}
-										items={selectedBairros}
-										onValueChange={setBairroInput}
-										onAdd={addBairro}
-										onRemove={removeBairro}
-									/>
-									<TagListField
-										label="CEP"
-										ariaLabel="CEP"
-										placeholder="Somente 8 dígitos"
-										hint="Pressione Enter para adicionar."
-										value={cepInput}
-										items={selectedCeps}
-										maxLength={9}
-										inputMode="numeric"
-										onValueChange={setCepInput}
-										onAdd={addCep}
-										onRemove={removeCep}
-									/>
-									<TagListField
-										label="DDD"
-										ariaLabel="DDD"
-										placeholder="2 dígitos"
-										hint="Pressione Enter para adicionar."
-										value={dddInput}
-										items={selectedDdds}
-										maxLength={2}
-										inputMode="numeric"
-										onValueChange={setDddInput}
-										onAdd={addDdd}
-										onRemove={removeDdd}
-									/>
-								</div>
-							</section>
+								<div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
+									<div className="flex flex-wrap items-center gap-3">
+										<label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-strong">
+											<input
+												type="checkbox"
+												checked={allAvailableSelected}
+												disabled={availableItems.length === 0}
+												onChange={toggleSelectAll}
+												className="size-4 accent-primary-500"
+											/>
+											Selecionar todos disponíveis ({availableItems.length})
+										</label>
+										<span className="text-xs text-ink-muted">
+											Total:{" "}
+											<strong>
+												{searchResult.pagination.total_limitado ? "+" : ""}
+												{NUMBER_FMT.format(searchResult.pagination.total)}
+											</strong>{" "}
+											· Página {cursorStack.length + 1}
+										</span>
+									</div>
 
-							{/* Seção 3: Data de abertura e capital social */}
-							<section className="flex flex-col gap-3 border-t border-line pt-4">
-								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
-									Data de abertura e capital social
-								</h2>
-								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-									<Field label="Data de abertura — a partir de">
-										<TextInput
-											type="date"
-											value={filters.data_inicio_atividade_de ?? ""}
-											onChange={(e) =>
-												updateFilter("data_inicio_atividade_de", e.target.value)
-											}
-										/>
-									</Field>
-									<Field label="Data de abertura — até">
-										<TextInput
-											type="date"
-											value={filters.data_inicio_atividade_ate ?? ""}
-											onChange={(e) =>
-												updateFilter(
-													"data_inicio_atividade_ate",
-													e.target.value,
-												)
-											}
-										/>
-									</Field>
-									<Field label="Capital social mínimo (R$)">
-										<TextInput
-											aria-label="Capital social mínimo (R$)"
-											type="number"
-											min={0}
-											step="0.01"
-											placeholder="A partir de"
-											value={capitalMinInput}
-											onChange={(e) => setCapitalMinInput(e.target.value)}
-										/>
-									</Field>
-									<Field label="Capital social máximo (R$)">
-										<TextInput
-											aria-label="Capital social máximo (R$)"
-											type="number"
-											min={0}
-											step="0.01"
-											placeholder="Até"
-											value={capitalMaxInput}
-											onChange={(e) => setCapitalMaxInput(e.target.value)}
-										/>
-									</Field>
-								</div>
-							</section>
-
-							{/* Seção 4: Filtros adicionais */}
-							<section className="flex flex-col gap-3 border-t border-line pt-4">
-								<div className="flex flex-wrap items-center justify-between gap-2">
-									<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
-										Filtros adicionais
-									</h2>
-									<span className="text-[11px] text-ink-muted">
-										Aplicados após a busca na API sobre os dados completos de
-										cada empresa.
-									</span>
-								</div>
-								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-									<ToggleSwitch
-										id="cnpj-filter-somente-mei"
-										label="Somente MEI"
-										checked={Boolean(filters.somente_mei)}
-										onToggle={(next) =>
-											setToggle("somente_mei", next, "excluir_mei")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-excluir-mei"
-										label="Excluir MEI"
-										checked={Boolean(filters.excluir_mei)}
-										onToggle={(next) =>
-											setToggle("excluir_mei", next, "somente_mei")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-somente-simples"
-										label="Somente Simples Nacional"
-										checked={Boolean(filters.somente_simples)}
-										onToggle={(next) =>
-											setToggle("somente_simples", next, "excluir_simples")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-excluir-simples"
-										label="Excluir Simples Nacional"
-										checked={Boolean(filters.excluir_simples)}
-										onToggle={(next) =>
-											setToggle("excluir_simples", next, "somente_simples")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-somente-matriz"
-										label="Somente matriz"
-										checked={Boolean(filters.somente_matriz)}
-										onToggle={(next) =>
-											setToggle("somente_matriz", next, "somente_filial")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-somente-filial"
-										label="Somente filial"
-										checked={Boolean(filters.somente_filial)}
-										onToggle={(next) =>
-											setToggle("somente_filial", next, "somente_matriz")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-com-telefone"
-										label="Com contato de telefone"
-										checked={Boolean(filters.com_telefone)}
-										onToggle={(next) => setToggle("com_telefone", next)}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-somente-fixo"
-										label="Somente telefone fixo"
-										checked={Boolean(filters.somente_fixo)}
-										onToggle={(next) =>
-											setToggle("somente_fixo", next, "somente_celular")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-somente-celular"
-										label="Somente celular"
-										checked={Boolean(filters.somente_celular)}
-										onToggle={(next) =>
-											setToggle("somente_celular", next, "somente_fixo")
-										}
-									/>
-									<ToggleSwitch
-										id="cnpj-filter-com-email"
-										label="Com e-mail"
-										checked={Boolean(filters.com_email)}
-										onToggle={(next) => setToggle("com_email", next)}
-									/>
-								</div>
-							</section>
-
-							{multiCityCnaeWarning ? (
-								<output
-									data-testid="multicity-cnae-warning"
-									className="block rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-ink-strong"
-								>
-									<strong>Atenção:</strong> combinar{" "}
-									<strong>várias cidades</strong> com <strong>CNAE</strong> pode
-									passar do tempo limite de 8 segundos (erro 503). Se falhar,
-									pesquise uma cidade por vez ou use o estado (UF) com CNAE
-									principal.
-								</output>
-							) : null}
-
-							<div className="flex flex-wrap items-end justify-between gap-3 border-t border-line pt-3">
-								<div className="flex flex-wrap items-end gap-2">
-									<Field label="Por página">
-										<select
-											aria-label="Resultados por página"
-											value={limite}
-											onChange={(e) => setLimite(Number(e.target.value))}
-											className="h-10 rounded-md border border-line-strong bg-surface px-3 text-sm"
+									<div className="flex flex-wrap items-end gap-2">
+										<Field label="Categoria interna">
+											<TextInput
+												placeholder="Opcional"
+												value={customSector}
+												onChange={(e) => setCustomSector(e.target.value)}
+												className={`w-40 ${COMPACT_INPUT_OVERRIDE}`}
+											/>
+										</Field>
+										<Field label="Temperatura">
+											<select
+												aria-label="Temperatura dos leads"
+												value={temperature}
+												onChange={(e) =>
+													setTemperature(
+														e.target.value as CnpjCaptureTemperature,
+													)
+												}
+												className="h-9 rounded-md border border-grid bg-ink-soft px-2.5 text-[13px] font-semibold text-ink-strong outline-none transition-colors hover:border-ink-muted focus:border-primary-500 focus:bg-surface focus:ring-2 focus:ring-primary-500/20"
+											>
+												<option value="QUENTE">Quente</option>
+												<option value="MORNO">Morno</option>
+												<option value="FRIO">Frio</option>
+											</select>
+										</Field>
+										<Button
+											type="button"
+											variant="brand"
+											disabled={selectedCnpjs.size === 0 || busy}
+											onClick={() => importSelected(Array.from(selectedCnpjs))}
 										>
-											{LIMIT_OPTIONS.map((val) => (
-												<option key={val} value={val}>
-													{val} empresas
-												</option>
-											))}
-										</select>
-									</Field>
-									<Field label="Capturar em lote (qtd)">
-										<TextInput
-											type="number"
-											min={1}
-											max={100}
-											value={maxBatchLeads}
-											onChange={(e) =>
-												setMaxBatchLeads(
-													Math.min(
-														100,
-														Math.max(1, Number(e.target.value) || 1),
-													),
-												)
-											}
-											className="w-28"
-										/>
-									</Field>
+											{importMutation.isPending
+												? "Importando…"
+												: `Importar selecionados para o Pool (${selectedCnpjs.size})`}
+										</Button>
+									</div>
+								</div>
+
+								{searchResult.items.length === 0 ? (
+									<p className="py-8 text-center text-sm text-ink-muted">
+										Nenhuma empresa encontrada para os filtros selecionados.
+									</p>
+								) : (
+									<div className="grid grid-cols-1 gap-3">
+										{searchResult.items.map((item) => (
+											<CandidateCard
+												key={item.cnpj}
+												item={item}
+												selectable
+												selected={selectedCnpjs.has(item.cnpj)}
+												onToggleSelect={() => toggleCnpj(item.cnpj)}
+											/>
+										))}
+									</div>
+								)}
+
+								<div className="flex items-center justify-between border-t border-line pt-3">
 									<Button
 										type="button"
 										variant="outline"
-										disabled={busy}
-										onClick={handleBatchCapture}
+										size="sm"
+										disabled={cursorStack.length === 0 || busy}
+										onClick={handlePrevPage}
 									>
-										{importBatchMutation.isPending
-											? "Capturando…"
-											: "Capturar em lote"}
+										← Anterior
 									</Button>
-								</div>
-								<div className="flex flex-wrap items-center gap-2">
-									<Button
-										type="button"
-										variant="outline"
-										disabled={busy}
-										onClick={handleResetFilters}
-									>
-										Limpar filtros
-									</Button>
-									<Button type="submit" variant="primary" disabled={busy}>
-										{searchMutation.isPending ? "Buscando…" : "Buscar empresas"}
-									</Button>
-								</div>
-							</div>
-						</form>
-					</Card>
-
-					{searchResult ? (
-						<Card className="flex flex-col gap-4 p-4 sm:p-5">
-							{searchResult.warnings.length > 0 ? (
-								<div className="rounded-lg border border-warning-200 bg-warning-50 px-3 py-2 text-xs text-ink-strong">
-									{searchResult.warnings.map((w) => (
-										<p key={w}>{w}</p>
-									))}
-								</div>
-							) : null}
-
-							<div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
-								<div className="flex flex-wrap items-center gap-3">
-									<label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-ink-strong">
-										<input
-											type="checkbox"
-											checked={allAvailableSelected}
-											disabled={availableItems.length === 0}
-											onChange={toggleSelectAll}
-											className="size-4 accent-primary-500"
-										/>
-										Selecionar todos disponíveis ({availableItems.length})
-									</label>
 									<span className="text-xs text-ink-muted">
-										Total:{" "}
-										<strong>
-											{searchResult.pagination.total_limitado ? "+" : ""}
-											{NUMBER_FMT.format(searchResult.pagination.total)}
-										</strong>{" "}
-										· Página {cursorStack.length + 1}
+										Página {cursorStack.length + 1}
 									</span>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={
+											!searchResult.pagination.tem_proxima_pagina ||
+											!searchResult.pagination.proximo_cursor ||
+											busy
+										}
+										onClick={handleNextPage}
+									>
+										Próxima página →
+									</Button>
 								</div>
+							</Card>
+						) : null}
+					</div>
+				) : (
+					<Card className="flex flex-col gap-4 border-line-strong p-3.5 shadow-xs sm:p-4">
+						<form
+							onSubmit={handleSingleLookup}
+							className="flex flex-wrap items-end gap-3"
+						>
+							<div className="min-w-[220px] flex-1">
+								<Field label="CNPJ">
+									<TextInput
+										inputMode="numeric"
+										maxLength={18}
+										placeholder="00.000.000/0001-91"
+										className={COMPACT_INPUT_OVERRIDE}
+										value={singleCnpj}
+										onChange={(e) => setSingleCnpj(maskCnpj(e.target.value))}
+									/>
+								</Field>
+							</div>
+							<Button
+								type="submit"
+								variant="primary"
+								disabled={lookupMutation.isPending}
+							>
+								{lookupMutation.isPending ? "Consultando…" : "Consultar"}
+							</Button>
+						</form>
 
-								<div className="flex flex-wrap items-end gap-2">
-									<Field label="Categoria interna">
-										<TextInput
-											placeholder="Opcional"
-											value={customSector}
-											onChange={(e) => setCustomSector(e.target.value)}
-											className="w-40"
-										/>
-									</Field>
-									<Field label="Temperatura">
-										<select
-											aria-label="Temperatura dos leads"
-											value={temperature}
-											onChange={(e) =>
-												setTemperature(e.target.value as CnpjCaptureTemperature)
-											}
-											className="h-10 rounded-md border border-line-strong bg-surface px-2.5 text-sm"
-										>
-											<option value="QUENTE">Quente</option>
-											<option value="MORNO">Morno</option>
-											<option value="FRIO">Frio</option>
-										</select>
-									</Field>
+						{lookupMutation.data ? (
+							<div className="flex flex-col gap-3">
+								<CandidateCard item={lookupMutation.data.item} />
+								<div className="flex flex-wrap items-center justify-between gap-2">
+									<span className="text-xs text-ink-muted">
+										{lookupMutation.data.item.cached304
+											? "Cache 304 — sem consumo de cota."
+											: "Consulta atualizada diretamente da API."}
+									</span>
 									<Button
 										type="button"
 										variant="brand"
-										disabled={selectedCnpjs.size === 0 || busy}
-										onClick={() => importSelected(Array.from(selectedCnpjs))}
+										disabled={
+											lookupMutation.data.item.alreadyInPool ||
+											importMutation.isPending
+										}
+										onClick={() =>
+											importSelected([lookupMutation.data.item.cnpj])
+										}
 									>
-										{importMutation.isPending
-											? "Importando…"
-											: `Importar selecionados para o Pool (${selectedCnpjs.size})`}
+										{lookupMutation.data.item.alreadyInPool
+											? "Já está no Pool"
+											: importMutation.isPending
+												? "Importando…"
+												: "Importar para o Pool"}
 									</Button>
 								</div>
 							</div>
-
-							{searchResult.items.length === 0 ? (
-								<p className="py-8 text-center text-sm text-ink-muted">
-									Nenhuma empresa encontrada para os filtros selecionados.
-								</p>
-							) : (
-								<div className="grid grid-cols-1 gap-3">
-									{searchResult.items.map((item) => (
-										<CandidateCard
-											key={item.cnpj}
-											item={item}
-											selectable
-											selected={selectedCnpjs.has(item.cnpj)}
-											onToggleSelect={() => toggleCnpj(item.cnpj)}
-										/>
-									))}
-								</div>
-							)}
-
-							<div className="flex items-center justify-between border-t border-line pt-3">
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									disabled={cursorStack.length === 0 || busy}
-									onClick={handlePrevPage}
-								>
-									← Anterior
-								</Button>
-								<span className="text-xs text-ink-muted">
-									Página {cursorStack.length + 1}
-								</span>
-								<Button
-									type="button"
-									variant="outline"
-									size="sm"
-									disabled={
-										!searchResult.pagination.tem_proxima_pagina ||
-										!searchResult.pagination.proximo_cursor ||
-										busy
-									}
-									onClick={handleNextPage}
-								>
-									Próxima página →
-								</Button>
-							</div>
-						</Card>
-					) : null}
-				</div>
-			) : (
-				<Card className="flex flex-col gap-4 p-4 sm:p-5">
-					<form
-						onSubmit={handleSingleLookup}
-						className="flex flex-wrap items-end gap-3"
-					>
-						<div className="min-w-[220px] flex-1">
-							<Field label="CNPJ">
-								<TextInput
-									inputMode="numeric"
-									maxLength={18}
-									placeholder="00.000.000/0001-91"
-									value={singleCnpj}
-									onChange={(e) => setSingleCnpj(maskCnpj(e.target.value))}
-								/>
-							</Field>
-						</div>
-						<Button
-							type="submit"
-							variant="primary"
-							disabled={lookupMutation.isPending}
-						>
-							{lookupMutation.isPending ? "Consultando…" : "Consultar"}
-						</Button>
-					</form>
-
-					{lookupMutation.data ? (
-						<div className="flex flex-col gap-3">
-							<CandidateCard item={lookupMutation.data.item} />
-							<div className="flex flex-wrap items-center justify-between gap-2">
-								<span className="text-xs text-ink-muted">
-									{lookupMutation.data.item.cached304
-										? "Cache 304 — sem consumo de cota."
-										: "Consulta atualizada diretamente da API."}
-								</span>
-								<Button
-									type="button"
-									variant="brand"
-									disabled={
-										lookupMutation.data.item.alreadyInPool ||
-										importMutation.isPending
-									}
-									onClick={() =>
-										importSelected([lookupMutation.data.item.cnpj])
-									}
-								>
-									{lookupMutation.data.item.alreadyInPool
-										? "Já está no Pool"
-										: importMutation.isPending
-											? "Importando…"
-											: "Importar para o Pool"}
-								</Button>
-							</div>
-						</div>
-					) : null}
-				</Card>
-			)}
+						) : null}
+					</Card>
+				)}
+			</div>
 		</>
 	);
 }

@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
 import { TextInput } from "#/components/ui/Field";
 import { type CnpjLegalNatureOption, useCnpjLegalNatures } from "./api";
+import { COMPACT_INPUT_OVERRIDE } from "./styles";
 
 export interface LegalNatureSelectProps {
 	selected: CnpjLegalNatureOption | null;
@@ -81,6 +82,7 @@ export function LegalNatureSelect({
 					aria-expanded={isOpen}
 					aria-controls={listboxId}
 					aria-autocomplete="list"
+					className={COMPACT_INPUT_OVERRIDE}
 					placeholder="Código ou nome da natureza"
 					value={query}
 					disabled={!enabled}
@@ -107,7 +109,7 @@ export function LegalNatureSelect({
 						id={listboxId}
 						role="listbox"
 						aria-label="Sugestões de Natureza Jurídica"
-						className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-auto rounded-md border border-line bg-surface shadow-md"
+						className="absolute left-0 right-0 top-full z-20 mt-1 max-h-56 overflow-auto rounded-md border border-grid bg-surface shadow-lg"
 					>
 						{naturesQuery.isLoading ? (
 							<p className="px-3 py-2 text-xs text-ink-muted">
@@ -134,7 +136,7 @@ export function LegalNatureSelect({
 												aria-selected={isSelected}
 												onMouseDown={(e) => e.preventDefault()}
 												onClick={() => selectOption(item)}
-												className="flex w-full items-start justify-between gap-2 px-3 py-2 text-left text-xs transition-colors hover:bg-canvas"
+												className="flex w-full items-start justify-between gap-2 border-b border-line/60 px-3 py-2 text-left text-xs transition-colors last:border-b-0 hover:bg-ink-soft"
 											>
 												<span className="min-w-0">
 													<strong className="font-mono text-ink-strong">
