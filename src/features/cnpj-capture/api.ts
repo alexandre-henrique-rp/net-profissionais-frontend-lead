@@ -210,20 +210,18 @@ export function useCnpjCities(estadoId: string, enabled = true) {
 
 export function useCnpjCnaes(query: string, enabled = true) {
 	const cleaned = query.trim();
-	const digitsOnly = cleaned.replace(/\D/g, "");
-	const isPrefix =
-		digitsOnly.length >= 2 && digitsOnly.length <= 7 && /^\d+$/.test(cleaned);
-	const isName = !isPrefix && cleaned.length >= 2;
-	const canFetch = enabled && (isPrefix || isName);
 
 	return useQuery({
-		queryKey: ["integrations", "cnpj-capture", "cnaes", cleaned],
+		queryKey: ["integrations", "cnpj-capture", "cnaes", cleaned || "ALL"],
 		queryFn: () =>
 			apiFetch<CnpjCnaeOption[]>("/integrations/cnpj-capture/cnaes", {
-				query: isPrefix ? { prefixo: digitsOnly } : { nome: cleaned },
+				query: {
+					...(cleaned ? { q: cleaned } : {}),
+					limit: 60,
+				},
 			}),
-		enabled: canFetch,
-		staleTime: 60_000,
+		enabled,
+		staleTime: 5 * 60 * 1000,
 		retry: false,
 	});
 }

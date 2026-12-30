@@ -120,13 +120,33 @@ describe("CnpjCapturePage", () => {
 					{ id: "4123", nome: "BELO HORIZONTE" },
 				]);
 			},
-			"GET /integrations/cnpj-capture/cnaes": () =>
-				envelope([
+			"GET /integrations/cnpj-capture/cnaes": ({ url }) => {
+				const q = (url.searchParams.get("q") ?? "").toLowerCase();
+				const all = [
+					{
+						codigo: "6201501",
+						descricao:
+							"Desenvolvimento de programas de computador sob encomenda",
+					},
 					{
 						codigo: "6203100",
 						descricao: "Desenvolvimento e licenciamento de software",
 					},
-				]),
+					{
+						codigo: "6204000",
+						descricao: "Consultoria em tecnologia da informação",
+					},
+				];
+				if (q === "ti") {
+					return envelope(all);
+				}
+				return envelope(
+					all.filter(
+						(c) =>
+							c.codigo.includes(q) || c.descricao.toLowerCase().includes(q),
+					),
+				);
+			},
 			"POST /integrations/cnpj-capture/search": ({ body }) => {
 				const input = body as { cursor?: string };
 				if (input.cursor === "cursor-p2") {
@@ -224,12 +244,30 @@ describe("CnpjCapturePage", () => {
 			),
 		).toBe(true);
 
-		// Seleciona CNAE principal via catálogo
-		fireEvent.change(
-			screen.getByPlaceholderText("Buscar CNAE por nome ou prefixo"),
-			{ target: { value: "6203" } },
-		);
-		fireEvent.click(await screen.findByText("6203100"));
+		// Seleciona dois CNAEs principais buscando por "ti"
+		const primaryInput = screen.getByLabelText("Buscar CNAE principal");
+		fireEvent.focus(primaryInput);
+		fireEvent.change(primaryInput, { target: { value: "ti" } });
+		fireEvent.click(await screen.findByRole("option", { name: /6201501/ }));
+		fireEvent.change(primaryInput, { target: { value: "ti" } });
+		fireEvent.click(await screen.findByRole("option", { name: /6203100/ }));
+
+		// Seleciona CNAE secundário (Sub-CNAE) separado
+		fireEvent.keyDown(primaryInput, { key: "Escape" });
+		const secondaryInput = screen.getByLabelText("Buscar CNAE secundário");
+		fireEvent.focus(secondaryInput);
+		fireEvent.change(secondaryInput, { target: { value: "ti" } });
+		fireEvent.click(await screen.findByRole("option", { name: /6204000/ }));
+
+		expect(
+			screen.getByRole("button", { name: "Remover CNAE 6201501" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Remover CNAE 6203100" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Remover CNAE 6204000" }),
+		).toBeInTheDocument();
 
 		// Seleciona duas cidades no select e verifica aviso de múltiplas cidades + CNAE
 		fireEvent.change(citySelect, { target: { value: "7107" } });
@@ -253,7 +291,9 @@ describe("CnpjCapturePage", () => {
 					call.path === "/integrations/cnpj-capture/search" &&
 					(call.body as { cidade_id?: string })?.cidade_id === "7107,6001" &&
 					(call.body as { atividade_principal_id?: string })
-						?.atividade_principal_id === "6203100",
+						?.atividade_principal_id === "6201501,6203100" &&
+					(call.body as { atividade_secundaria_id?: string })
+						?.atividade_secundaria_id === "6204000",
 			),
 		).toBe(true);
 		expect(screen.getByText("Cache 304")).toBeInTheDocument();
@@ -383,5 +423,48 @@ describe("CnpjCapturePage", () => {
 		expect(
 			screen.getByText(/Cache 304 — sem consumo de cota/i),
 		).toBeInTheDocument();
+	});
+
+	it("limpa chips de CNAE e cidades ao clicar em Limpar filtros", async () => {
+		installApiMock({
+			"GET /integrations/cnpj-capture/status": () =>
+				envelope({
+					enabled: true,
+					baseUrl: "https://cnpj.kingdevtec.com",
+					quota: QUOTA,
+				}),
+			"GET /integrations/cnpj-capture/cities": () =>
+				envelope([{ id: "7107", nome: "SAO PAULO" }]),
+			"GET /integrations/cnpj-capture/cnaes": () =>
+				envelope([
+					{ codigo: "6201501", descricao: "Desenvolvimento de software" },
+				]),
+		});
+
+		renderPage();
+
+		const citySelect = screen.getByLabelText("Cidade");
+		await screen.findByRole("option", { name: "SAO PAULO (7107)" });
+		fireEvent.change(citySelect, { target: { value: "7107" } });
+
+		const primaryInput = screen.getByLabelText("Buscar CNAE principal");
+		fireEvent.focus(primaryInput);
+		fireEvent.click(await screen.findByRole("option", { name: /6201501/ }));
+
+		expect(
+			screen.getByRole("button", { name: "Remover cidade SAO PAULO" }),
+		).toBeInTheDocument();
+		expect(
+			screen.getByRole("button", { name: "Remover CNAE 6201501" }),
+		).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Limpar filtros" }));
+
+		expect(
+			screen.queryByRole("button", { name: "Remover cidade SAO PAULO" }),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole("button", { name: "Remover CNAE 6201501" }),
+		).not.toBeInTheDocument();
 	});
 });

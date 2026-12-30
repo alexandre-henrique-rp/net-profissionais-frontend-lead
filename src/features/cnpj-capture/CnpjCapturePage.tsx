@@ -13,6 +13,7 @@ import {
 	type CnpjCaptureSearchResult,
 	type CnpjCaptureTemperature,
 	type CnpjCityOption,
+	type CnpjCnaeOption,
 	hasHeavyMultiCityCnaeWarning,
 	useCnpjCaptureImport,
 	useCnpjCaptureImportBatch,
@@ -20,14 +21,15 @@ import {
 	useCnpjCaptureSearch,
 	useCnpjCaptureStatus,
 	useCnpjCities,
-	useCnpjCnaes,
 	useCnpjStates,
 } from "./api";
+import { CnaeMultiSelect } from "./CnaeMultiSelect";
 
 type CaptureTab = "search" | "single";
 
 const SITUACAO_OPTIONS = [
 	{ value: "", label: "Todas" },
+	{ value: "01", label: "01 · Nula" },
 	{ value: "02", label: "02 · Ativa" },
 	{ value: "03", label: "03 · Suspensa" },
 	{ value: "04", label: "04 · Inapta" },
@@ -295,6 +297,7 @@ export function CnpjCapturePage() {
 		data_inicio_atividade_de: "2020-01-01",
 		estado_id: "",
 		atividade_principal_id: "",
+		atividade_secundaria_id: "",
 		atividade_id: "",
 		porte_id: "",
 		razao_social: "",
@@ -308,16 +311,17 @@ export function CnpjCapturePage() {
 		data_situacao_cadastral_de: "",
 		data_situacao_cadastral_ate: "",
 	});
-	const [cnaeField, setCnaeField] = useState<
-		"atividade_principal_id" | "atividade_id"
-	>("atividade_principal_id");
-	const [cnaeSearch, setCnaeSearch] = useState("");
+	const [selectedPrimaryCnaes, setSelectedPrimaryCnaes] = useState<
+		CnpjCnaeOption[]
+	>([]);
+	const [selectedSecondaryCnaes, setSelectedSecondaryCnaes] = useState<
+		CnpjCnaeOption[]
+	>([]);
 	const [selectedCities, setSelectedCities] = useState<CnpjCityOption[]>([]);
 
 	const apiEnabled = statusQuery.data?.enabled === true;
 	const statesQuery = useCnpjStates(apiEnabled);
 	const citiesQuery = useCnpjCities(filters.estado_id ?? "", apiEnabled);
-	const cnaesQuery = useCnpjCnaes(cnaeSearch, apiEnabled);
 
 	const cityOptions = useMemo(() => {
 		const list = citiesQuery.data ?? [];
@@ -405,14 +409,48 @@ export function CnpjCapturePage() {
 		});
 	}
 
-	function selectCnae(codigo: string) {
+	function handlePrimaryCnaesChange(next: CnpjCnaeOption[]) {
+		setSelectedPrimaryCnaes(next);
 		setFilters((prev) => ({
 			...prev,
-			atividade_principal_id:
-				cnaeField === "atividade_principal_id" ? codigo : "",
-			atividade_id: cnaeField === "atividade_id" ? codigo : "",
+			atividade_principal_id: next.map((item) => item.codigo).join(","),
 		}));
-		setCnaeSearch("");
+	}
+
+	function handleSecondaryCnaesChange(next: CnpjCnaeOption[]) {
+		setSelectedSecondaryCnaes(next);
+		setFilters((prev) => ({
+			...prev,
+			atividade_secundaria_id: next.map((item) => item.codigo).join(","),
+		}));
+	}
+
+	function handleResetFilters() {
+		setFilters({
+			situacao_cadastral: "",
+			data_inicio_atividade_de: "",
+			estado_id: "",
+			atividade_principal_id: "",
+			atividade_secundaria_id: "",
+			atividade_id: "",
+			porte_id: "",
+			razao_social: "",
+			nome_fantasia: "",
+			cep: "",
+			cidade_id: "",
+			natureza_juridica_id: "",
+			socio_nome: "",
+			socio_cpf_cnpj: "",
+			data_inicio_atividade_ate: "",
+			data_situacao_cadastral_de: "",
+			data_situacao_cadastral_ate: "",
+		});
+		setSelectedPrimaryCnaes([]);
+		setSelectedSecondaryCnaes([]);
+		setSelectedCities([]);
+		setErrorMsg("");
+		setErrorUpgradeUrl(null);
+		setFeedback("");
 	}
 
 	function runSearch(
@@ -710,273 +748,32 @@ export function CnpjCapturePage() {
 			{tab === "search" ? (
 				<div className="flex flex-col gap-4">
 					<Card className="p-4 sm:p-5">
-						<form onSubmit={handleSearchSubmit} className="flex flex-col gap-4">
-							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-								<Field label="Situação cadastral">
-									<select
-										aria-label="Situação cadastral"
-										value={filters.situacao_cadastral ?? ""}
-										onChange={(e) =>
-											updateFilter("situacao_cadastral", e.target.value)
-										}
-										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-									>
-										{SITUACAO_OPTIONS.map((opt) => (
-											<option key={opt.value} value={opt.value}>
-												{opt.label}
-											</option>
-										))}
-									</select>
-								</Field>
-								<Field label="UF (estado_id)">
-									<select
-										aria-label="UF"
-										value={filters.estado_id ?? ""}
-										onChange={(e) => handleStateChange(e.target.value)}
-										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-									>
-										{stateOptions.map((opt) => (
-											<option key={opt.value} value={opt.value}>
-												{opt.label}
-											</option>
-										))}
-									</select>
-								</Field>
-								<div className="flex flex-col gap-1 sm:col-span-2">
-									<div className="flex items-center justify-between gap-2">
-										<span className="text-xs font-bold text-ink-strong">
-											CNAE (
-											{cnaeField === "atividade_principal_id"
-												? "principal"
-												: "principal ou secundário"}
-											)
-										</span>
-										<select
-											aria-label="Escopo do CNAE"
-											value={cnaeField}
-											onChange={(e) => {
-												const next = e.target.value as
-													| "atividade_principal_id"
-													| "atividade_id";
-												const currentCode =
-													filters.atividade_principal_id ||
-													filters.atividade_id ||
-													"";
-												setCnaeField(next);
-												setFilters((prev) => ({
-													...prev,
-													atividade_principal_id:
-														next === "atividade_principal_id"
-															? currentCode
-															: "",
-													atividade_id:
-														next === "atividade_id" ? currentCode : "",
-												}));
-											}}
-											className="rounded border border-line-strong bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-ink"
-										>
-											<option value="atividade_principal_id">
-												CNAE principal (mais rápido)
-											</option>
-											<option value="atividade_id">
-												Principal ou secundário
-											</option>
-										</select>
-									</div>
-									<div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+						<form onSubmit={handleSearchSubmit} className="flex flex-col gap-5">
+							{/* Seção 1: Busca e atividade */}
+							<section className="flex flex-col gap-3">
+								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
+									Busca e atividade
+								</h2>
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+									<Field label="Razão social">
 										<TextInput
-											placeholder="Código (ex.: 6203100)"
-											value={filters[cnaeField] ?? ""}
-											onChange={(e) => updateFilter(cnaeField, e.target.value)}
-										/>
-										<div className="relative">
-											<TextInput
-												placeholder="Buscar CNAE por nome ou prefixo"
-												value={cnaeSearch}
-												onChange={(e) => setCnaeSearch(e.target.value)}
-											/>
-											{cnaesQuery.data && cnaesQuery.data.length > 0 ? (
-												<ul
-													aria-label="Sugestões de CNAE"
-													className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-auto rounded-md border border-line bg-surface shadow-md"
-												>
-													{cnaesQuery.data.slice(0, 10).map((cnae) => (
-														<li key={cnae.codigo}>
-															<button
-																type="button"
-																onClick={() => selectCnae(cnae.codigo)}
-																className="flex w-full flex-col px-2.5 py-1.5 text-left text-xs hover:bg-canvas"
-															>
-																<strong className="text-ink-strong">
-																	{cnae.codigo}
-																</strong>
-																<span className="truncate text-ink-muted">
-																	{cnae.descricao}
-																</span>
-															</button>
-														</li>
-													))}
-												</ul>
-											) : null}
-										</div>
-									</div>
-								</div>
-								<Field label="Porte">
-									<select
-										aria-label="Porte"
-										value={filters.porte_id ?? ""}
-										onChange={(e) => updateFilter("porte_id", e.target.value)}
-										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-									>
-										{PORTE_OPTIONS.map((opt) => (
-											<option key={opt.value} value={opt.value}>
-												{opt.label}
-											</option>
-										))}
-									</select>
-								</Field>
-								<Field label="Abertura de">
-									<TextInput
-										type="date"
-										value={filters.data_inicio_atividade_de ?? ""}
-										onChange={(e) =>
-											updateFilter("data_inicio_atividade_de", e.target.value)
-										}
-									/>
-								</Field>
-								<Field label="Abertura até">
-									<TextInput
-										type="date"
-										value={filters.data_inicio_atividade_ate ?? ""}
-										onChange={(e) =>
-											updateFilter("data_inicio_atividade_ate", e.target.value)
-										}
-									/>
-								</Field>
-								<Field label="Razão social">
-									<TextInput
-										placeholder="Ex.: SOLAR"
-										value={filters.razao_social ?? ""}
-										onChange={(e) =>
-											updateFilter("razao_social", e.target.value)
-										}
-									/>
-								</Field>
-								<Field label="Nome fantasia">
-									<TextInput
-										placeholder="Ex.: VILLA"
-										value={filters.nome_fantasia ?? ""}
-										onChange={(e) =>
-											updateFilter("nome_fantasia", e.target.value)
-										}
-									/>
-								</Field>
-								<Field label="CEP">
-									<TextInput
-										placeholder="Somente dígitos"
-										value={filters.cep ?? ""}
-										onChange={(e) => updateFilter("cep", e.target.value)}
-									/>
-								</Field>
-								<Field label="Por página">
-									<select
-										aria-label="Resultados por página"
-										value={limite}
-										onChange={(e) => setLimite(Number(e.target.value))}
-										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
-									>
-										{LIMIT_OPTIONS.map((val) => (
-											<option key={val} value={val}>
-												{val} empresas
-											</option>
-										))}
-									</select>
-								</Field>
-							</div>
-
-							<div className="flex flex-col gap-1 sm:col-span-2">
-								<Field label="Cidades (até 50, catálogo sem cota)">
-									<select
-										aria-label="Cidade"
-										value=""
-										disabled={
-											!apiEnabled ||
-											citiesQuery.isLoading ||
-											selectedCities.length >= 50
-										}
-										onChange={(e) => {
-											const cityId = e.target.value;
-											if (!cityId) return;
-											const city = cityOptions.find((c) => c.id === cityId);
-											if (city) addCity(city);
-										}}
-										className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
-									>
-										{citiesQuery.isLoading ? (
-											<option value="">Carregando cidades…</option>
-										) : (
-											<option value="">
-												{filters.estado_id
-													? `Selecione uma cidade de ${filters.estado_id}`
-													: "Selecione uma cidade (todas do Brasil)"}
-											</option>
-										)}
-										{cityOptions.map((city) => (
-											<option
-												key={city.id}
-												value={city.id}
-												disabled={selectedCities.some((c) => c.id === city.id)}
-											>
-												{city.nome} ({city.id})
-											</option>
-										))}
-									</select>
-								</Field>
-								{citiesQuery.isError ? (
-									<p className="text-[11px] font-semibold text-brand-600">
-										Não foi possível carregar a lista de cidades da API.
-									</p>
-								) : !citiesQuery.isLoading && cityOptions.length > 0 ? (
-									<p className="text-[11px] text-ink-muted">
-										{NUMBER_FMT.format(cityOptions.length)} cidades disponíveis
-									</p>
-								) : null}
-								{selectedCities.length > 0 ? (
-									<div className="mt-1 flex flex-wrap gap-1.5">
-										{selectedCities.map((city) => (
-											<span
-												key={city.id}
-												className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
-											>
-												{city.nome} ({city.id})
-												<button
-													type="button"
-													aria-label={`Remover cidade ${city.nome}`}
-													onClick={() => removeCity(city.id)}
-													className="ml-0.5 font-bold hover:text-brand-600"
-												>
-													×
-												</button>
-											</span>
-										))}
-									</div>
-								) : null}
-							</div>
-							<details className="rounded-lg border border-line bg-canvas px-3 py-2 sm:col-span-2 lg:col-span-4">
-								<summary className="cursor-pointer text-xs font-bold text-ink-strong">
-									Filtros avançados
-								</summary>
-								<div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-									<Field label="Código cidade_id (manual / vírgula)">
-										<TextInput
-											placeholder="Ex.: 7107,6001"
-											value={filters.cidade_id ?? ""}
+											placeholder="Ex.: SOLAR"
+											value={filters.razao_social ?? ""}
 											onChange={(e) =>
-												updateFilter("cidade_id", e.target.value)
+												updateFilter("razao_social", e.target.value)
 											}
 										/>
 									</Field>
-									<Field label="Natureza jurídica">
+									<Field label="Nome fantasia">
+										<TextInput
+											placeholder="Ex.: VILLA"
+											value={filters.nome_fantasia ?? ""}
+											onChange={(e) =>
+												updateFilter("nome_fantasia", e.target.value)
+											}
+										/>
+									</Field>
+									<Field label="Natureza jurídica (código)">
 										<TextInput
 											placeholder="Ex.: 2062"
 											value={filters.natureza_juridica_id ?? ""}
@@ -985,49 +782,263 @@ export function CnpjCapturePage() {
 											}
 										/>
 									</Field>
-									<Field label="Nome do sócio">
-										<TextInput
-											placeholder="Ex.: SILVA"
-											value={filters.socio_nome ?? ""}
+									<Field label="Porte">
+										<select
+											aria-label="Porte"
+											value={filters.porte_id ?? ""}
+											onChange={(e) => updateFilter("porte_id", e.target.value)}
+											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+										>
+											{PORTE_OPTIONS.map((opt) => (
+												<option key={opt.value} value={opt.value}>
+													{opt.label}
+												</option>
+											))}
+										</select>
+									</Field>
+								</div>
+
+								<div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+									<CnaeMultiSelect
+										label="CNAE Principal"
+										ariaLabel="Buscar CNAE principal"
+										placeholder="Digite área ou código (ex.: TI, software, 6203)..."
+										hint="Busca dinâmica por código ou proximidade terminológica. Adicione vários CNAEs."
+										selected={selectedPrimaryCnaes}
+										onChange={handlePrimaryCnaesChange}
+										enabled={apiEnabled}
+									/>
+									<CnaeMultiSelect
+										label="CNAE Secundário (Sub-CNAE)"
+										ariaLabel="Buscar CNAE secundário"
+										placeholder="Digite área ou código secundário (ex.: TI, consultoria)..."
+										hint="Filtra empresas que possuem qualquer um destes sub-CNAEs."
+										selected={selectedSecondaryCnaes}
+										onChange={handleSecondaryCnaesChange}
+										enabled={apiEnabled}
+									/>
+								</div>
+							</section>
+
+							{/* Seção 2: Localização e situação */}
+							<section className="flex flex-col gap-3 border-t border-line pt-4">
+								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
+									Localização e situação
+								</h2>
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+									<Field label="Situação cadastral">
+										<select
+											aria-label="Situação cadastral"
+											value={filters.situacao_cadastral ?? ""}
 											onChange={(e) =>
-												updateFilter("socio_nome", e.target.value)
+												updateFilter("situacao_cadastral", e.target.value)
 											}
+											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+										>
+											{SITUACAO_OPTIONS.map((opt) => (
+												<option key={opt.value} value={opt.value}>
+													{opt.label}
+												</option>
+											))}
+										</select>
+									</Field>
+									<Field label="UF (estado_id)">
+										<select
+											aria-label="UF"
+											value={filters.estado_id ?? ""}
+											onChange={(e) => handleStateChange(e.target.value)}
+											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+										>
+											{stateOptions.map((opt) => (
+												<option key={opt.value} value={opt.value}>
+													{opt.label}
+												</option>
+											))}
+										</select>
+									</Field>
+									<Field label="CEP">
+										<TextInput
+											placeholder="Somente dígitos"
+											value={filters.cep ?? ""}
+											onChange={(e) => updateFilter("cep", e.target.value)}
 										/>
 									</Field>
-									<Field label="CPF/CNPJ do sócio">
-										<TextInput
-											value={filters.socio_cpf_cnpj ?? ""}
-											onChange={(e) =>
-												updateFilter("socio_cpf_cnpj", e.target.value)
-											}
-										/>
+									<Field label="Por página">
+										<select
+											aria-label="Resultados por página"
+											value={limite}
+											onChange={(e) => setLimite(Number(e.target.value))}
+											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm"
+										>
+											{LIMIT_OPTIONS.map((val) => (
+												<option key={val} value={val}>
+													{val} empresas
+												</option>
+											))}
+										</select>
 									</Field>
-									<Field label="Situação cadastral de">
+								</div>
+
+								<div className="flex flex-col gap-1">
+									<Field label="Cidades (até 50, catálogo sem cota)">
+										<select
+											aria-label="Cidade"
+											value=""
+											disabled={
+												!apiEnabled ||
+												citiesQuery.isLoading ||
+												selectedCities.length >= 50
+											}
+											onChange={(e) => {
+												const cityId = e.target.value;
+												if (!cityId) return;
+												const city = cityOptions.find((c) => c.id === cityId);
+												if (city) addCity(city);
+											}}
+											className="h-10 w-full rounded-md border border-line-strong bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+										>
+											{citiesQuery.isLoading ? (
+												<option value="">Carregando cidades…</option>
+											) : (
+												<option value="">
+													{filters.estado_id
+														? `Selecione uma cidade de ${filters.estado_id}`
+														: "Selecione uma cidade (todas do Brasil)"}
+												</option>
+											)}
+											{cityOptions.map((city) => (
+												<option
+													key={city.id}
+													value={city.id}
+													disabled={selectedCities.some(
+														(c) => c.id === city.id,
+													)}
+												>
+													{city.nome} ({city.id})
+												</option>
+											))}
+										</select>
+									</Field>
+									{citiesQuery.isError ? (
+										<p className="text-[11px] font-semibold text-brand-600">
+											Não foi possível carregar a lista de cidades da API.
+										</p>
+									) : !citiesQuery.isLoading && cityOptions.length > 0 ? (
+										<p className="text-[11px] text-ink-muted">
+											{NUMBER_FMT.format(cityOptions.length)} cidades
+											disponíveis
+										</p>
+									) : null}
+									{selectedCities.length > 0 ? (
+										<div className="mt-1 flex flex-wrap gap-1.5">
+											{selectedCities.map((city) => (
+												<span
+													key={city.id}
+													className="inline-flex items-center gap-1 rounded-full border border-accent-200 bg-accent-50 px-2.5 py-0.5 text-[11px] font-semibold text-accent-500"
+												>
+													{city.nome} ({city.id})
+													<button
+														type="button"
+														aria-label={`Remover cidade ${city.nome}`}
+														onClick={() => removeCity(city.id)}
+														className="ml-0.5 font-bold hover:text-brand-600"
+													>
+														×
+													</button>
+												</span>
+											))}
+										</div>
+									) : null}
+								</div>
+							</section>
+
+							{/* Seção 3: Data de abertura e filtros avançados */}
+							<section className="flex flex-col gap-3 border-t border-line pt-4">
+								<h2 className="text-xs font-bold uppercase tracking-wide text-ink-strong">
+									Data de abertura e filtros avançados
+								</h2>
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+									<Field label="Abertura de">
 										<TextInput
 											type="date"
-											value={filters.data_situacao_cadastral_de ?? ""}
+											value={filters.data_inicio_atividade_de ?? ""}
 											onChange={(e) =>
-												updateFilter(
-													"data_situacao_cadastral_de",
-													e.target.value,
-												)
+												updateFilter("data_inicio_atividade_de", e.target.value)
 											}
 										/>
 									</Field>
-									<Field label="Situação cadastral até">
+									<Field label="Abertura até">
 										<TextInput
 											type="date"
-											value={filters.data_situacao_cadastral_ate ?? ""}
+											value={filters.data_inicio_atividade_ate ?? ""}
 											onChange={(e) =>
 												updateFilter(
-													"data_situacao_cadastral_ate",
+													"data_inicio_atividade_ate",
 													e.target.value,
 												)
 											}
 										/>
 									</Field>
 								</div>
-							</details>
+
+								<details className="rounded-lg border border-line bg-canvas px-3 py-2">
+									<summary className="cursor-pointer text-xs font-bold text-ink-strong">
+										Filtros avançados
+									</summary>
+									<div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+										<Field label="Código cidade_id (manual / vírgula)">
+											<TextInput
+												placeholder="Ex.: 7107,6001"
+												value={filters.cidade_id ?? ""}
+												onChange={(e) =>
+													updateFilter("cidade_id", e.target.value)
+												}
+											/>
+										</Field>
+										<Field label="Nome do sócio">
+											<TextInput
+												placeholder="Ex.: SILVA"
+												value={filters.socio_nome ?? ""}
+												onChange={(e) =>
+													updateFilter("socio_nome", e.target.value)
+												}
+											/>
+										</Field>
+										<Field label="CPF/CNPJ do sócio">
+											<TextInput
+												value={filters.socio_cpf_cnpj ?? ""}
+												onChange={(e) =>
+													updateFilter("socio_cpf_cnpj", e.target.value)
+												}
+											/>
+										</Field>
+										<Field label="Situação cadastral de">
+											<TextInput
+												type="date"
+												value={filters.data_situacao_cadastral_de ?? ""}
+												onChange={(e) =>
+													updateFilter(
+														"data_situacao_cadastral_de",
+														e.target.value,
+													)
+												}
+											/>
+										</Field>
+										<Field label="Situação cadastral até">
+											<TextInput
+												type="date"
+												value={filters.data_situacao_cadastral_ate ?? ""}
+												onChange={(e) =>
+													updateFilter(
+														"data_situacao_cadastral_ate",
+														e.target.value,
+													)
+												}
+											/>
+										</Field>
+									</div>
+								</details>
+							</section>
 
 							{multiCityCnaeWarning ? (
 								<output
@@ -1072,9 +1083,19 @@ export function CnpjCapturePage() {
 											: "Capturar em lote"}
 									</Button>
 								</div>
-								<Button type="submit" variant="primary" disabled={busy}>
-									{searchMutation.isPending ? "Buscando…" : "Buscar empresas"}
-								</Button>
+								<div className="flex flex-wrap items-center gap-2">
+									<Button
+										type="button"
+										variant="outline"
+										disabled={busy}
+										onClick={handleResetFilters}
+									>
+										Limpar filtros
+									</Button>
+									<Button type="submit" variant="primary" disabled={busy}>
+										{searchMutation.isPending ? "Buscando…" : "Buscar empresas"}
+									</Button>
+								</div>
 							</div>
 						</form>
 					</Card>
