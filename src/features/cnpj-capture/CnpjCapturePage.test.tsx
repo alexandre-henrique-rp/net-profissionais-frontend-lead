@@ -167,8 +167,8 @@ describe("CnpjCapturePage", () => {
 						items: [makeCandidate("33333333000133", "Empresa Página 2")],
 						pagination: {
 							limite: 20,
-							total: 100000,
-							total_limitado: true,
+							total: null,
+							total_limitado: null,
 							tem_proxima_pagina: false,
 							tem_pagina_anterior: true,
 							cursor_consulta_atual: "cursor-p2",
@@ -191,7 +191,7 @@ describe("CnpjCapturePage", () => {
 					],
 					pagination: {
 						limite: 20,
-						total: 100000,
+						total: 10000,
 						total_limitado: true,
 						tem_proxima_pagina: true,
 						tem_pagina_anterior: false,
@@ -408,9 +408,11 @@ describe("CnpjCapturePage", () => {
 			),
 		).toBe(true);
 
-		// Avança usando proximo_cursor
+		// Avança usando proximo_cursor (API ADR-040 devolve total: null na página 2)
 		fireEvent.click(screen.getByRole("button", { name: "Próxima página →" }));
 		expect(await screen.findByText("Empresa Página 2")).toBeInTheDocument();
+		expect(screen.getByText("+10.000")).toBeInTheDocument();
+		expect(screen.getAllByText(/Página 2/).length).toBeGreaterThanOrEqual(1);
 		expect(
 			api.calls.some(
 				(call) =>

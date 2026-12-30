@@ -482,6 +482,10 @@ export function CnpjCapturePage() {
 	// Estado de paginação por cursor
 	const [searchResult, setSearchResult] =
 		useState<CnpjCaptureSearchResult | null>(null);
+	const [firstPageTotals, setFirstPageTotals] = useState<{
+		total: number;
+		totalLimitado: boolean;
+	} | null>(null);
 	const [cursorStack, setCursorStack] = useState<Array<string | undefined>>([]);
 	const [currentCursor, setCurrentCursor] = useState<string | undefined>(
 		undefined,
@@ -809,6 +813,7 @@ export function CnpjCapturePage() {
 		setSelectedPrimaryCnaes([]);
 		setSelectedSecondaryCnaes([]);
 		setSelectedCities([]);
+		setFirstPageTotals(null);
 		setErrorMsg("");
 		setErrorUpgradeUrl(null);
 		setFeedback("");
@@ -833,6 +838,14 @@ export function CnpjCapturePage() {
 			{
 				onSuccess: (data) => {
 					setSearchResult(data);
+					if (data.pagination.total !== null) {
+						setFirstPageTotals({
+							total: data.pagination.total,
+							totalLimitado: Boolean(data.pagination.total_limitado),
+						});
+					} else if (!cursorToUse) {
+						setFirstPageTotals(null);
+					}
 					setCurrentCursor(cursorToUse);
 					setCursorStack(nextStack);
 					setSelectedCnpjs(new Set());
@@ -1580,12 +1593,27 @@ export function CnpjCapturePage() {
 										Selecionar todos disponíveis ({availableItems.length})
 									</label>
 									<span className="text-xs text-ink-muted">
-										Total:{" "}
-										<strong>
-											{searchResult.pagination.total_limitado ? "+" : ""}
-											{NUMBER_FMT.format(searchResult.pagination.total)}
-										</strong>{" "}
-										· Página {cursorStack.length + 1}
+										{(() => {
+											const effectiveTotal =
+												searchResult.pagination.total ??
+												firstPageTotals?.total ??
+												null;
+											const isLimited =
+												searchResult.pagination.total_limitado ??
+												firstPageTotals?.totalLimitado ??
+												false;
+											return effectiveTotal !== null ? (
+												<>
+													Total:{" "}
+													<strong>
+														{isLimited ? "+" : ""}
+														{NUMBER_FMT.format(effectiveTotal)}
+													</strong>{" "}
+													·{" "}
+												</>
+											) : null;
+										})()}
+										Página {cursorStack.length + 1}
 									</span>
 								</div>
 
