@@ -45,9 +45,13 @@ export function AppShell({ children, onOpenVoice }: AppShellProps) {
 						onMobileOpen={() => setMobileMenuOpen(true)}
 						onMobileClose={() => setMobileMenuOpen(false)}
 					/>
-					<main className="flex h-full min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain pl-[calc(0.75rem+env(safe-area-inset-left,0px))] pr-[calc(0.75rem+env(safe-area-inset-right,0px))] pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] scroll-pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:pl-[calc(1.5rem+env(safe-area-inset-left,0px))] sm:pr-[calc(1.5rem+env(safe-area-inset-right,0px))] sm:pt-4 lg:pl-7 lg:pr-7 lg:py-4 lg:pb-6 lg:scroll-pb-6">
+					{/* No mobile o main fica em block para o padding-bottom acima da barra
+					    inferior sempre valer em páginas longas (ex.: Agenda no iOS/PWA).
+					    A partir de lg: vira flex-col com wrapper flex-1 min-h-0 para o banner
+					    não empurrar a rolagem horizontal do Quadro de Tarefas. */}
+					<main className="block h-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain pl-[calc(0.75rem+env(safe-area-inset-left,0px))] pr-[calc(0.75rem+env(safe-area-inset-right,0px))] pt-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))] scroll-pb-[calc(6rem+env(safe-area-inset-bottom,0px))] sm:pl-[calc(1.5rem+env(safe-area-inset-left,0px))] sm:pr-[calc(1.5rem+env(safe-area-inset-right,0px))] sm:pt-4 lg:flex lg:flex-col lg:pl-7 lg:pr-7 lg:py-4 lg:pb-6 lg:scroll-pb-6">
 						<InstallAppBanner />
-						<div className="min-h-0 min-w-0 flex-1">{children}</div>
+						<div className="min-w-0 lg:min-h-0 lg:flex-1">{children}</div>
 					</main>
 				</div>
 			</div>

@@ -98,7 +98,7 @@ function TarefasPagina() {
 		<div
 			className={
 				view === "quadro"
-					? "flex h-full min-h-0 min-w-0 flex-col gap-3"
+					? "flex h-[calc(100dvh-10.5rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] min-h-[28rem] min-w-0 flex-col gap-3 lg:h-full lg:min-h-0"
 					: "flex min-h-full min-w-0 flex-col gap-3 lg:h-full lg:min-h-0"
 			}
 		>
