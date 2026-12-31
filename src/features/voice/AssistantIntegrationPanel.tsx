@@ -2,24 +2,24 @@ import { type FormEvent, useState } from "react";
 import { Badge } from "#/components/ui/Badge";
 import { Button } from "#/components/ui/Button";
 import { Field, TextInput } from "#/components/ui/Field";
-import { API_BASE_URL, ApiError } from "#/lib/api";
+import { ApiError } from "#/lib/api";
 import {
 	useAssistantTokenStatus,
 	useGenerateAssistantToken,
 	useParseVoiceCommand,
 	useRevokeAssistantToken,
 } from "./api";
+import {
+	downloadAndroidHttpShortcutsFile,
+	resolveSiriShortcutUrl,
+	resolveVoiceCommandUrl,
+} from "./assistantTemplates";
 
 type PlatformTab = "siri" | "android" | "other";
 
-function resolveAbsoluteEndpoint(): string {
-	const trimmed = API_BASE_URL.replace(/\/+$/, "");
-	if (/^https?:\/\//i.test(trimmed)) {
-		return `${trimmed}/voice/command`;
-	}
-	const origin =
-		typeof window !== "undefined" ? window.location.origin : "https://seu-app";
-	return `${origin}${trimmed.startsWith("/") ? trimmed : `/${trimmed}`}/voice/command`;
+export interface AssistantIntegrationPanelProps {
+	/** Link público do Atalho oficial no iCloud (permite sobrescrever em testes). */
+	siriShortcutUrl?: string | null;
 }
 
 function formatDatePtBr(iso: string | null | undefined): string {
@@ -43,7 +43,9 @@ function errorText(error: unknown, fallback: string): string {
  * Painel de integração com os assistentes do celular e desktop
  * (Siri / iPhone, "Ok Google" / Android e outros via webhook HTTP Bearer).
  */
-export function AssistantIntegrationPanel() {
+export function AssistantIntegrationPanel({
+	siriShortcutUrl,
+}: AssistantIntegrationPanelProps = {}) {
 	const statusQuery = useAssistantTokenStatus(true);
 	const generateMutation = useGenerateAssistantToken();
 	const revokeMutation = useRevokeAssistantToken();
@@ -58,7 +60,12 @@ export function AssistantIntegrationPanel() {
 	const [error, setError] = useState("");
 	const [testPhrase, setTestPhrase] = useState("");
 
-	const endpointUrl = resolveAbsoluteEndpoint();
+	const plainEndpointUrl = resolveVoiceCommandUrl({ plain: true });
+	const jsonEndpointUrl = resolveVoiceCommandUrl({ plain: false });
+	const effectiveSiriUrl =
+		siriShortcutUrl === undefined
+			? resolveSiriShortcutUrl()
+			: resolveSiriShortcutUrl(siriShortcutUrl);
 	const connected = statusQuery.data?.connected === true;
 	const busy = generateMutation.isPending || revokeMutation.isPending;
 
@@ -102,6 +109,19 @@ export function AssistantIntegrationPanel() {
 				setError(errorText(err, "Não foi possível revogar a chave."));
 			},
 		});
+	}
+
+	function handleDownloadAndroid() {
+		setError("");
+		downloadAndroidHttpShortcutsFile({
+			endpointUrl: plainEndpointUrl,
+			token: plainToken,
+		});
+		setNotice(
+			plainToken
+				? "Arquivo baixado com sua chave preenchida na variável np_token. Importe no HTTP Shortcuts."
+				: "Arquivo baixado! Ao importar no HTTP Shortcuts, cole sua chave na variável np_token.",
+		);
 	}
 
 	function handleTestPhrase(event: FormEvent) {
@@ -197,24 +217,28 @@ export function AssistantIntegrationPanel() {
 					</div>
 				) : null}
 
-				{/* Endpoint HTTP */}
+				{/* Endpoint HTTP (texto puro pronto para voz) */}
 				<div className="mt-3 border-t border-line pt-3">
 					<p className="text-[11px] font-bold text-ink-strong">
-						URL do endpoint (POST)
+						URL do endpoint (POST) — texto pronto para voz
 					</p>
 					<div className="mt-1 flex items-center gap-2">
 						<code className="min-w-0 flex-1 truncate rounded border border-line bg-surface px-2.5 py-1.5 text-[11px] text-ink-strong">
-							{endpointUrl}
+							{plainEndpointUrl}
 						</code>
 						<Button
 							type="button"
 							variant="outline"
 							size="sm"
-							onClick={() => void copyText(endpointUrl, "url")}
+							onClick={() => void copyText(plainEndpointUrl, "url")}
 						>
 							{copiedKey === "url" ? "Copiado!" : "Copiar URL"}
 						</Button>
 					</div>
+					<p className="mt-1 text-[11px] text-ink-muted">
+						Devolve a confirmação em texto puro, pronta para leitura pela Siri
+						ou exibição no Android.
+					</p>
 				</div>
 			</div>
 
@@ -266,51 +290,108 @@ export function AssistantIntegrationPanel() {
 
 				<div className="rounded-lg border border-line bg-surface p-3.5 text-xs leading-relaxed text-ink">
 					{platform === "siri" ? (
-						<ol className="list-decimal space-y-1.5 pl-4">
-							<li>
-								No iPhone, abra o app <strong>Atalhos</strong> e toque em{" "}
-								<strong>+</strong> para criar um novo atalho (ex.:{" "}
-								<em>&ldquo;Registrar no NetProfissionais&rdquo;</em>).
-							</li>
-							<li>
-								Adicione a ação <strong>Ditar texto</strong>.
-							</li>
-							<li>
-								Adicione <strong>Obter conteúdo de URL</strong> com método{" "}
-								<strong>POST</strong> apontando para a URL acima.
-							</li>
-							<li>
-								Em <strong>Cabeçalhos</strong>, adicione{" "}
-								<code>Authorization</code> ={" "}
-								<code>Bearer &lt;sua chave&gt;</code> e{" "}
-								<code>Content-Type</code> = <code>application/json</code>.
-							</li>
-							<li>
-								Em <strong>Corpo da requisição (JSON)</strong>, informe{" "}
-								<code>{'{ "transcript": "[Texto ditado]" }'}</code>.
-							</li>
-							<li>
-								Opcional: leia o campo <code>data.message</code> e use{" "}
-								<strong>Falar texto</strong> para a Siri confirmar o que foi
-								criado.
-							</li>
-						</ol>
+						<div className="flex flex-col gap-3">
+							{effectiveSiriUrl ? (
+								<div className="flex flex-col gap-2 rounded-lg border border-accent-200 bg-accent-50 p-3">
+									<p className="font-bold text-ink-strong">
+										Instalação rápida no iPhone
+									</p>
+									<p className="text-[11px] text-ink">
+										Toque abaixo, cole sua chave pessoal quando o iPhone
+										perguntar e fale{" "}
+										<em>
+											&ldquo;E aí Siri, registrar no NetProfissionais&rdquo;
+										</em>
+										.
+									</p>
+									<div>
+										<a
+											href={effectiveSiriUrl}
+											target="_blank"
+											rel="noopener noreferrer"
+											className="inline-flex items-center justify-center rounded-md bg-primary-500 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition-colors hover:brightness-95"
+										>
+											Instalar Atalho na Siri (1 toque)
+										</a>
+									</div>
+								</div>
+							) : null}
+
+							<ol className="list-decimal space-y-1.5 pl-4">
+								<li>
+									No app <strong>Atalhos</strong>, toque em <strong>+</strong>,
+									dê o nome <em>&ldquo;Registrar no NetProfissionais&rdquo;</em>{" "}
+									e adicione a ação <strong>Ditar texto</strong>.
+								</li>
+								<li>
+									Adicione <strong>Obter conteúdo de URL</strong> com método{" "}
+									<strong>POST</strong> para a URL acima (
+									<code>/voice/command/plain</code>), cabeçalho{" "}
+									<code>Authorization: Bearer &lt;sua chave&gt;</code> e corpo
+									JSON <code>{'{ "transcript": "[Texto ditado]" }'}</code>.
+								</li>
+								<li>
+									Adicione <strong>Falar texto</strong> usando{" "}
+									<code>[Conteúdo de URL]</code> para a Siri confirmar o
+									agendamento ou tarefa em voz alta.
+								</li>
+							</ol>
+
+							<details className="rounded-md border border-line bg-canvas px-3 py-2 text-[11px] text-ink-muted">
+								<summary className="cursor-pointer font-semibold text-ink-strong">
+									Dica para o administrador: gerar link de 1 toque para a equipe
+								</summary>
+								<p className="mt-1.5 leading-relaxed">
+									Crie o atalho uma única vez no iPhone usando uma variável de
+									texto para o token, ative{" "}
+									<strong>Perguntas de Importação (Import Questions)</strong>{" "}
+									nesse campo (assim o iPhone remove sua chave pessoal ao
+									compartilhar), gere o link público do iCloud e configure{" "}
+									<code>VITE_SIRI_SHORTCUT_URL</code> no ambiente do frontend.
+								</p>
+							</details>
+						</div>
 					) : platform === "android" ? (
-						<div className="flex flex-col gap-2">
-							<p>
-								<strong>Opção 1 — Sem tela (100% por voz):</strong> use{" "}
-								<strong>HTTP Shortcuts</strong>, <strong>MacroDroid</strong> ou{" "}
-								<strong>Tasker</strong> disparado pelo Google Assistente
-								enviando <code>POST</code> para a URL acima com{" "}
-								<code>Authorization: Bearer &lt;sua chave&gt;</code> e JSON{" "}
-								<code>{'{ "transcript": "..." }'}</code>.
-							</p>
-							<p>
-								<strong>Opção 2 — Rotina rápida (PWA):</strong> crie uma rotina
-								no Google Assistente ou atalho na tela inicial abrindo{" "}
-								<code>/?voz=tarefa</code> ou <code>/?voz=agenda</code> para
-								entrar direto no registro.
-							</p>
+						<div className="flex flex-col gap-3">
+							<div className="flex flex-col gap-2 rounded-lg border border-accent-200 bg-accent-50 p-3">
+								<p className="font-bold text-ink-strong">
+									Atalho pronto para importar no Android
+								</p>
+								<p className="text-[11px] text-ink">
+									Baixe o arquivo com 3 atalhos prontos (automático, agendamento
+									e tarefa) para importar no app <strong>HTTP Shortcuts</strong>
+									.
+								</p>
+								<div>
+									<Button
+										type="button"
+										variant="primary"
+										size="sm"
+										onClick={handleDownloadAndroid}
+									>
+										Baixar atalho pronto (.json) para Android
+									</Button>
+								</div>
+							</div>
+
+							<ol className="list-decimal space-y-1.5 pl-4">
+								<li>
+									Instale o app gratuito <strong>HTTP Shortcuts</strong> na Play
+									Store, abra o menu <strong>Importar / Exportar</strong> e
+									importe o arquivo baixado.
+								</li>
+								<li>
+									Confira a variável <code>np_token</code> com sua chave pessoal
+									e teste qualquer um dos 3 atalhos (funciona por toque ou
+									disparado por rotina no{" "}
+									<strong>Google Assistente / Gemini</strong>).
+								</li>
+								<li>
+									<strong>Sem app extra (PWA):</strong> crie um atalho ou rotina
+									abrindo <code>/?voz=agenda</code> ou <code>/?voz=tarefa</code>{" "}
+									para abrir direto no registro por voz dentro do app.
+								</li>
+							</ol>
 						</div>
 					) : (
 						<div className="flex flex-col gap-2">
@@ -320,7 +401,7 @@ export function AssistantIntegrationPanel() {
 								requisição HTTP <strong>POST</strong>.
 							</p>
 							<pre className="overflow-x-auto rounded bg-canvas p-2.5 text-[11px] text-ink-strong">
-								{`POST ${endpointUrl}
+								{`POST ${jsonEndpointUrl}
 Authorization: Bearer <sua chave>
 Content-Type: application/json
 
@@ -328,7 +409,9 @@ Content-Type: application/json
 							</pre>
 							<p className="text-[11px] text-ink-muted">
 								Os campos <code>transcript</code>, <code>text</code> e{" "}
-								<code>comando</code> são todos aceitos.
+								<code>comando</code> são todos aceitos. Para receber apenas a
+								mensagem de confirmação em texto puro, use{" "}
+								<code>{plainEndpointUrl}</code>.
 							</p>
 						</div>
 					)}

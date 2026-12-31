@@ -1,21 +1,28 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { envelope, installApiMock } from "#/test/apiMock";
-import { AssistantIntegrationPanel } from "./AssistantIntegrationPanel";
+import {
+	AssistantIntegrationPanel,
+	type AssistantIntegrationPanelProps,
+} from "./AssistantIntegrationPanel";
 
-function renderPanel() {
+function renderPanel(props: AssistantIntegrationPanelProps = {}) {
 	const client = new QueryClient({
 		defaultOptions: { queries: { retry: false } },
 	});
 	return render(
 		<QueryClientProvider client={client}>
-			<AssistantIntegrationPanel />
+			<AssistantIntegrationPanel {...props} />
 		</QueryClientProvider>,
 	);
 }
 
 describe("AssistantIntegrationPanel", () => {
+	afterEach(() => {
+		vi.restoreAllMocks();
+		vi.unstubAllGlobals();
+	});
 	it("mostra status desconectado, gera chave, alterna guias e revoga acesso", async () => {
 		let connected = false;
 		const api = installApiMock({
@@ -61,7 +68,7 @@ describe("AssistantIntegrationPanel", () => {
 		// Alterna guias Siri / Android / Outros
 		expect(screen.getByText(/Obter conteúdo de URL/i)).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("tab", { name: /Android · Ok Google/i }));
-		expect(screen.getByText(/HTTP Shortcuts/i)).toBeInTheDocument();
+		expect(screen.getAllByText(/HTTP Shortcuts/i).length).toBeGreaterThan(0);
 		fireEvent.click(screen.getByRole("tab", { name: "Outros" }));
 		expect(screen.getByText(/Copilot/i)).toBeInTheDocument();
 
@@ -111,5 +118,64 @@ describe("AssistantIntegrationPanel", () => {
 		expect(preview).toHaveTextContent("Tarefa");
 		expect(preview).toHaveTextContent("Enviar proposta");
 		expect(preview).toHaveTextContent("ALTA");
+	});
+
+	it("exibe link de instalação em 1 toque da Siri quando siriShortcutUrl é informado", async () => {
+		installApiMock({
+			"GET /voice/assistant-token": () =>
+				envelope({ connected: false, created_at: null, expires_at: null }),
+		});
+
+		renderPanel({
+			siriShortcutUrl: "https://www.icloud.com/shortcuts/abc123",
+		});
+
+		const link = await screen.findByRole("link", {
+			name: "Instalar Atalho na Siri (1 toque)",
+		});
+		expect(link).toHaveAttribute(
+			"href",
+			"https://www.icloud.com/shortcuts/abc123",
+		);
+		expect(link).toHaveAttribute("target", "_blank");
+		expect(link).toHaveAttribute("rel", "noopener noreferrer");
+	});
+
+	it("baixa o arquivo JSON pronto do HTTP Shortcuts na aba Android", async () => {
+		const createObjectURL = vi.fn(() => "blob:np-shortcuts");
+		const revokeObjectURL = vi.fn();
+		Object.defineProperty(URL, "createObjectURL", {
+			configurable: true,
+			writable: true,
+			value: createObjectURL,
+		});
+		Object.defineProperty(URL, "revokeObjectURL", {
+			configurable: true,
+			writable: true,
+			value: revokeObjectURL,
+		});
+		const clickSpy = vi
+			.spyOn(HTMLAnchorElement.prototype, "click")
+			.mockImplementation(() => {});
+
+		installApiMock({
+			"GET /voice/assistant-token": () =>
+				envelope({ connected: false, created_at: null, expires_at: null }),
+		});
+
+		renderPanel();
+
+		fireEvent.click(
+			await screen.findByRole("tab", { name: /Android · Ok Google/i }),
+		);
+		fireEvent.click(
+			screen.getByRole("button", {
+				name: "Baixar atalho pronto (.json) para Android",
+			}),
+		);
+
+		expect(createObjectURL).toHaveBeenCalledTimes(1);
+		expect(clickSpy).toHaveBeenCalledTimes(1);
+		expect(await screen.findByText(/Arquivo baixado!/i)).toBeInTheDocument();
 	});
 });

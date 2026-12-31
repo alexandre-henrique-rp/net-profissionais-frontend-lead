@@ -241,4 +241,19 @@ describe("topbar da aplicação", () => {
 			expect(consultas.length).toBeGreaterThan(1);
 		});
 	});
+
+	it("exibe o botão de microfone e abre o diálogo de comando por voz", async () => {
+		renderRoute("/leads-pool");
+
+		const voiceButton = await screen.findByRole("button", {
+			name: "Comando por voz",
+		});
+		expect(voiceButton).toBeInTheDocument();
+
+		fireEvent.click(voiceButton);
+
+		expect(
+			await screen.findByRole("dialog", { name: "Comando por voz" }),
+		).toBeInTheDocument();
+	});
 });
