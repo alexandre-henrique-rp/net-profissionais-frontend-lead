@@ -115,6 +115,40 @@ export function detectPushPlatform(): PushPlatform {
 	return "desktop";
 }
 
+/** Detecta o navegador Brave (que desativa o serviço de push do Google por padrão). */
+export function isBraveBrowser(): boolean {
+	return (
+		typeof navigator !== "undefined" &&
+		Boolean((navigator as { brave?: unknown }).brave)
+	);
+}
+
+/** Traduz erros de ativação de Web Push para mensagens acionáveis em pt-BR. */
+export function formatPushActivationError(erro: unknown): string {
+	if (erro instanceof Error) {
+		const name = erro.name ?? "";
+		const message = erro.message ?? "";
+
+		if (name === "NotAllowedError") {
+			return "As notificações estão bloqueadas para este site. Libere a permissão no ícone ao lado do endereço e tente novamente.";
+		}
+
+		if (
+			name === "AbortError" ||
+			/push service error|registration failed/i.test(message)
+		) {
+			if (isBraveBrowser()) {
+				return "No Brave, ative “Usar serviços do Google para mensagens push” em brave://settings/privacy, reinicie o navegador e tente novamente.";
+			}
+			return "O serviço de notificações do navegador recusou o registro. Verifique VPN, firewall ou permissões de privacidade (no Brave, ative “Usar serviços do Google para mensagens push” em brave://settings/privacy) e tente novamente.";
+		}
+
+		return `Não foi possível ativar: ${name ? `${name} — ` : ""}${message}`;
+	}
+
+	return "Não foi possível ativar os avisos neste aparelho.";
+}
+
 /** O que falta para o aviso funcionar neste navegador. */
 export function describePushSupport(): PushSupport {
 	const nav = typeof navigator === "undefined" ? undefined : navigator;

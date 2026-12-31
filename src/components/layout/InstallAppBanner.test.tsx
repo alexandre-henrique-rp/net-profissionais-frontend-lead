@@ -74,6 +74,7 @@ beforeEach(() => {
 afterEach(() => {
 	vi.unstubAllGlobals();
 	Reflect.deleteProperty(navigator, "serviceWorker");
+	Reflect.deleteProperty(navigator, "brave");
 	resetPushState();
 });
 
@@ -232,5 +233,41 @@ describe("atalho para ativar os avisos", () => {
 		expect(await screen.findByText(/Aparelho registrado/)).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
 		expect(screen.queryByText(/Aparelho registrado/)).not.toBeInTheDocument();
+	});
+
+	it("exibe instrução amigável em português quando o Brave recusa o serviço push", async () => {
+		navegadorComPush(false);
+		Object.defineProperty(navigator, "brave", {
+			value: {},
+			configurable: true,
+		});
+		const erroBrave = new Error("Registration failed - push service error");
+		erroBrave.name = "AbortError";
+		const sw = navigator.serviceWorker as unknown as {
+			ready: Promise<{
+				pushManager: { subscribe: ReturnType<typeof vi.fn> };
+			}>;
+		};
+		const reg = await sw.ready;
+		reg.pushManager.subscribe.mockRejectedValueOnce(erroBrave);
+
+		installApiMock();
+		renderizar();
+
+		const botao = await screen.findByRole("button", { name: "Ativar avisos" });
+		await waitFor(() => expect(botao).toBeEnabled());
+		fireEvent.click(botao);
+
+		expect(
+			await screen.findByText(/brave:\/\/settings\/privacy/i),
+		).toBeInTheDocument();
+		expect(
+			screen.getByText(/Usar serviços do Google para mensagens push/i),
+		).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
+		expect(
+			screen.queryByText(/brave:\/\/settings\/privacy/i),
+		).not.toBeInTheDocument();
 	});
 });

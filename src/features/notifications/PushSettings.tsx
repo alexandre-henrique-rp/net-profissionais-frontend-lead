@@ -14,6 +14,7 @@ import {
 	canInstallApp,
 	currentPushEndpoint,
 	describePushSupport,
+	formatPushActivationError,
 	type PushDevice,
 	preparePush,
 	promptInstallApp,
@@ -116,7 +117,7 @@ export function PushSettings() {
 				"Aparelho registrado. Os avisos chegam mesmo com o app fechado.",
 			);
 		} catch (erro) {
-			setMensagem(mensagemDeErro(erro));
+			setMensagem(formatPushActivationError(erro));
 		} finally {
 			setOcupado(false);
 		}

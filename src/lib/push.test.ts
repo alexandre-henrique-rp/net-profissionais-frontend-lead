@@ -3,6 +3,7 @@ import {
 	canInstallApp,
 	captureInstallPrompt,
 	describePushSupport,
+	formatPushActivationError,
 	hideManifest,
 	initPush,
 	preparePush,
@@ -82,6 +83,7 @@ function ambiente(opcoes: {
 afterEach(() => {
 	vi.unstubAllGlobals();
 	Reflect.deleteProperty(navigator, "serviceWorker");
+	Reflect.deleteProperty(navigator, "brave");
 	resetPushState();
 });
 
@@ -311,5 +313,50 @@ describe("início depois do login", () => {
 		hideManifest();
 
 		expect(document.querySelector('link[rel="manifest"]')).toBeNull();
+	});
+});
+
+describe("formatPushActivationError", () => {
+	it("orienta ativar o serviço do Google no Brave em AbortError", () => {
+		Object.defineProperty(navigator, "brave", {
+			value: {},
+			configurable: true,
+		});
+		const erro = new Error("Registration failed - push service error");
+		erro.name = "AbortError";
+
+		expect(formatPushActivationError(erro)).toBe(
+			"No Brave, ative “Usar serviços do Google para mensagens push” em brave://settings/privacy, reinicie o navegador e tente novamente.",
+		);
+	});
+
+	it("orienta verificar VPN, firewall e privacidade em outros navegadores", () => {
+		const erro = new Error("Registration failed - push service error");
+		erro.name = "AbortError";
+
+		expect(formatPushActivationError(erro)).toBe(
+			"O serviço de notificações do navegador recusou o registro. Verifique VPN, firewall ou permissões de privacidade (no Brave, ative “Usar serviços do Google para mensagens push” em brave://settings/privacy) e tente novamente.",
+		);
+	});
+
+	it("orienta liberar a permissão em NotAllowedError", () => {
+		const erro = new Error("Permission denied");
+		erro.name = "NotAllowedError";
+
+		expect(formatPushActivationError(erro)).toBe(
+			"As notificações estão bloqueadas para este site. Libere a permissão no ícone ao lado do endereço e tente novamente.",
+		);
+	});
+
+	it("trata erros genéricos e valores que não são Error", () => {
+		const erro = new Error("Falha inesperada");
+		erro.name = "UnknownError";
+
+		expect(formatPushActivationError(erro)).toBe(
+			"Não foi possível ativar: UnknownError — Falha inesperada",
+		);
+		expect(formatPushActivationError("erro-texto")).toBe(
+			"Não foi possível ativar os avisos neste aparelho.",
+		);
 	});
 });

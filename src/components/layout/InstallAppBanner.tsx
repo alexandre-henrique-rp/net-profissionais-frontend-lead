@@ -8,6 +8,7 @@ import {
 	canInstallApp,
 	currentPushEndpoint,
 	describePushSupport,
+	formatPushActivationError,
 	preparePush,
 	promptInstallApp,
 	subscribePush,
@@ -138,11 +139,7 @@ export function InstallAppBanner() {
 			// Com o aparelho registrado, a faixa inteira já cumpriu seu papel.
 			dispensarInstalacao();
 		} catch (erro) {
-			setMensagem(
-				erro instanceof Error
-					? `Não foi possível ativar: ${erro.name ? `${erro.name} — ` : ""}${erro.message}`
-					: "Não foi possível ativar os avisos neste aparelho.",
-			);
+			setMensagem(formatPushActivationError(erro));
 		} finally {
 			setSuporte(describePushSupport());
 			setOcupado(false);
