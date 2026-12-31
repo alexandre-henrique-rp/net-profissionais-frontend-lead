@@ -9,6 +9,8 @@ import { Topbar } from "./Topbar";
 
 export interface AppShellProps {
 	children: ReactNode;
+	/** Abre o único diálogo de comando por voz montado na rota `_app`. */
+	onOpenVoice?: () => void;
 }
 
 /**
@@ -17,7 +19,7 @@ export interface AppShellProps {
  * Todas as rotas do MVP usam esta casca — por isso o layout é um componente
  * só, e não código repetido em cada tela.
  */
-export function AppShell({ children }: AppShellProps) {
+export function AppShell({ children, onOpenVoice }: AppShellProps) {
 	const session = useSession();
 	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -35,7 +37,7 @@ export function AppShell({ children }: AppShellProps) {
 		<ToastProvider>
 			<CompletionCelebrationHost />
 			<div className="grid h-dvh w-full max-w-full grid-rows-[auto_minmax(0,1fr)] overflow-hidden overflow-x-clip bg-canvas">
-				<Topbar session={session} />
+				<Topbar session={session} onOpenVoice={onOpenVoice} />
 				<div className="grid min-h-0 min-w-0 grid-cols-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[250px_minmax(0,1fr)]">
 					<Sidebar
 						session={session}

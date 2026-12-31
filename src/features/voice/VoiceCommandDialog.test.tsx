@@ -368,4 +368,184 @@ describe("VoiceCommandDialog", () => {
 			"Segundo compromisso",
 		);
 	});
+
+	it("ignora duplo toque rápido enquanto o microfone ainda está iniciando", () => {
+		const instances: Array<{
+			onstart: (() => void) | null;
+			onend: (() => void) | null;
+			onerror: ((e: { error: string }) => void) | null;
+			onresult: ((e: unknown) => void) | null;
+			start: ReturnType<typeof vi.fn>;
+			stop: ReturnType<typeof vi.fn>;
+			abort: ReturnType<typeof vi.fn>;
+		}> = [];
+
+		(window as { SpeechRecognition?: unknown }).SpeechRecognition = class {
+			lang = "";
+			continuous = false;
+			interimResults = false;
+			maxAlternatives = 1;
+			onstart: (() => void) | null = null;
+			onend: (() => void) | null = null;
+			onerror: ((e: { error: string }) => void) | null = null;
+			onresult: ((e: unknown) => void) | null = null;
+			start = vi.fn(); // Não dispara onstart ainda
+			stop = vi.fn();
+			abort = vi.fn();
+			constructor() {
+				instances.push(this);
+			}
+		};
+
+		installApiMock();
+		renderVoiceDialog("agenda");
+
+		const micButton = screen.getByRole("button", {
+			name: "Iniciar comando por voz",
+		});
+		fireEvent.click(micButton);
+
+		expect(
+			screen.getByRole("button", { name: "Iniciando comando por voz" }),
+		).toBeDisabled();
+		expect(screen.getByText("Iniciando microfone…")).toBeInTheDocument();
+
+		fireEvent.click(micButton);
+		expect(instances).toHaveLength(1);
+		expect(instances[0].start).toHaveBeenCalledTimes(1);
+	});
+
+	it("recupera sem travar após start-timeout na 2ª tentativa e permite concluir pelo teclado", async () => {
+		const instances: Array<{
+			onstart: (() => void) | null;
+			onend: (() => void) | null;
+			onerror: ((e: { error: string }) => void) | null;
+			onresult: ((e: unknown) => void) | null;
+			start: ReturnType<typeof vi.fn>;
+			stop: ReturnType<typeof vi.fn>;
+			abort: ReturnType<typeof vi.fn>;
+		}> = [];
+
+		(window as { SpeechRecognition?: unknown }).SpeechRecognition = class {
+			lang = "";
+			continuous = false;
+			interimResults = false;
+			maxAlternatives = 1;
+			onstart: (() => void) | null = null;
+			onend: (() => void) | null = null;
+			onerror: ((e: { error: string }) => void) | null = null;
+			onresult: ((e: unknown) => void) | null = null;
+			start = vi.fn(() => {
+				if (instances.length === 1) {
+					this.onstart?.();
+				}
+			});
+			stop = vi.fn(() => this.onend?.());
+			abort = vi.fn();
+			constructor() {
+				instances.push(this);
+			}
+		};
+
+		const api = installApiMock({
+			"POST /voice/parse": ({ body }) => {
+				const text = (body as { transcript?: string }).transcript ?? "";
+				return envelope({
+					intent: "agenda",
+					title: text,
+					transcript: text,
+					starts_at: "2026-12-30T18:00:00.000Z",
+					ends_at: "2026-12-30T18:30:00.000Z",
+					due_at: null,
+					duration_minutes: 30,
+					agenda_kind: "EVENTO",
+					agenda_priority: "NORMAL",
+					agenda_scope: "GENERAL",
+					task_priority: "NORMAL",
+					confidence: "high",
+					warnings: [],
+				});
+			},
+			"POST /voice/command": ({ body }) => {
+				const title = (body as { title?: string }).title ?? "";
+				return envelope({
+					intent: "agenda",
+					message: `Agendamento "${title}" criado com sucesso.`,
+					parsed: {
+						intent: "agenda",
+						title,
+						transcript: title,
+						starts_at: "2026-12-30T18:00:00.000Z",
+						ends_at: "2026-12-30T18:30:00.000Z",
+						due_at: null,
+						duration_minutes: 30,
+						agenda_kind: "EVENTO",
+						agenda_priority: "NORMAL",
+						agenda_scope: "GENERAL",
+						task_priority: "NORMAL",
+						confidence: "high",
+						warnings: [],
+					},
+					event: {
+						id: "evt-ok",
+						title,
+						scope: "GENERAL",
+						starts_at: "2026-12-30T18:00:00.000Z",
+					},
+				});
+			},
+		});
+
+		renderVoiceDialog("agenda");
+
+		// 1º agendamento normal
+		fireEvent.click(
+			screen.getByRole("button", { name: "Iniciar comando por voz" }),
+		);
+		instances[0].onresult?.({
+			resultIndex: 0,
+			results: {
+				length: 1,
+				0: {
+					isFinal: true,
+					length: 1,
+					0: { transcript: "Primeiro ok", confidence: 0.9 },
+				},
+			},
+		});
+		instances[0].onend?.();
+		await screen.findByTestId("voice-preview");
+		fireEvent.click(screen.getByRole("button", { name: "Criar agendamento" }));
+		await screen.findByText(/Primeiro ok.*criado com sucesso/i);
+
+		// 2ª tentativa sofre start-timeout (comportamento típico do iOS PWA)
+		fireEvent.click(screen.getByRole("button", { name: "Novo comando" }));
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+		try {
+			fireEvent.click(
+				screen.getByRole("button", { name: "Iniciar comando por voz" }),
+			);
+			vi.advanceTimersByTime(4000);
+		} finally {
+			vi.useRealTimers();
+		}
+
+		expect(
+			await screen.findByText(/não respondeu nesta tentativa/i),
+		).toBeInTheDocument();
+		const textarea = screen.getByPlaceholderText(/Ex\.: Ligar para Carlos/i);
+		expect(textarea).toHaveFocus();
+
+		fireEvent.change(textarea, { target: { value: "Segundo pelo teclado" } });
+		fireEvent.click(screen.getByRole("button", { name: "Interpretar" }));
+		await screen.findByTestId("voice-preview");
+		fireEvent.click(screen.getByRole("button", { name: "Criar agendamento" }));
+		await screen.findByText(/Segundo pelo teclado.*criado com sucesso/i);
+
+		expect(
+			api.calls.filter(
+				(call) => call.method === "POST" && call.path === "/voice/command",
+			),
+		).toHaveLength(2);
+	});
 });

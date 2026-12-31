@@ -19,6 +19,8 @@ import { ProfileDialog } from "./ProfileDialog";
 
 export interface TopbarProps {
 	session: Session;
+	/** Abre a instância única do diálogo de comando por voz gerenciada por `_app`. */
+	onOpenVoice?: () => void;
 }
 
 /** Título do grupo no dropdown da busca. */
@@ -86,7 +88,7 @@ function ItemBusca({
  *     - Nome "Alexandre Henrique" (#0f172a, font-bold, text-[13px])
  *     - Papel "● Administrador Geral" (#10b981, font-semibold, text-[11px])
  */
-export function Topbar({ session }: TopbarProps) {
+export function Topbar({ session, onOpenVoice }: TopbarProps) {
 	const navigate = useNavigate();
 	const searchRef = useRef<HTMLInputElement>(null);
 	const searchBoxRef = useRef<HTMLDivElement>(null);
@@ -254,7 +256,13 @@ export function Topbar({ session }: TopbarProps) {
 						type="button"
 						aria-label="Comando por voz"
 						title="Criar tarefa ou agendamento por voz"
-						onClick={() => setVoiceOpen(true)}
+						onClick={() => {
+							if (onOpenVoice) {
+								onOpenVoice();
+								return;
+							}
+							setVoiceOpen(true);
+						}}
 						className="inline-flex size-9 shrink-0 items-center justify-center rounded-[6px] border border-line bg-ink-soft text-ink-strong transition-colors hover:bg-line focus-visible:outline-2 focus-visible:outline-primary-500"
 					>
 						<svg
@@ -471,10 +479,12 @@ export function Topbar({ session }: TopbarProps) {
 				onClose={() => setProfileOpen(false)}
 			/>
 
-			<VoiceCommandDialog
-				open={voiceOpen}
-				onClose={() => setVoiceOpen(false)}
-			/>
+			{!onOpenVoice ? (
+				<VoiceCommandDialog
+					open={voiceOpen}
+					onClose={() => setVoiceOpen(false)}
+				/>
+			) : null}
 		</>
 	);
 }

@@ -99,11 +99,14 @@ export function VoiceCommandDialog({
 	const speechRef = useRef<SpeechSession | null>(null);
 	const latestTranscriptRef = useRef("");
 	const openRef = useRef(open);
+	const wasOpenRef = useRef(false);
 	const modeRef = useRef<VoiceMode>(initialMode);
 	const speechSeqRef = useRef(0);
+	const textareaRef = useRef<HTMLTextAreaElement>(null);
 
 	const [mode, setMode] = useState<VoiceMode>(initialMode);
 	const [transcript, setTranscript] = useState("");
+	const [starting, setStarting] = useState(false);
 	const [listening, setListening] = useState(false);
 	const [speechError, setSpeechError] = useState("");
 	const [copiedUrl, setCopiedUrl] = useState(false);
@@ -135,6 +138,7 @@ export function VoiceCommandDialog({
 		speechSeqRef.current += 1;
 		speechRef.current?.abort();
 		speechRef.current = null;
+		setStarting(false);
 		setListening(false);
 	}
 
@@ -164,9 +168,13 @@ export function VoiceCommandDialog({
 	// biome-ignore lint/correctness/useExhaustiveDependencies: resetCommandState é intencionalmente disparado apenas ao abrir/fechar ou receber novo atalho PWA.
 	useEffect(() => {
 		if (!open) {
-			abortSpeechSession();
+			if (wasOpenRef.current) {
+				abortSpeechSession();
+			}
+			wasOpenRef.current = false;
 			return;
 		}
+		wasOpenRef.current = true;
 		resetCommandState(initialMode);
 	}, [open, initialMode, launchNonce, isFinanceiro, resetParse, resetExecute]);
 
@@ -216,6 +224,10 @@ export function VoiceCommandDialog({
 	}
 
 	function toggleListening() {
+		if (starting) {
+			return;
+		}
+
 		if (listening) {
 			speechRef.current?.stop();
 			return;
@@ -226,6 +238,7 @@ export function VoiceCommandDialog({
 		speechRef.current = null;
 		const seq = ++speechSeqRef.current;
 
+		setStarting(true);
 		setSpeechError("");
 		setCreatedResult(null);
 		latestTranscriptRef.current = "";
@@ -233,11 +246,13 @@ export function VoiceCommandDialog({
 		const sessionSpeech = createSpeechSession({
 			onStart: () => {
 				if (seq !== speechSeqRef.current || !openRef.current) return;
+				setStarting(false);
 				setListening(true);
 			},
 			onEnd: () => {
 				if (seq !== speechSeqRef.current || !openRef.current) return;
 				speechRef.current = null;
+				setStarting(false);
 				setListening(false);
 				const captured = latestTranscriptRef.current.trim();
 				if (captured.length >= 2) {
@@ -252,14 +267,24 @@ export function VoiceCommandDialog({
 			onError: (message, code) => {
 				if (seq !== speechSeqRef.current || !openRef.current) return;
 				speechRef.current = null;
+				setStarting(false);
 				setListening(false);
 				if (code !== "aborted") {
 					setSpeechError(message);
+					if (
+						code === "start-timeout" ||
+						code === "not-allowed" ||
+						code === "service-not-allowed" ||
+						code === "audio-capture"
+					) {
+						textareaRef.current?.focus();
+					}
 				}
 			},
 		});
 
 		if (!sessionSpeech) {
+			setStarting(false);
 			setSpeechError(
 				"Reconhecimento de voz direto não está disponível neste navegador. Use o microfone do teclado do celular no campo abaixo.",
 			);
@@ -272,6 +297,7 @@ export function VoiceCommandDialog({
 		} catch {
 			if (seq === speechSeqRef.current) {
 				speechRef.current = null;
+				setStarting(false);
 				setListening(false);
 				setSpeechError(
 					"Não foi possível iniciar o microfone agora. Tente novamente ou use o microfone do teclado.",
@@ -283,6 +309,10 @@ export function VoiceCommandDialog({
 	function confirmarCriacao() {
 		const cleanTitle = title.trim();
 		if (!cleanTitle) return;
+
+		if (listening || starting) {
+			abortSpeechSession();
+		}
 
 		const safeDuration =
 			Number.isFinite(durationMinutes) && durationMinutes >= 5
@@ -413,11 +443,16 @@ export function VoiceCommandDialog({
 					<button
 						type="button"
 						onClick={toggleListening}
+						disabled={starting}
 						aria-label={
-							listening ? "Parar gravação de voz" : "Iniciar comando por voz"
+							listening
+								? "Parar gravação de voz"
+								: starting
+									? "Iniciando comando por voz"
+									: "Iniciar comando por voz"
 						}
 						aria-pressed={listening}
-						className={`relative flex size-16 items-center justify-center rounded-full text-white shadow-md transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 active:scale-95 ${
+						className={`relative flex size-16 items-center justify-center rounded-full text-white shadow-md transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-500 active:scale-95 disabled:opacity-70 ${
 							listening
 								? "animate-pulse bg-danger-600"
 								: "bg-primary-500 hover:brightness-95"
@@ -439,11 +474,13 @@ export function VoiceCommandDialog({
 						</svg>
 					</button>
 					<p className="text-xs font-semibold text-ink-strong">
-						{listening
-							? "Ouvindo… toque para parar e interpretar"
-							: speechSupported
-								? "Toque no microfone e fale em português"
-								: "Use o microfone do teclado do celular abaixo"}
+						{starting
+							? "Iniciando microfone…"
+							: listening
+								? "Ouvindo… toque para parar e interpretar"
+								: speechSupported
+									? "Toque no microfone e fale em português"
+									: "Use o microfone do teclado do celular abaixo"}
 					</p>
 					<p className="text-[11px] text-ink-muted">
 						Ex.: &ldquo;Agendar reunião com Solar Villa amanhã às 15h&rdquo; ou
@@ -476,6 +513,7 @@ export function VoiceCommandDialog({
 				>
 					<div className="flex gap-2">
 						<textarea
+							ref={textareaRef}
 							rows={2}
 							value={transcript}
 							onChange={(event) => setTranscript(event.target.value)}

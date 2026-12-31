@@ -124,7 +124,7 @@ function AppLayout() {
 	}, [openVoiceShortcut]);
 
 	return (
-		<AppShell>
+		<AppShell onOpenVoice={() => openVoiceShortcut("auto")}>
 			<Outlet />
 			<VoiceCommandDialog
 				open={shortcutVoiceMode !== null}
