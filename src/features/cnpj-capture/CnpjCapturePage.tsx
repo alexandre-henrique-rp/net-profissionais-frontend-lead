@@ -11,7 +11,6 @@ import {
 	type CnpjCaptureCandidate,
 	type CnpjCaptureFiltersInput,
 	type CnpjCaptureSearchResult,
-	type CnpjCaptureTemperature,
 	type CnpjCityOption,
 	type CnpjCnaeOption,
 	type CnpjLegalNatureOption,
@@ -570,9 +569,6 @@ export function CnpjCapturePage() {
 
 	const [limite, setLimite] = useState(20);
 	const [maxBatchLeads, setMaxBatchLeads] = useState(25);
-	const [customSector, setCustomSector] = useState("");
-	const [temperature, setTemperature] =
-		useState<CnpjCaptureTemperature>("MORNO");
 
 	// Estado de paginação por cursor
 	const [searchResult, setSearchResult] =
@@ -1015,8 +1011,6 @@ export function CnpjCapturePage() {
 		importMutation.mutate(
 			{
 				cnpjs,
-				custom_sector: customSector.trim() || undefined,
-				temperature,
 			},
 			{
 				onSuccess: (result) => {
@@ -1075,8 +1069,6 @@ export function CnpjCapturePage() {
 				...cleaned,
 				max_leads: maxBatchLeads,
 				...(currentCursor ? { cursor: currentCursor } : {}),
-				custom_sector: customSector.trim() || undefined,
-				temperature,
 			},
 			{
 				onSuccess: (result) => {
@@ -1721,28 +1713,6 @@ export function CnpjCapturePage() {
 								</div>
 
 								<div className="flex flex-wrap items-end gap-2">
-									<Field label="Categoria interna">
-										<TextInput
-											placeholder="Opcional"
-											value={customSector}
-											onChange={(e) => setCustomSector(e.target.value)}
-											className={`w-40 ${COMPACT_INPUT_OVERRIDE}`}
-										/>
-									</Field>
-									<Field label="Temperatura">
-										<select
-											aria-label="Temperatura dos leads"
-											value={temperature}
-											onChange={(e) =>
-												setTemperature(e.target.value as CnpjCaptureTemperature)
-											}
-											className="h-9 rounded-md border border-grid bg-ink-soft px-2.5 text-[13px] font-semibold text-ink-strong outline-none transition-colors hover:border-ink-muted focus:border-primary-500 focus:bg-surface focus:ring-2 focus:ring-primary-500/20"
-										>
-											<option value="QUENTE">Quente</option>
-											<option value="MORNO">Morno</option>
-											<option value="FRIO">Frio</option>
-										</select>
-									</Field>
 									<Button
 										type="button"
 										variant="brand"

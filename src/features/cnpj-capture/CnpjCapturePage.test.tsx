@@ -385,6 +385,12 @@ describe("CnpjCapturePage", () => {
 		expect(screen.getByText("Cache 304")).toBeInTheDocument();
 		expect(screen.getByText("Já no Pool")).toBeInTheDocument();
 		expect(
+			screen.queryByLabelText("Categoria interna"),
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByLabelText("Temperatura dos leads"),
+		).not.toBeInTheDocument();
+		expect(
 			screen.getByLabelText("Selecionar Empresa Já No Pool"),
 		).toBeDisabled();
 
