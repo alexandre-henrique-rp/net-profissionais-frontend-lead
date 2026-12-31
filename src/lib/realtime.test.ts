@@ -127,4 +127,20 @@ describe("cliente de tempo real", () => {
 		expect(invalida).toHaveBeenCalledWith({ queryKey: ["agenda"] });
 		expect(invalida).toHaveBeenCalledWith({ queryKey: ["tasks"] });
 	});
+
+	it("invalida notificações ao reconectar após queda", () => {
+		vi.useFakeTimers();
+		const invalida = vi.spyOn(queryClient, "invalidateQueries");
+		startRealtime();
+
+		FakeEventSource.instancias[0].onerror?.();
+		expect(realtimeStatus()).toBe("alternativo");
+
+		vi.advanceTimersByTime(1_000);
+		expect(FakeEventSource.instancias.length).toBeGreaterThanOrEqual(2);
+
+		FakeEventSource.instancias[1].onopen?.();
+		expect(realtimeStatus()).toBe("ao-vivo");
+		expect(invalida).toHaveBeenCalledWith({ queryKey: ["notifications"] });
+	});
 });

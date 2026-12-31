@@ -97,9 +97,13 @@ function conectar(): void {
 	fonte = new EventSource(`${API_BASE_URL}/events`, { withCredentials: true });
 
 	fonte.onopen = () => {
+		const estavaAlternativo = status === "alternativo";
 		tentativas = 0;
 		definirStatus("ao-vivo");
 		pararAlternativo();
+		if (estavaAlternativo) {
+			void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+		}
 	};
 
 	fonte.onerror = () => {
@@ -150,6 +154,7 @@ function aoVoltarParaPrimeiroPlano(): void {
 	if (fechada) {
 		tentativas = 0;
 		conectar();
+		void queryClient.invalidateQueries({ queryKey: ["notifications"] });
 	}
 
 	// Revalida agenda e tarefas ao retornar de assistentes (Siri/Ok Google/Cortana).

@@ -8,7 +8,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { triggerCompletionCelebration } from "#/components/ui/CompletionCelebration";
-import { apiFetch } from "#/lib/api";
+import { ApiError, apiFetch } from "#/lib/api";
 import type { PushDevice } from "#/lib/push";
 
 // ---------------------------------------------------------------------------
@@ -56,6 +56,23 @@ export function leadTasksQueryKey(leadId: string) {
 }
 
 /**
+ * Não repete requisições de notificação quando a sessão expirou (401) ou não
+ * tem permissão (403); para erros transitórios, tenta no máximo mais uma vez.
+ */
+function deveTentarNovamenteNotificacao(
+	failureCount: number,
+	error: unknown,
+): boolean {
+	if (
+		error instanceof ApiError &&
+		(error.status === 401 || error.status === 403)
+	) {
+		return false;
+	}
+	return failureCount < 1;
+}
+
+/**
  * `GET /notifications` — a central do sino.
  *
  * `unreadOnly` traz só as não lidas (o filtro da página "Ver todas").
@@ -67,15 +84,27 @@ export function useNotifications(unreadOnly = false) {
 			apiFetch<NotificationList>("/notifications", {
 				query: unreadOnly ? { unread_only: true } : undefined,
 			}),
+		staleTime: 60_000,
+		refetchOnWindowFocus: false,
+		retry: deveTentarNovamenteNotificacao,
 	});
 }
 
-/** `GET /notifications/unread-count` — o número do badge do sino. */
+/**
+ * `GET /notifications/unread-count` — o número do badge do sino.
+ *
+ * Não faz polling periódico com o SSE ao vivo: atualiza via evento SSE
+ * `"notification"`, nas mutações de leitura e pelo fallback de 30 s em
+ * `realtime.ts` caso a conexão SSE caia.
+ */
 export function useUnreadCount() {
 	return useQuery({
 		queryKey: [...notificationsQueryKey(), "count"],
 		queryFn: () => apiFetch<number>("/notifications/unread-count"),
-		refetchInterval: 60_000,
+		refetchInterval: false,
+		staleTime: 60_000,
+		refetchOnWindowFocus: false,
+		retry: deveTentarNovamenteNotificacao,
 	});
 }
 

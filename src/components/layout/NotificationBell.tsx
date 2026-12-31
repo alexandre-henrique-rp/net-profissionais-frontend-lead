@@ -1,7 +1,9 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import {
 	type Notification,
+	notificationsQueryKey,
 	resolveNotificationLink,
 	unreadCountBadge,
 	unreadCountLabel,
@@ -57,6 +59,7 @@ function tempoRelativo(iso: string): string {
  */
 export function NotificationBell({ className = "" }: NotificationBellProps) {
 	const navigate = useNavigate();
+	const queryClient = useQueryClient();
 	const [aberto, setAberto] = useState(false);
 	const containerRef = useRef<HTMLDivElement>(null);
 
@@ -75,13 +78,12 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
 		void syncAppBadge(naoLidas);
 	}, [naoLidas]);
 
-	// O evento de tempo real invalida a lista — o sino atualiza sozinho.
+	// O evento de tempo real invalida a lista e o contador — o sino atualiza sozinho.
 	useEffect(() => {
 		return subscribeRealtime("notification", () => {
-			void notificacoes.refetch();
-			void contador.refetch();
+			void queryClient.invalidateQueries({ queryKey: notificationsQueryKey() });
 		});
-	}, [notificacoes, contador]);
+	}, [queryClient]);
 
 	useEffect(() => {
 		if (!aberto) return;
