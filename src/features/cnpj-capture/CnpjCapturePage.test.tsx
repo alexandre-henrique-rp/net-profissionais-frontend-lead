@@ -408,10 +408,11 @@ describe("CnpjCapturePage", () => {
 			),
 		).toBe(true);
 
-		// Avança usando proximo_cursor (API ADR-040 devolve total: null na página 2)
+		// Avança usando proximo_cursor (página 2 com total: null NÃO exibe o total anterior)
+		expect(screen.getByText("+10.000")).toBeInTheDocument();
 		fireEvent.click(screen.getByRole("button", { name: "Próxima página →" }));
 		expect(await screen.findByText("Empresa Página 2")).toBeInTheDocument();
-		expect(screen.getByText("+10.000")).toBeInTheDocument();
+		expect(screen.queryByText("+10.000")).not.toBeInTheDocument();
 		expect(screen.getAllByText(/Página 2/).length).toBeGreaterThanOrEqual(1);
 		expect(
 			api.calls.some(
@@ -594,6 +595,109 @@ describe("CnpjCapturePage", () => {
 		expect(screen.getByRole("switch", { name: "Somente MEI" })).toHaveAttribute(
 			"aria-checked",
 			"false",
+		);
+	});
+
+	it("mostra mensagem da API em 422 filtro_invalido e dica de acentos no bairro", async () => {
+		installApiMock({
+			"GET /integrations/cnpj-capture/status": () =>
+				envelope({
+					enabled: true,
+					baseUrl: "https://cnpj.kingdevtec.com",
+					quota: null,
+				}),
+			"POST /integrations/cnpj-capture/search": () => ({
+				status: 422,
+				body: {
+					success: false,
+					error: {
+						code: "CNPJ_FILTER_INVALID",
+						message: "somente_fixo e somente_celular não combinam",
+					},
+				},
+			}),
+		});
+
+		renderPage();
+		expect(screen.getByText(/diferencia acentos/i)).toBeInTheDocument();
+
+		fireEvent.click(screen.getByRole("button", { name: "Buscar empresas" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"somente_fixo e somente_celular não combinam",
+		);
+	});
+
+	it("valida capital mínimo > máximo e limites de termos/bairros/CEPs/DDDs antes de chamar a API", async () => {
+		const api = installApiMock({
+			"GET /integrations/cnpj-capture/status": () =>
+				envelope({
+					enabled: true,
+					baseUrl: "https://cnpj.kingdevtec.com",
+					quota: QUOTA,
+				}),
+		});
+
+		renderPage();
+
+		// Capital mínimo > máximo bloqueia sem chamar API
+		fireEvent.change(screen.getByLabelText("Capital social mínimo (R$)"), {
+			target: { value: "100000" },
+		});
+		fireEvent.change(screen.getByLabelText("Capital social máximo (R$)"), {
+			target: { value: "50000" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Buscar empresas" }));
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			/capital social mínimo não pode ser maior/i,
+		);
+		expect(
+			api.calls.some(
+				(call) =>
+					call.method === "POST" &&
+					call.path === "/integrations/cnpj-capture/search",
+			),
+		).toBe(false);
+
+		// Limite de 10 termos
+		const termInput = screen.getByLabelText("Razão Social ou Nome Fantasia");
+		for (let i = 1; i <= 11; i += 1) {
+			fireEvent.change(termInput, { target: { value: `SOLAR${i}` } });
+			fireEvent.keyDown(termInput, { key: "Enter" });
+		}
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Máximo de 10 termos por busca.",
+		);
+
+		// Limite de 20 bairros
+		const bairroInput = screen.getByLabelText("Bairro");
+		for (let i = 1; i <= 21; i += 1) {
+			fireEvent.change(bairroInput, { target: { value: `BAIRRO${i}` } });
+			fireEvent.keyDown(bairroInput, { key: "Enter" });
+		}
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Máximo de 20 bairros por busca.",
+		);
+
+		// Limite de 10 CEPs
+		const cepInput = screen.getByLabelText("CEP");
+		for (let i = 0; i < 11; i += 1) {
+			fireEvent.change(cepInput, {
+				target: { value: String(1001000 + i).padStart(8, "0") },
+			});
+			fireEvent.keyDown(cepInput, { key: "Enter" });
+		}
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Máximo de 10 CEPs por busca.",
+		);
+
+		// Limite de 20 DDDs
+		const dddInput = screen.getByLabelText("DDD");
+		for (let i = 10; i <= 30; i += 1) {
+			fireEvent.change(dddInput, { target: { value: String(i) } });
+			fireEvent.keyDown(dddInput, { key: "Enter" });
+		}
+		expect(await screen.findByRole("alert")).toHaveTextContent(
+			"Máximo de 20 DDDs por busca.",
 		);
 	});
 });

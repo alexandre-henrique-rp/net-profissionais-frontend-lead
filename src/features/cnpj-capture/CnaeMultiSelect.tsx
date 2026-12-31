@@ -26,7 +26,7 @@ export function CnaeMultiSelect({
 	selected,
 	onChange,
 	enabled,
-	maxItems = 10,
+	maxItems = 20,
 }: CnaeMultiSelectProps) {
 	const containerRef = useRef<HTMLDivElement>(null);
 	const inputRef = useRef<HTMLInputElement>(null);

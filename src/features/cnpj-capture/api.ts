@@ -132,6 +132,7 @@ export interface CnpjCaptureFiltersInput {
 	capital_social_max?: number;
 	somente_mei?: boolean;
 	excluir_mei?: boolean;
+	mei?: boolean;
 	somente_simples?: boolean;
 	excluir_simples?: boolean;
 	somente_matriz?: boolean;
@@ -159,7 +160,7 @@ export interface CnpjCaptureSearchInput extends CnpjCaptureFiltersInput {
 export interface CnpjCaptureSearchResult {
 	items: CnpjCaptureCandidate[];
 	pagination: CnpjApiPagination;
-	filtersApplied: Record<string, string>;
+	filtersApplied: Record<string, string | string[]>;
 	quota: CnpjApiQuotaInfo;
 	warnings: string[];
 }

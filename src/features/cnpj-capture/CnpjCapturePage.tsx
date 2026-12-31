@@ -42,6 +42,94 @@ const SITUACAO_FALLBACK_OPTIONS = [
 
 const LIMIT_OPTIONS = [10, 20, 50, 100];
 
+const MAX_CNAES = 20;
+const MAX_CEPS = 10;
+const MAX_BAIRROS = 20;
+const MAX_DDDS = 20;
+const MAX_CITIES = 50;
+const MAX_TERMS = 10;
+
+function splitCsv(value?: string): string[] {
+	if (!value) return [];
+	return Array.from(
+		new Set(
+			value
+				.split(",")
+				.map((part) => part.trim())
+				.filter(Boolean),
+		),
+	);
+}
+
+/** Valida combinações conflitantes e limites oficiais da API antes de chamar o servidor. */
+function validateSearchFilters(
+	filters: CnpjCaptureFiltersInput,
+): string | null {
+	if (Object.keys(filters).length === 0) {
+		return "Informe pelo menos um filtro para pesquisar CNPJs (ex.: situação cadastral, UF, CNAE ou data de abertura).";
+	}
+	if (filters.somente_matriz && filters.somente_filial) {
+		return "Não é possível combinar “Somente matriz” com “Somente filial”.";
+	}
+	if (filters.somente_simples && filters.excluir_simples) {
+		return "Não é possível combinar “Somente Simples Nacional” com “Excluir Simples Nacional”.";
+	}
+	if (filters.somente_mei && filters.excluir_mei) {
+		return "Não é possível combinar “Somente MEI” com “Excluir MEI”.";
+	}
+	if (filters.somente_fixo && filters.somente_celular) {
+		return "Não é possível combinar “Somente telefone fixo” com “Somente celular”.";
+	}
+	if (
+		typeof filters.capital_social_min === "number" &&
+		typeof filters.capital_social_max === "number" &&
+		filters.capital_social_min > filters.capital_social_max
+	) {
+		return "O capital social mínimo não pode ser maior que o capital social máximo.";
+	}
+
+	const terms = splitCsv(filters.termo);
+	if (terms.length > MAX_TERMS) {
+		return `Máximo de ${MAX_TERMS} termos por busca.`;
+	}
+	if (terms.some((term) => term.length < 3)) {
+		return "Cada termo de razão social ou nome fantasia deve ter pelo menos 3 caracteres.";
+	}
+
+	if (splitCsv(filters.atividade_principal_id).length > MAX_CNAES) {
+		return `Máximo de ${MAX_CNAES} CNAEs principais por busca.`;
+	}
+	if (splitCsv(filters.atividade_secundaria_id).length > MAX_CNAES) {
+		return `Máximo de ${MAX_CNAES} CNAEs secundários por busca.`;
+	}
+
+	const ceps = splitCsv(filters.cep);
+	if (ceps.length > MAX_CEPS) {
+		return `Máximo de ${MAX_CEPS} CEPs por busca.`;
+	}
+	if (ceps.some((cep) => cep.length < 7 || cep.length > 8)) {
+		return "Informe CEPs válidos com 7 ou 8 dígitos.";
+	}
+
+	if (splitCsv(filters.bairro).length > MAX_BAIRROS) {
+		return `Máximo de ${MAX_BAIRROS} bairros por busca.`;
+	}
+
+	const ddds = splitCsv(filters.ddd);
+	if (ddds.length > MAX_DDDS) {
+		return `Máximo de ${MAX_DDDS} DDDs por busca.`;
+	}
+	if (ddds.some((ddd) => ddd.length !== 2)) {
+		return "Informe DDDs válidos com 2 dígitos.";
+	}
+
+	if (splitCsv(filters.cidade_id).length > MAX_CITIES) {
+		return `Máximo de ${MAX_CITIES} municípios por busca.`;
+	}
+
+	return null;
+}
+
 const CURRENCY = new Intl.NumberFormat("pt-BR", {
 	style: "currency",
 	currency: "BRL",
@@ -74,7 +162,14 @@ function extractErrorDetails(error: unknown): {
 			return {
 				message:
 					error.message ||
-					"A busca passou do tempo limite (8s); use mais filtros ou evite combinar várias cidades com CNAE.",
+					"A busca demorou demais; use mais filtros ou evite combinar várias cidades com CNAE.",
+			};
+		}
+		if (error.code === "CNPJ_FILTER_INVALID") {
+			return {
+				message:
+					error.message ||
+					"Um dos filtros informados é inválido na API de CNPJ.",
 			};
 		}
 		if (error.code === "CNPJ_API_QUOTA_EXCEEDED") {
@@ -482,10 +577,6 @@ export function CnpjCapturePage() {
 	// Estado de paginação por cursor
 	const [searchResult, setSearchResult] =
 		useState<CnpjCaptureSearchResult | null>(null);
-	const [firstPageTotals, setFirstPageTotals] = useState<{
-		total: number;
-		totalLimitado: boolean;
-	} | null>(null);
 	const [cursorStack, setCursorStack] = useState<Array<string | undefined>>([]);
 	const [currentCursor, setCurrentCursor] = useState<string | undefined>(
 		undefined,
@@ -547,8 +638,14 @@ export function CnpjCapturePage() {
 	}
 
 	function addCity(city: CnpjCityOption) {
+		if (selectedCities.length >= MAX_CITIES) {
+			setErrorMsg(`Máximo de ${MAX_CITIES} municípios por busca.`);
+			return;
+		}
 		setSelectedCities((prev) => {
-			if (prev.some((c) => c.id === city.id) || prev.length >= 50) return prev;
+			if (prev.some((c) => c.id === city.id) || prev.length >= MAX_CITIES) {
+				return prev;
+			}
 			const next = [...prev, city];
 			setFilters((f) => ({
 				...f,
@@ -594,6 +691,10 @@ export function CnpjCapturePage() {
 			);
 			return;
 		}
+		if (selectedTerms.length >= MAX_TERMS) {
+			setErrorMsg(`Máximo de ${MAX_TERMS} termos por busca.`);
+			return;
+		}
 		setErrorMsg("");
 		setSelectedTerms((prev) => {
 			if (prev.some((t) => t.toLowerCase() === cleaned.toLowerCase())) {
@@ -617,6 +718,10 @@ export function CnpjCapturePage() {
 	function addBairro(rawBairro: string) {
 		const cleaned = rawBairro.trim().toUpperCase();
 		if (!cleaned) return;
+		if (selectedBairros.length >= MAX_BAIRROS) {
+			setErrorMsg(`Máximo de ${MAX_BAIRROS} bairros por busca.`);
+			return;
+		}
 		setErrorMsg("");
 		setSelectedBairros((prev) => {
 			if (prev.includes(cleaned)) return prev;
@@ -642,9 +747,13 @@ export function CnpjCapturePage() {
 			setErrorMsg("Informe um CEP válido com 7 ou 8 dígitos.");
 			return;
 		}
+		if (selectedCeps.length >= MAX_CEPS) {
+			setErrorMsg(`Máximo de ${MAX_CEPS} CEPs por busca.`);
+			return;
+		}
 		setErrorMsg("");
 		setSelectedCeps((prev) => {
-			if (prev.includes(digits) || prev.length >= 10) return prev;
+			if (prev.includes(digits) || prev.length >= MAX_CEPS) return prev;
 			const next = [...prev, digits];
 			setFilters((f) => ({ ...f, cep: next.join(",") }));
 			return next;
@@ -667,9 +776,13 @@ export function CnpjCapturePage() {
 			setErrorMsg("Informe um DDD válido com 2 dígitos.");
 			return;
 		}
+		if (selectedDdds.length >= MAX_DDDS) {
+			setErrorMsg(`Máximo de ${MAX_DDDS} DDDs por busca.`);
+			return;
+		}
 		setErrorMsg("");
 		setSelectedDdds((prev) => {
-			if (prev.includes(digits) || prev.length >= 20) return prev;
+			if (prev.includes(digits) || prev.length >= MAX_DDDS) return prev;
 			const next = [...prev, digits];
 			setFilters((f) => ({ ...f, ddd: next.join(",") }));
 			return next;
@@ -813,7 +926,6 @@ export function CnpjCapturePage() {
 		setSelectedPrimaryCnaes([]);
 		setSelectedSecondaryCnaes([]);
 		setSelectedCities([]);
-		setFirstPageTotals(null);
 		setErrorMsg("");
 		setErrorUpgradeUrl(null);
 		setFeedback("");
@@ -827,6 +939,11 @@ export function CnpjCapturePage() {
 		setErrorUpgradeUrl(null);
 		setFeedback("");
 		const cleaned = buildEffectiveFilters();
+		const validationError = validateSearchFilters(cleaned);
+		if (validationError) {
+			setErrorMsg(validationError);
+			return;
+		}
 
 		searchMutation.mutate(
 			{
@@ -838,14 +955,6 @@ export function CnpjCapturePage() {
 			{
 				onSuccess: (data) => {
 					setSearchResult(data);
-					if (data.pagination.total !== null) {
-						setFirstPageTotals({
-							total: data.pagination.total,
-							totalLimitado: Boolean(data.pagination.total_limitado),
-						});
-					} else if (!cursorToUse) {
-						setFirstPageTotals(null);
-					}
 					setCurrentCursor(cursorToUse);
 					setCursorStack(nextStack);
 					setSelectedCnpjs(new Set());
@@ -955,6 +1064,11 @@ export function CnpjCapturePage() {
 		setErrorMsg("");
 		setFeedback("");
 		const cleaned = buildEffectiveFilters();
+		const validationError = validateSearchFilters(cleaned);
+		if (validationError) {
+			setErrorMsg(validationError);
+			return;
+		}
 
 		importBatchMutation.mutate(
 			{
@@ -1149,7 +1263,7 @@ export function CnpjCapturePage() {
 											/>
 										</Field>
 										<p className="text-[11px] leading-snug text-ink">
-											Mín. 3 letras. Enter para adicionar.
+											Mín. 3 letras, até 10 termos. Enter para adicionar.
 										</p>
 										{selectedTerms.length > 0 ? (
 											<div className="mt-0.5 flex flex-wrap gap-1.5">
@@ -1313,7 +1427,7 @@ export function CnpjCapturePage() {
 										label="Bairro"
 										ariaLabel="Bairro"
 										placeholder="Digite o nome do bairro"
-										hint="Enter para adicionar."
+										hint="Enter para adicionar (até 20). Atenção: a busca diferencia acentos (ex.: informe com acento se houver)."
 										value={bairroInput}
 										items={selectedBairros}
 										onValueChange={setBairroInput}
@@ -1324,7 +1438,7 @@ export function CnpjCapturePage() {
 										label="CEP"
 										ariaLabel="CEP"
 										placeholder="Somente 8 dígitos"
-										hint="Enter para adicionar."
+										hint="7 ou 8 dígitos, até 10 CEPs. Enter para adicionar."
 										value={cepInput}
 										items={selectedCeps}
 										maxLength={9}
@@ -1337,7 +1451,7 @@ export function CnpjCapturePage() {
 										label="DDD"
 										ariaLabel="DDD"
 										placeholder="2 dígitos"
-										hint="Enter para adicionar."
+										hint="2 dígitos, até 20 DDDs. Enter para adicionar."
 										value={dddInput}
 										items={selectedDdds}
 										maxLength={2}
@@ -1412,8 +1526,7 @@ export function CnpjCapturePage() {
 										Filtros adicionais
 									</h2>
 									<span className="text-[11px] text-ink">
-										Aplicados após a busca na API sobre os dados completos de
-										cada empresa.
+										Aplicados diretamente na busca da API.
 									</span>
 								</div>
 								<div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
@@ -1593,26 +1706,16 @@ export function CnpjCapturePage() {
 										Selecionar todos disponíveis ({availableItems.length})
 									</label>
 									<span className="text-xs text-ink-muted">
-										{(() => {
-											const effectiveTotal =
-												searchResult.pagination.total ??
-												firstPageTotals?.total ??
-												null;
-											const isLimited =
-												searchResult.pagination.total_limitado ??
-												firstPageTotals?.totalLimitado ??
-												false;
-											return effectiveTotal !== null ? (
-												<>
-													Total:{" "}
-													<strong>
-														{isLimited ? "+" : ""}
-														{NUMBER_FMT.format(effectiveTotal)}
-													</strong>{" "}
-													·{" "}
-												</>
-											) : null;
-										})()}
+										{searchResult.pagination.total !== null ? (
+											<>
+												Total:{" "}
+												<strong>
+													{searchResult.pagination.total_limitado ? "+" : ""}
+													{NUMBER_FMT.format(searchResult.pagination.total)}
+												</strong>{" "}
+												·{" "}
+											</>
+										) : null}
 										Página {cursorStack.length + 1}
 									</span>
 								</div>
