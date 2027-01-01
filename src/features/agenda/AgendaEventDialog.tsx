@@ -1064,40 +1064,42 @@ export function AgendaEventDialog({
 						) : null}
 					</div>
 
-					<div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-1 border-t border-line bg-surface px-4 pb-1 pt-3 sm:-mx-5 sm:-mb-5 sm:px-5">
-						{formError ? (
-							<p
-								role="alert"
-								className="mb-3 rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
-							>
-								{formError}
-							</p>
-						) : null}
-						<div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-							{canDelete ? (
-								<Button
-									type="button"
-									variant="ghost"
-									className="text-brand-600 hover:underline"
-									disabled={pending}
-									onClick={() => setConfirmandoExclusao(true)}
+					{aba === "comentarios" && event ? null : (
+						<div className="sticky bottom-0 z-10 -mx-4 -mb-4 mt-1 border-t border-line bg-surface px-4 pb-1 pt-3 sm:-mx-5 sm:-mb-5 sm:px-5">
+							{formError ? (
+								<p
+									role="alert"
+									className="mb-3 rounded-md border border-brand-500 bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-600"
 								>
-									Excluir evento
-								</Button>
-							) : (
-								<span className="hidden sm:inline" />
-							)}
+									{formError}
+								</p>
+							) : null}
+							<div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+								{canDelete ? (
+									<Button
+										type="button"
+										variant="ghost"
+										className="text-brand-600 hover:underline"
+										disabled={pending}
+										onClick={() => setConfirmandoExclusao(true)}
+									>
+										Excluir evento
+									</Button>
+								) : (
+									<span className="hidden sm:inline" />
+								)}
 
-							<div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
-								<Button type="button" variant="ghost" onClick={onClose}>
-									Cancelar
-								</Button>
-								<Button type="submit" form={formId} disabled={pending}>
-									{pending ? "Salvando…" : event ? "Salvar" : "Criar evento"}
-								</Button>
+								<div className="flex flex-col-reverse gap-2 sm:flex-row sm:gap-2">
+									<Button type="button" variant="ghost" onClick={onClose}>
+										Cancelar
+									</Button>
+									<Button type="submit" form={formId} disabled={pending}>
+										{pending ? "Salvando…" : event ? "Salvar" : "Criar evento"}
+									</Button>
+								</div>
 							</div>
 						</div>
-					</div>
+					)}
 				</div>
 			</Dialog>
 

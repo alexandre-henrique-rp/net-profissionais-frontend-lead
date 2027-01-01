@@ -1617,6 +1617,43 @@ describe("Modal de evento da agenda", () => {
 			).toBeInTheDocument();
 		});
 
+		it("@spec:AC-521 oculta ações do evento só na aba Comentários de evento salvo", async () => {
+			installApiMock();
+			const saved = renderDialog({ event: EVENTO });
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+
+			abrirAba(dialog, "Comentários");
+			expect(
+				within(dialog).queryByRole("button", { name: "Excluir evento" }),
+			).not.toBeInTheDocument();
+			expect(
+				within(dialog).queryByRole("button", { name: "Cancelar" }),
+			).not.toBeInTheDocument();
+			expect(
+				within(dialog).queryByRole("button", { name: "Salvar" }),
+			).not.toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("button", { name: "Enviar" }),
+			).toBeInTheDocument();
+
+			saved.unmount();
+			queryClient.clear();
+			installApiMock();
+			renderDialog({ date: "2099-11-28" });
+			const newDialog = await screen.findByRole("dialog", {
+				name: "Novo evento",
+			});
+			abrirAba(newDialog, "Comentários");
+			expect(
+				within(newDialog).getByRole("button", { name: "Cancelar" }),
+			).toBeInTheDocument();
+			expect(
+				within(newDialog).getByRole("button", { name: "Criar evento" }),
+			).toBeInTheDocument();
+		});
+
 		it("@spec:AC-516 concentra subtarefas e arquivos na aba Detalhes antes do rodapé", async () => {
 			installApiMock();
 			renderDialog({ event: EVENTO });
