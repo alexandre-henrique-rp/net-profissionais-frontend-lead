@@ -1346,6 +1346,7 @@ describe("Modal de evento da agenda", () => {
 			expect(abas.map((aba) => aba.textContent)).toEqual([
 				"Agendamento",
 				"Detalhes",
+				"Comentários",
 				"Equipe",
 				"Lembretes",
 			]);
@@ -1416,6 +1417,9 @@ describe("Modal de evento da agenda", () => {
 			).toBeInTheDocument();
 			expect(
 				within(dialog).getByRole("tab", { name: "Detalhes" }),
+			).toBeInTheDocument();
+			expect(
+				within(dialog).getByRole("tab", { name: "Comentários" }),
 			).toBeInTheDocument();
 			expect(
 				within(dialog).getByRole("tab", { name: "Lembretes" }),
@@ -1542,7 +1546,7 @@ describe("Modal de evento da agenda", () => {
 
 			expect(subtarefas.closest("form")).toBeNull();
 			expect(
-				within(dialog).getByRole("heading", { name: "Comentários" }),
+				within(dialog).getByRole("tab", { name: "Comentários" }),
 			).toBeInTheDocument();
 			expect(
 				within(dialog).getByRole("heading", { name: "Arquivos anexados" }),
@@ -1558,7 +1562,62 @@ describe("Modal de evento da agenda", () => {
 			).toBeInTheDocument();
 		});
 
-		it("@spec:AC-516 concentra extras na aba Detalhes antes do rodapé", async () => {
+		it("@spec:AC-517 separa comentários da aba Detalhes em evento salvo e novo", async () => {
+			installApiMock({
+				"GET /agenda/:id/details": () =>
+					envelope({
+						event: {
+							description: "Descrição",
+							location: null,
+							video_url: null,
+						},
+						subtasks: [],
+						comments: [
+							{
+								id: "comment-tab-1",
+								content: "Conversa em aba própria",
+								author_id: SELLER_USER.id,
+								author_name: SELLER_USER.name,
+								created_at: "2026-12-10T10:00:00.000Z",
+								updated_at: "2026-12-10T10:00:00.000Z",
+								views: [],
+							},
+						],
+						attachments: [],
+					}),
+			});
+			const saved = renderDialog({ event: EVENTO });
+			const dialog = await screen.findByRole("dialog", {
+				name: "Editar evento",
+			});
+
+			abrirAba(dialog, "Detalhes");
+			expect(
+				within(dialog).queryByText("Conversa em aba própria"),
+			).not.toBeInTheDocument();
+			abrirAba(dialog, "Comentários");
+			expect(
+				await within(dialog).findByText("Conversa em aba própria"),
+			).toBeInTheDocument();
+
+			saved.unmount();
+			queryClient.clear();
+			installApiMock();
+			renderDialog({ date: "2099-11-28" });
+			const newDialog = await screen.findByRole("dialog", {
+				name: "Novo evento",
+			});
+			abrirAba(newDialog, "Detalhes");
+			expect(
+				within(newDialog).queryByLabelText("Comentário inicial (opcional)"),
+			).not.toBeInTheDocument();
+			abrirAba(newDialog, "Comentários");
+			expect(
+				within(newDialog).getByLabelText("Comentário inicial (opcional)"),
+			).toBeInTheDocument();
+		});
+
+		it("@spec:AC-516 concentra subtarefas e arquivos na aba Detalhes antes do rodapé", async () => {
 			installApiMock();
 			renderDialog({ event: EVENTO });
 

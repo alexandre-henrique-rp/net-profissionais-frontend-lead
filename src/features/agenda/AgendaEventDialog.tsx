@@ -15,6 +15,10 @@ import { Field, TextInput } from "#/components/ui/Field";
 import { useToast } from "#/components/ui/Toast";
 import { sessionQueryOptions } from "#/lib/session";
 import {
+	AgendaEventCommentDraft,
+	AgendaEventComments,
+} from "./AgendaEventComments";
+import {
 	AgendaEventExtras,
 	AgendaEventExtrasDraft,
 	type DraftFileItem,
@@ -89,11 +93,17 @@ const ROLE_LABELS: Record<AgendaOperationalRole, string> = {
 };
 
 /** Abas do modal de agendamento (reorganização do formulário). */
-type AbaAgendamento = "agendamento" | "detalhes" | "equipe" | "lembretes";
+type AbaAgendamento =
+	| "agendamento"
+	| "detalhes"
+	| "comentarios"
+	| "equipe"
+	| "lembretes";
 
 const TAB_LABELS: Record<AbaAgendamento, string> = {
 	agendamento: "Agendamento",
 	detalhes: "Detalhes",
+	comentarios: "Comentários",
 	equipe: "Equipe",
 	lembretes: "Lembretes",
 };
@@ -1037,6 +1047,16 @@ export function AgendaEventDialog({
 								onSubtasksChange={setDraftSubtasks}
 								files={draftFiles}
 								onFilesChange={setDraftFiles}
+								disabled={pending}
+							/>
+						) : null}
+
+						{aba === "comentarios" && event ? (
+							<AgendaEventComments event={event} open={open} />
+						) : null}
+
+						{aba === "comentarios" && !event ? (
+							<AgendaEventCommentDraft
 								comment={draftComment}
 								onCommentChange={setDraftComment}
 								disabled={pending}
@@ -1341,6 +1361,8 @@ function AgendaEventDetails({
 					)}
 
 					<AgendaEventExtras event={event} open={open} readOnly={readOnly} />
+
+					<AgendaEventComments event={event} open={open} readOnly={readOnly} />
 
 					{!readOnly && reagendando ? (
 						<form

@@ -240,6 +240,7 @@ export interface AgendaComment {
 	author_name: string;
 	author_avatar_url?: string | null;
 	created_at: string;
+	updated_at: string;
 	views?: CommentViewItem[];
 }
 
@@ -581,10 +582,14 @@ export function useSetAgendaEventCompleted() {
 	});
 }
 
+/** Chave estável do detalhe colaborativo de um evento. */
+export const agendaEventDetailsQueryKey = (eventId: string) =>
+	["agenda", "details", eventId] as const;
+
 /** Opções da consulta de detalhes colaborativos (subtarefas, comentários e anexos). */
 export function agendaEventDetailsQueryOptions(eventId: string) {
 	return queryOptions({
-		queryKey: ["agenda", "details", eventId] as const,
+		queryKey: agendaEventDetailsQueryKey(eventId),
 		queryFn: () =>
 			apiFetch<AgendaEventDetailsData>(`/agenda/${eventId}/details`),
 		staleTime: 30_000,
@@ -717,6 +722,33 @@ export function useCreateAgendaComment(eventId: string) {
 						: current,
 			);
 			patchAgendaEventCount(client, eventId, "comments_count", 1);
+		},
+	});
+}
+
+/** `PATCH /agenda/:id/comments/:commentId` — edita comentário conforme as permissões da Agenda. */
+export function useUpdateAgendaComment(eventId: string) {
+	const client = useQueryClient();
+
+	return useMutation({
+		mutationFn: (input: { id: string; content: string }) =>
+			apiFetch<AgendaComment>(`/agenda/${eventId}/comments/${input.id}`, {
+				method: "PATCH",
+				body: { content: input.content },
+			}),
+		onSuccess: (updated) => {
+			client.setQueryData<AgendaEventDetailsData>(
+				agendaEventDetailsQueryKey(eventId),
+				(current) =>
+					current
+						? {
+								...current,
+								comments: current.comments.map((item) =>
+									item.id === updated.id ? updated : item,
+								),
+							}
+						: current,
+			);
 		},
 	});
 }

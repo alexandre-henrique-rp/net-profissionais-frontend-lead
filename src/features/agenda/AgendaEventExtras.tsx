@@ -2,32 +2,24 @@ import { useQuery } from "@tanstack/react-query";
 import {
 	type ChangeEvent,
 	type KeyboardEvent,
-	useEffect,
 	useId,
 	useRef,
 	useState,
 } from "react";
-import { Avatar } from "#/components/ui/Avatar";
 import { Button } from "#/components/ui/Button";
-import { CommentViewsBar } from "#/components/ui/CommentViewsBar";
 import { sessionQueryOptions } from "#/lib/session";
 import {
 	AGENDA_ATTACHMENT_ACCEPT,
 	AGENDA_ATTACHMENT_MAX_BYTES,
-	AGENDA_COMMENT_MAX_LENGTH,
 	AGENDA_SUBTASK_MAX_LENGTH,
-	AGENDA_TIMEZONE,
 	type AgendaAttachment,
 	type AgendaEvent,
 	downloadAgendaAttachment,
 	formatFileSize,
 	useAgendaEventDetails,
-	useCreateAgendaComment,
 	useCreateAgendaSubtask,
 	useDeleteAgendaAttachment,
-	useDeleteAgendaComment,
 	useDeleteAgendaSubtask,
-	useMarkAgendaCommentsViewed,
 	useUpdateAgendaSubtask,
 	useUploadAgendaAttachment,
 } from "./api";
@@ -43,16 +35,6 @@ function extractErrorMessage(error: unknown, fallback: string): string {
 	return fallback;
 }
 
-function formatDateTime(iso: string): string {
-	return new Intl.DateTimeFormat("pt-BR", {
-		timeZone: AGENDA_TIMEZONE,
-		day: "2-digit",
-		month: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-	}).format(new Date(iso));
-}
-
 export interface AgendaEventExtrasProps {
 	event: AgendaEvent;
 	open: boolean;
@@ -60,7 +42,7 @@ export interface AgendaEventExtrasProps {
 }
 
 /**
- * Painel colaborativo de evento já salvo: subtarefas, anexos e comentários.
+ * Painel colaborativo de evento já salvo: subtarefas e anexos.
  *
  * Todos os botões usam `type="button"` para não acionar nenhum `<form>` pai.
  */
@@ -75,22 +57,14 @@ export function AgendaEventExtras({
 	const createSubtask = useCreateAgendaSubtask(event.id);
 	const updateSubtask = useUpdateAgendaSubtask(event.id);
 	const deleteSubtask = useDeleteAgendaSubtask(event.id);
-	const createComment = useCreateAgendaComment(event.id);
-	const deleteComment = useDeleteAgendaComment(event.id);
-	const markCommentsViewed = useMarkAgendaCommentsViewed(event.id);
 	const uploadAttachment = useUploadAgendaAttachment(event.id);
-	const markedCommentsRef = useRef<Set<string>>(new Set());
-	const markCommentsMutateRef = useRef(markCommentsViewed.mutate);
-	markCommentsMutateRef.current = markCommentsViewed.mutate;
 	const deleteAttachment = useDeleteAgendaAttachment(event.id);
 
 	const [subtaskTitle, setSubtaskTitle] = useState("");
-	const [commentText, setCommentText] = useState("");
 	const [sectionError, setSectionError] = useState<string | null>(null);
 	const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
 	const subtaskInputId = useId();
-	const commentInputId = useId();
 	const attachmentInputId = useId();
 
 	const canCollaborate =
@@ -100,8 +74,6 @@ export function AgendaEventExtras({
 			session?.userId === event.owner.id ||
 			event.participants.some((p) => p.id === session?.userId));
 
-	const canComment = !readOnly;
-
 	const canManageEntry = (authorId: string | null) =>
 		!readOnly &&
 		Boolean(session) &&
@@ -110,27 +82,8 @@ export function AgendaEventExtras({
 			(authorId !== null && authorId === session?.userId));
 
 	const subtasks = details.data?.subtasks ?? [];
-	const comments = details.data?.comments ?? [];
 	const attachments = details.data?.attachments ?? [];
 	const completedCount = subtasks.filter((item) => item.completed).length;
-
-	useEffect(() => {
-		if (!open || !session?.userId || comments.length === 0) return;
-
-		const pendentes = comments
-			.filter(
-				(comment) =>
-					!markedCommentsRef.current.has(comment.id) &&
-					!(comment.views ?? []).some(
-						(view) => view.user_id === session.userId,
-					),
-			)
-			.map((comment) => comment.id);
-
-		if (pendentes.length === 0) return;
-		for (const id of pendentes) markedCommentsRef.current.add(id);
-		markCommentsMutateRef.current(pendentes);
-	}, [open, session?.userId, comments]);
 
 	async function handleAddSubtask() {
 		const titulo = subtaskTitle.trim();
@@ -143,21 +96,6 @@ export function AgendaEventExtras({
 		} catch (error) {
 			setSectionError(
 				extractErrorMessage(error, "Não foi possível adicionar a subtarefa."),
-			);
-		}
-	}
-
-	async function handleAddComment() {
-		const texto = commentText.trim();
-		if (!texto) return;
-
-		setSectionError(null);
-		try {
-			await createComment.mutateAsync(texto);
-			setCommentText("");
-		} catch (error) {
-			setSectionError(
-				extractErrorMessage(error, "Não foi possível enviar o comentário."),
 			);
 		}
 	}
@@ -416,100 +354,6 @@ export function AgendaEventExtras({
 					</ul>
 				)}
 			</section>
-
-			{/* Comentários */}
-			<section
-				aria-labelledby={`${commentInputId}-heading`}
-				className="grid gap-2.5"
-			>
-				<h3
-					id={`${commentInputId}-heading`}
-					className="text-[12px] font-bold text-ink-strong"
-				>
-					Comentários
-				</h3>
-
-				{comments.length === 0 && !details.isPending ? (
-					<p className="text-[11px] text-ink-muted">
-						Ainda não há comentários neste agendamento.
-					</p>
-				) : (
-					<ul className="grid gap-2">
-						{comments.map((comment) => (
-							<li
-								key={comment.id}
-								className="rounded-md border border-line bg-canvas px-3 py-2.5 text-[12px]"
-							>
-								<div className="flex items-center justify-between gap-2">
-									<span className="flex min-w-0 items-center gap-2 font-bold text-ink-strong">
-										<Avatar
-											name={comment.author_name}
-											src={comment.author_avatar_url}
-											size="xs"
-										/>
-										<span className="truncate">{comment.author_name}</span>
-									</span>
-									<div className="flex items-center gap-2">
-										<span className="text-[10px] text-ink-muted">
-											{formatDateTime(comment.created_at)}
-										</span>
-										{canManageEntry(comment.author_id) ? (
-											<button
-												type="button"
-												aria-label={`Excluir comentário de ${comment.author_name}`}
-												disabled={deleteComment.isPending}
-												onClick={() => deleteComment.mutate(comment.id)}
-												className="rounded-sm px-1.5 py-0.5 text-[10px] font-semibold text-ink-muted hover:bg-surface hover:text-brand-600"
-											>
-												Excluir
-											</button>
-										) : null}
-									</div>
-								</div>
-								<p className="mt-1 whitespace-pre-line break-words text-ink">
-									{comment.content}
-								</p>
-								<CommentViewsBar
-									views={comment.views ?? []}
-									authorId={comment.author_id}
-									authorName={comment.author_name}
-									authorAvatarUrl={comment.author_avatar_url}
-									createdAt={comment.created_at}
-								/>
-							</li>
-						))}
-					</ul>
-				)}
-
-				{canComment ? (
-					<div className="grid gap-2">
-						<textarea
-							id={commentInputId}
-							rows={2}
-							maxLength={AGENDA_COMMENT_MAX_LENGTH}
-							value={commentText}
-							onChange={(change) => setCommentText(change.target.value)}
-							placeholder="Escreva um comentário sobre este agendamento…"
-							aria-label="Novo comentário"
-							className="min-h-16 w-full resize-y rounded-md border border-line-strong bg-canvas px-3 py-2 text-[12px] font-medium text-ink-strong outline-none placeholder:text-ink-muted focus:border-accent-500"
-						/>
-						<div className="flex items-center justify-between gap-2">
-							<span className="text-[10px] text-ink-muted">
-								{commentText.length}/{AGENDA_COMMENT_MAX_LENGTH} caracteres
-							</span>
-							<Button
-								type="button"
-								size="sm"
-								variant="outline"
-								disabled={createComment.isPending || !commentText.trim()}
-								onClick={() => void handleAddComment()}
-							>
-								{createComment.isPending ? "Enviando…" : "Comentar"}
-							</Button>
-						</div>
-					</div>
-				) : null}
-			</section>
 		</div>
 	);
 }
@@ -529,13 +373,11 @@ export interface AgendaEventExtrasDraftProps {
 	onSubtasksChange: (next: DraftSubtaskItem[]) => void;
 	files: DraftFileItem[];
 	onFilesChange: (next: DraftFileItem[]) => void;
-	comment: string;
-	onCommentChange: (next: string) => void;
 	disabled?: boolean;
 }
 
 /**
- * Rascunho de subtarefas, arquivos e comentário inicial ao criar novo evento.
+ * Rascunho de subtarefas e arquivos ao criar novo evento.
  * Os itens são enviados ao backend logo após a criação do agendamento.
  */
 export function AgendaEventExtrasDraft({
@@ -543,8 +385,6 @@ export function AgendaEventExtrasDraft({
 	onSubtasksChange,
 	files,
 	onFilesChange,
-	comment,
-	onCommentChange,
 	disabled = false,
 }: AgendaEventExtrasDraftProps) {
 	const [subtaskDraft, setSubtaskDraft] = useState("");
@@ -552,7 +392,6 @@ export function AgendaEventExtrasDraft({
 	const nextDraftId = useRef(0);
 	const subtaskInputId = useId();
 	const fileInputId = useId();
-	const commentInputId = useId();
 
 	function nextId(prefix: string): string {
 		nextDraftId.current += 1;
@@ -713,25 +552,6 @@ export function AgendaEventExtrasDraft({
 						))}
 					</ul>
 				) : null}
-			</div>
-
-			<div className="grid gap-1.5">
-				<label
-					htmlFor={commentInputId}
-					className="text-[12px] font-bold text-ink-strong"
-				>
-					Comentário inicial (opcional)
-				</label>
-				<textarea
-					id={commentInputId}
-					rows={2}
-					disabled={disabled}
-					maxLength={AGENDA_COMMENT_MAX_LENGTH}
-					value={comment}
-					onChange={(change) => onCommentChange(change.target.value)}
-					placeholder="Deixe um comentário ou instrução para a equipe…"
-					className="min-h-16 w-full resize-y rounded-md border border-line-strong bg-surface px-3 py-2 text-[12px] font-medium text-ink-strong outline-none placeholder:text-ink-muted focus:border-accent-500"
-				/>
 			</div>
 		</div>
 	);

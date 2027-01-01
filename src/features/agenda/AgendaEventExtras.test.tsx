@@ -9,6 +9,7 @@ import {
 import { describe, expect, it, vi } from "vitest";
 import { CompletionCelebrationHost } from "#/components/ui/CompletionCelebration";
 import { ToastProvider } from "#/components/ui/Toast";
+import { AgendaEventComments } from "#/features/agenda/AgendaEventComments";
 import { AgendaEventDialog } from "#/features/agenda/AgendaEventDialog";
 import { AgendaEventExtras } from "#/features/agenda/AgendaEventExtras";
 import {
@@ -40,7 +41,7 @@ const EVENTO_FUTURO: AgendaEvent = {
 };
 
 describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
-	it("carrega e interage com subtarefas, comentários e anexos em evento existente @spec:AC-343", async () => {
+	it("carrega e interage com subtarefas e anexos em evento existente @spec:AC-343", async () => {
 		const origCreateObjectURL = URL.createObjectURL;
 		const origRevokeObjectURL = URL.revokeObjectURL;
 		const createUrlMock = vi.fn(() => "blob:mock-url");
@@ -146,9 +147,6 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 
 			expect(await screen.findByText("Confirmar contrato")).toBeInTheDocument();
 			expect(screen.getByText("0/1 concluídas")).toBeInTheDocument();
-			expect(
-				screen.getByText("Cliente pediu revisão de prazo."),
-			).toBeInTheDocument();
 			expect(screen.getByText("proposta.pdf")).toBeInTheDocument();
 
 			// Concluir subtarefa existente
@@ -176,36 +174,6 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 						method: "POST",
 						path: "/agenda/evt-extras-1/subtasks",
 						body: { title: "Enviar link de reunião" },
-					}),
-				);
-			});
-
-			// Publicar comentário
-			fireEvent.change(screen.getByLabelText("Novo comentário"), {
-				target: { value: "Tudo certo para às 14h." },
-			});
-			fireEvent.click(screen.getByRole("button", { name: "Comentar" }));
-			await waitFor(() => {
-				expect(api.calls).toContainEqual(
-					expect.objectContaining({
-						method: "POST",
-						path: "/agenda/evt-extras-1/comments",
-						body: { content: "Tudo certo para às 14h." },
-					}),
-				);
-			});
-
-			// Excluir o primeiro comentário (agora o recém-criado também permanece no cache)
-			fireEvent.click(
-				screen.getAllByRole("button", {
-					name: `Excluir comentário de ${SELLER_USER.name}`,
-				})[0],
-			);
-			await waitFor(() => {
-				expect(api.calls).toContainEqual(
-					expect.objectContaining({
-						method: "DELETE",
-						path: "/agenda/evt-extras-1/comments/cmt-1",
 					}),
 				);
 			});
@@ -259,6 +227,153 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 			URL.revokeObjectURL = origRevokeObjectURL;
 			anchorClickSpy.mockRestore();
 		}
+	});
+
+	it("usa o mesmo chat de Tarefas com agrupamento, formatação e edição @spec:AC-518", async () => {
+		const api = installApiMock({
+			"GET /agenda/:id/details": () =>
+				envelope({
+					subtasks: [],
+					comments: [
+						{
+							id: "cmt-chat-1",
+							content: "**Prazo** confirmado",
+							author_id: SELLER_USER.id,
+							author_name: SELLER_USER.name,
+							created_at: "2026-12-10T10:00:00.000Z",
+							updated_at: "2026-12-10T10:05:00.000Z",
+							views: [],
+						},
+						{
+							id: "cmt-chat-2",
+							content: "Segundo dia",
+							author_id: "user-admin",
+							author_name: "Administrador",
+							created_at: "2026-12-11T11:00:00.000Z",
+							updated_at: "2026-12-11T11:00:00.000Z",
+							views: [],
+						},
+					],
+					attachments: [],
+				}),
+			"POST /agenda/:id/comments/views": () => envelope([]),
+			"PATCH /agenda/:id/comments/:commentId": ({ body }) =>
+				envelope({
+					id: "cmt-chat-1",
+					content: (body as { content: string }).content,
+					author_id: SELLER_USER.id,
+					author_name: SELLER_USER.name,
+					created_at: "2026-12-10T10:00:00.000Z",
+					updated_at: "2026-12-10T10:10:00.000Z",
+					views: [],
+				}),
+		});
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<AgendaEventComments event={EVENTO_FUTURO} open />
+			</QueryClientProvider>,
+		);
+
+		expect(await screen.findByText("10/12/2026")).toBeInTheDocument();
+		expect(screen.getByText("11/12/2026")).toBeInTheDocument();
+		expect(screen.getByText("editado")).toBeInTheDocument();
+		expect(screen.getByText("Prazo").tagName).toBe("STRONG");
+
+		fireEvent.click(screen.getAllByRole("button", { name: "Editar" })[0]);
+		fireEvent.change(
+			screen.getByLabelText(`Editar comentário de ${SELLER_USER.name}`),
+			{ target: { value: "Prazo revisado" } },
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+
+		await waitFor(() => {
+			expect(api.calls).toContainEqual(
+				expect.objectContaining({
+					method: "PATCH",
+					path: "/agenda/evt-extras-1/comments/cmt-chat-1",
+					body: { content: "Prazo revisado" },
+				}),
+			);
+		});
+	});
+
+	it("mantém visualizações e registro de leitura independentes por comentário @spec:AC-519", async () => {
+		queryClient.clear();
+		queryClient.setQueryData(["auth", "me"], {
+			userId: SELLER_USER.id,
+			tenantId: "tenant-1",
+			tenantName: "NetProfissional",
+			name: SELLER_USER.name,
+			email: SELLER_USER.email,
+			role: SELLER_USER.role,
+			operationalRole: SELLER_USER.operationalRole,
+		});
+		vi.stubGlobal("IntersectionObserver", undefined);
+		const api = installApiMock({
+			"GET /agenda/:id/details": () =>
+				envelope({
+					subtasks: [],
+					comments: [
+						{
+							id: "cmt-view-1",
+							content: "Já visualizado",
+							author_id: SELLER_USER.id,
+							author_name: SELLER_USER.name,
+							created_at: "2026-12-10T10:00:00.000Z",
+							updated_at: "2026-12-10T10:00:00.000Z",
+							views: [
+								{
+									user_id: SELLER_USER.id,
+									name: SELLER_USER.name,
+									viewed_at: "2026-12-10T10:00:00.000Z",
+								},
+							],
+						},
+						{
+							id: "cmt-view-2",
+							content: "Ainda não visualizado",
+							author_id: "user-admin",
+							author_name: "Administrador",
+							created_at: "2026-12-10T11:00:00.000Z",
+							updated_at: "2026-12-10T11:00:00.000Z",
+							views: [
+								{
+									user_id: "user-admin",
+									name: "Administrador",
+									viewed_at: "2026-12-10T11:00:00.000Z",
+								},
+							],
+						},
+					],
+					attachments: [],
+				}),
+			"POST /agenda/:id/comments/views": ({ body }) =>
+				envelope(
+					(body as { comment_ids: string[] }).comment_ids.map((id) => ({
+						comment_id: id,
+						views: [],
+					})),
+				),
+		});
+
+		render(
+			<QueryClientProvider client={queryClient}>
+				<AgendaEventComments event={EVENTO_FUTURO} open />
+			</QueryClientProvider>,
+		);
+
+		expect(await screen.findAllByTestId("comment-views-bar")).toHaveLength(2);
+		await waitFor(() => {
+			expect(api.calls).toContainEqual(
+				expect.objectContaining({
+					method: "POST",
+					path: "/agenda/evt-extras-1/comments/views",
+					body: { comment_ids: ["cmt-view-2"] },
+				}),
+			);
+		});
+		vi.unstubAllGlobals();
 	});
 
 	it("envia subtarefa, comentário inicial e arquivo preparados ao criar novo evento @spec:AC-344", async () => {
@@ -332,6 +447,7 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 			within(dialog).getByRole("button", { name: "Adicionar subtarefa" }),
 		);
 
+		fireEvent.click(within(dialog).getByRole("tab", { name: "Comentários" }));
 		fireEvent.change(
 			within(dialog).getByLabelText("Comentário inicial (opcional)"),
 			{
@@ -339,6 +455,7 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 			},
 		);
 
+		fireEvent.click(within(dialog).getByRole("tab", { name: "Detalhes" }));
 		const arquivo = new File(["pdf"], "escopo.pdf", {
 			type: "application/pdf",
 		});
@@ -455,10 +572,11 @@ describe("AgendaEventExtras — subtarefas, comentários e arquivos", () => {
 		fireEvent.click(within(dialog).getByRole("button", { name: "Adicionar" }));
 		expect(await within(dialog).findByText("Enviar ata")).toBeInTheDocument();
 
+		fireEvent.click(within(dialog).getByRole("tab", { name: "Comentários" }));
 		fireEvent.change(within(dialog).getByLabelText("Novo comentário"), {
 			target: { value: "Ata encaminhada." },
 		});
-		fireEvent.click(within(dialog).getByRole("button", { name: "Comentar" }));
+		fireEvent.click(within(dialog).getByRole("button", { name: "Enviar" }));
 		expect(
 			await within(dialog).findByText("Ata encaminhada."),
 		).toBeInTheDocument();
